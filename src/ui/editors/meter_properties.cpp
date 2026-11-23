@@ -4,6 +4,7 @@
 #include "openosc/i18n/text.hpp"
 #include "openosc/measurement/dmm/ranges.hpp"
 #include <cstdio>
+#include <cstring>
 #include "openosc/ui/format/meter.hpp"
 #include "openosc/ui/components/meter_style.hpp"
 #include "openosc/settings/instrument_preferences.hpp"
@@ -14,7 +15,7 @@ namespace openosc::ui {
 PropertyKind MeterProperties::kind(unsigned row) const {
     if (row == Range && !ranged()) return PropertyKind::Info; // Diode, continuity: nothing to choose.
     switch (row) {
-    case Range: case Display: case Colors: case Digits: case JunctionSource: case TemperatureUnit: return PropertyKind::Choice;
+    case Range: case Display: case Colors: case Digits: case ThermocoupleType: case JunctionSource: case TemperatureUnit: return PropertyKind::Choice;
     case ColdJunction: return PropertyKind::Number;
     case ResetStatistics: return PropertyKind::Action;
     case Appearance: case Layout: case Hold: case SessionLog: return PropertyKind::Page; // Own lists (MeterAppearance/MeterHold/MeterLog/ArrangementProperties).
@@ -25,13 +26,14 @@ TextId MeterProperties::nameId(unsigned row) const {
     using T = TextId;
     static constexpr T names[] = {T::MeterRangeRow, T::AnalyzeDisplay, T::MeterBaseColors, T::MeterBaseDigits, T::PageAppearance, T::AnalyzeLayout,
                                   T::MeterStatistics, T::MeterBarGraph, T::MeterBarUnit, T::MeterRelative, T::HoldRow, T::MeterResetStatistics,
-                                  T::MeterCsvLogging, T::MeterSessionLog, T::MeterJunctionSource, T::MeterManualJunction, T::MeterTemperatureUnits,
-                                  T::MeterSerial};
+                                  T::MeterCsvLogging, T::MeterSessionLog, T::MeterThermocoupleType, T::MeterJunctionSource, T::MeterManualJunction,
+                                  T::MeterTemperatureUnits, T::MeterSerial};
     return row < Count ? names[row] : T::Count;
 }
 unsigned MeterProperties::options(unsigned row) const {
     switch (row) {
     case Range: case TemperatureUnit: return 2;
+    case ThermocoupleType: return unsigned(dmm::ThermocoupleType::Count);
     case JunctionSource: return unsigned(dmm::JunctionSource::Count);
     case Display: return MeterPreferences::Displays;
     case Colors: return MeterPreferences::Palettes;
@@ -51,6 +53,7 @@ unsigned MeterProperties::option(unsigned row) const {
     case Relative: return relative_;
     case Logging: return logging_;
     case SerialOutput: return serial_;
+    case ThermocoupleType: return unsigned(temperature_.type);
     case JunctionSource: return unsigned(temperature_.source);
     case TemperatureUnit: return temperature_.fahrenheit;
     default: return 0;
@@ -63,6 +66,12 @@ void MeterProperties::optionName(unsigned row, unsigned index, char *output, siz
     case Display: i18n::copy(output, capacity, displays[index < MeterPreferences::Displays ? index : 0]); break;
     case Colors: std::snprintf(output, capacity, "%s", MeterStyles::paletteName(index)); break;
     case Digits: std::snprintf(output, capacity, "%s", MeterStyles::faceName(index)); break;
+    case ThermocoupleType: {
+        static constexpr const char *types[] = {"B", "E", "J", "K", "N", "R", "S", "T"};
+        static_assert(sizeof types / sizeof *types == unsigned(dmm::ThermocoupleType::Count), "a name per thermocouple type");
+        std::snprintf(output, capacity, "%s", index < options(row) ? types[index] : "");
+        break;
+    }
     case JunctionSource: {
         static constexpr TextId sources[] = {TextId::Manual, TextId::JunctionMcuStartup, TextId::JunctionMcuLive};
         i18n::copy(output, capacity, index < options(row) ? sources[index] : TextId::Count);
@@ -72,6 +81,15 @@ void MeterProperties::optionName(unsigned row, unsigned index, char *output, siz
     default: PropertyList::optionName(row, index, output, capacity); break;
     }
 }
+// ", S -40..100" when the junction in effect is outside the window of the selected type, else nothing.
+void MeterProperties::windowNote(char *output, size_t capacity) const {
+    output[0] = 0;
+    if (!temperature_.junctionOutsideWindow(mcuJunction_)) return;
+    const auto window = dmm::Thermocouple::junctionWindow(temperature_.type);
+    char type[4];
+    optionName(ThermocoupleType, unsigned(temperature_.type), type, sizeof type);
+    std::snprintf(output, capacity, ", %s %d..%d", type, window.from, window.to);
+}
 void MeterProperties::value(unsigned row, char *output, size_t capacity) const {
     if (row == Range && !ranged()) i18n::copy(output, capacity, TextId::NoneValue);
     else if (row == Range && result_.range == dmm::RangeMode::Unknown) i18n::copy(output, capacity, TextId::Unknown);
@@ -80,15 +98,20 @@ void MeterProperties::value(unsigned row, char *output, size_t capacity) const {
     else if (row == SessionLog) utf8::copy(output, capacity, session_ ? "REC" : ""); // The recording mark, as on the status bar.
     else if (row == JunctionSource && temperature_.source != dmm::JunctionSource::Manual) {
         const char *source = tr(temperature_.source == dmm::JunctionSource::McuStartup ? TextId::JunctionStartup : TextId::JunctionLive);
-        char value[16];
-        if (mcuJunction_ && Decimal::fixed(*mcuJunction_ / 10.0, 1, value, sizeof value))
+        char value[16], note[24];
+        windowNote(note, sizeof note);
+        if (mcuJunction_ && Decimal::fixed(*mcuJunction_ / 10.0, 1, value, sizeof value)) {
             i18n::format<TextId::JunctionValue>(output, capacity, source, value);
+            size_t used = std::strlen(output);
+            utf8::append(output, capacity, used, note, std::strlen(note));
+        }
         else i18n::format<TextId::JunctionUnknown>(output, capacity, source);
     }
     else if (row == ColdJunction) {
-        char value[16]{};
+        char value[16]{}, note[24];
+        windowNote(note, sizeof note);
         if (temperature_.manualConfigured() && Decimal::fixed(temperature_.junctionCelsius(), 1, value, sizeof value))
-            std::snprintf(output, capacity, "%s °C", value);
+            std::snprintf(output, capacity, "%s °C%s", value, temperature_.source == dmm::JunctionSource::Manual ? note : "");
         else i18n::copy(output, capacity, TextId::JunctionSet);
     }
     else PropertyList::value(row, output, capacity);
@@ -109,6 +132,7 @@ bool MeterProperties::choose(unsigned row, unsigned index) {
     case Relative: relative_ = index; break;
     case Logging: logging_ = index; break;
     case SerialOutput: serial_ = index; break;
+    case ThermocoupleType: temperature_.type = dmm::ThermocoupleType(index); break;
     case JunctionSource: temperature_.source = dmm::JunctionSource(index); break;
     case TemperatureUnit: temperature_.fahrenheit = index != 0; break;
     default: return false;

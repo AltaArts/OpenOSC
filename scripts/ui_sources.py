@@ -18,7 +18,8 @@ COMMON = [*I18N, "src/settings/theme_defaults.cpp", "src/settings/meter_appearan
           "src/generator/waveform.cpp",
           "src/platform/timer_plan.cpp", "src/measurement/dmm/session.cpp", "src/measurement/dmm/hold.cpp",
           "src/measurement/dmm/statistics.cpp", "src/measurement/dmm/function.cpp", "src/measurement/dmm/key_command.cpp",
-          "src/measurement/dmm/ranges.cpp", "src/measurement/dmm/decoder.cpp", "src/measurement/dmm/packet.cpp"]
+          "src/measurement/dmm/ranges.cpp", "src/measurement/dmm/decoder.cpp", "src/measurement/dmm/packet.cpp",
+          "src/measurement/dmm/thermocouple.cpp"]
 
 
 # The decoder's result sets (a harness that builds its own decoder links its own).

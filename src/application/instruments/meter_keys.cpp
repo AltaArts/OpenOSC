@@ -40,13 +40,14 @@ void ApplicationController::meterKeys(uint32_t keys, uint32_t now) {
     }
     if ((keys & Keypad::F4) && meter.latest().sequence && !meter.latest().currentInput) {
         using F = dmm::Function;
-        const auto current = meter.typeK() ? F::Temperature : dmm::Functions::identify(meter.latest());
+        const auto current = meter.thermocouple() ? F::Temperature : dmm::Functions::identify(meter.latest());
         const bool needsJunction = current == F::MillivoltsAc && !prefs_.meter.temperature.configured();
         auto next = F::MillivoltsDc;
         if (current == F::MillivoltsDc) next = F::MillivoltsAc;
         if (current == F::MillivoltsAc && !needsJunction) next = F::Temperature;
         if (!meterCommand(data_.selectDmmFunction(next))) view_.notify(Tooltip::Unavailable, tr(TextId::MsgMeasurementCommandBusy), now);
-        else if (needsJunction) view_.notify(Tooltip::Usage, tr(TextId::MsgTypeKSetManualJunctionInMenu), now);
+        else if (needsJunction) view_.notify(Tooltip::Usage, tr(TextId::MsgThermocoupleSetManualJunctionInMenu), now);
+        else if (next == F::Temperature) notifyJunctionWindow(now);
         return;
     }
     dmm::CommandGroup group = dmm::CommandGroup::Voltage;
@@ -159,6 +160,16 @@ void ApplicationController::meterAppearanceKeys(uint32_t keys, uint32_t now) {
     }
     view_.properties(appearanceEditor_, navigator_);
 }
+// A tooltip when the junction in effect is outside the window of the selected thermocouple type.
+void ApplicationController::notifyJunctionWindow(uint32_t now) {
+    const auto &temperature = prefs_.meter.temperature;
+    if (!temperature.junctionOutsideWindow(data_.meter().mcuJunction())) return;
+    const auto window = dmm::Thermocouple::junctionWindow(temperature.type);
+    char type[4], text[96];
+    meterEditor_.optionName(ui::MeterProperties::ThermocoupleType, unsigned(temperature.type), type, sizeof type);
+    i18n::format<TextId::MsgTypeJunction>(text, sizeof text, type, i18n::Integer(long(window.from)), i18n::Integer(long(window.to)));
+    view_.notify(Tooltip::Usage, text, now);
+}
 // A choice in the DMM panel, taken at once: only the row that was changed. A look (Display, colours,
 // digits, Statistics) sets its preference and sends nothing: the panel's snapshot of Range, REL, log
 // and serial (from when it opened, or a HOLD's reading) is never compared with the instrument then.
@@ -203,9 +214,10 @@ void ApplicationController::meterChanged(unsigned row, uint32_t now) {
     case Row::Colors:
         if (meterEditor_.palette() == prefs_.meter.shownPalette()) return;
         prefs_.meter.custom(); prefs_.meter.palette=meterEditor_.palette(); break;
-    case Row::JunctionSource: case Row::ColdJunction: case Row::TemperatureUnit:
+    case Row::ThermocoupleType: case Row::JunctionSource: case Row::ColdJunction: case Row::TemperatureUnit:
         meterTemperatureSettings(meterEditor_.temperature(), now);
         meterEditor_ = meterProperties();
+        notifyJunctionWindow(now);
         return;
     default: return;
     }
