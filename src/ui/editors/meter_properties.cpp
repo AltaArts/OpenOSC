@@ -66,12 +66,7 @@ void MeterProperties::optionName(unsigned row, unsigned index, char *output, siz
     case Display: i18n::copy(output, capacity, displays[index < MeterPreferences::Displays ? index : 0]); break;
     case Colors: std::snprintf(output, capacity, "%s", MeterStyles::paletteName(index)); break;
     case Digits: std::snprintf(output, capacity, "%s", MeterStyles::faceName(index)); break;
-    case ThermocoupleType: {
-        static constexpr const char *types[] = {"B", "E", "J", "K", "N", "R", "S", "T"};
-        static_assert(sizeof types / sizeof *types == unsigned(dmm::ThermocoupleType::Count), "a name per thermocouple type");
-        std::snprintf(output, capacity, "%s", index < options(row) ? types[index] : "");
-        break;
-    }
+    case ThermocoupleType: std::snprintf(output, capacity, "%s", dmm::Thermocouple::letter(dmm::ThermocoupleType(index))); break;
     case JunctionSource: {
         static constexpr TextId sources[] = {TextId::Manual, TextId::JunctionMcuStartup, TextId::JunctionMcuLive};
         i18n::copy(output, capacity, index < options(row) ? sources[index] : TextId::Count);
