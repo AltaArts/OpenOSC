@@ -1,5 +1,6 @@
 #include "openosc/application/firmware_upload.hpp"
 #include "openosc/storage/layout.hpp"
+#include "openosc/storage/open_readers.hpp"
 #include "openosc/settings/json_workspace.hpp"
 #include "openosc/update/image_check.hpp"
 #include "openosc/platform/watchdog.hpp"
@@ -65,6 +66,9 @@ int FirmwareUpload::check() {
 int FirmwareUpload::end(const void *owner, uint32_t &bytes, uint32_t &crc) {
     service();
     if (!open_ || owner_ != owner) return -221;
+    // FatFs does not lock: the image is not replaced while a wireless download, the only reader that can
+    // open a file in /openosc/UPDATE, has a file open. The upload stays open: END? may be sent again.
+    if (storage::updateReaders) return -221;
     const FRESULT closed = f_close(&file_);
     open_ = false; owner_ = nullptr;
     const int code = closed == FR_OK ? check() : -200;

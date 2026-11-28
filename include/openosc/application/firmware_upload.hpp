@@ -21,7 +21,8 @@ public:
     // Closes and checks the file as Recovery would before flashing it (-230 when it is not a whole image of
     // this board; the .TMP is removed and an existing <name> stays), replaces <name> and reports the bytes
     // written and their CRC-32. A replacement that fails (-200) keeps the existing <name>, at worst as
-    // <name>.OLD.
+    // <name>.OLD. While a wireless download has a file open: -221, the upload stays open and end() may be
+    // called again.
     int end(const void *owner, uint32_t &bytes, uint32_t &crc);
     bool open() const { return open_; }
     void cancel();
