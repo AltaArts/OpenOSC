@@ -68,6 +68,18 @@ inline constexpr char SettingsRest[] = R"html(
 <input type="hidden" name="epoch">
 <button>Sync time</button>
 </form>
+)html";
+inline constexpr char DevelopmentStart[] = R"html(
+<form class="row" method="post" action="/development">
+<div><h3>Development Mode</h3><p class="hint">Keep Wi-Fi available while the instrument is powered, including during STM32 restarts.</p></div>
+<div class="fields"><label>Development Mode <select name="mode">
+)html";
+inline constexpr char DevelopmentEnd[] = R"html(
+</select></label></div>
+<button>Apply Development Mode</button>
+</form>
+)html";
+inline constexpr char SettingsEnd[] = R"html(
 </div>
 </section>
 <section id="firmware" aria-labelledby="firmware-heading">
@@ -83,7 +95,14 @@ inline esp_err_t option(httpd_req_t *req, unsigned value, bool selected, const c
     return httpd_resp_sendstr_chunk(req, text);
 }
 
-inline esp_err_t settings(httpd_req_t *req, uint8_t power) {
+inline esp_err_t developmentMode(httpd_req_t *req, bool enabled) {
+    if (httpd_resp_sendstr_chunk(req, DevelopmentStart) != ESP_OK ||
+        option(req, 0, !enabled, "Off") != ESP_OK ||
+        option(req, 1, enabled, "On") != ESP_OK) return ESP_FAIL;
+    return httpd_resp_sendstr_chunk(req, DevelopmentEnd);
+}
+
+inline esp_err_t settings(httpd_req_t *req, uint8_t power, bool development, bool developmentEnabled) {
     wifi_mode_t mode = WIFI_MODE_NULL;
     esp_wifi_get_mode(&mode);
     if (begin(req) != ESP_OK || httpd_resp_sendstr_chunk(req, SettingsStart) != ESP_OK ||
@@ -94,7 +113,9 @@ inline esp_err_t settings(httpd_req_t *req, uint8_t power) {
     for (const auto &level : WifiPowerLevels) {
         if (option(req, level.quarters, level.quarters == power, level.dbm, " dBm") != ESP_OK) return ESP_FAIL;
     }
-    if (httpd_resp_sendstr_chunk(req, SettingsRest) != ESP_OK || ota::updateControls(req, true) != ESP_OK ||
+    if (httpd_resp_sendstr_chunk(req, SettingsRest) != ESP_OK ||
+        (development && developmentMode(req, developmentEnabled) != ESP_OK) ||
+        httpd_resp_sendstr_chunk(req, SettingsEnd) != ESP_OK || ota::updateControls(req, true) != ESP_OK ||
         httpd_resp_sendstr_chunk(req, "</section>") != ESP_OK ||
         httpd_resp_sendstr_chunk(req, FilesPage) != ESP_OK ||
         httpd_resp_sendstr_chunk(req, "</main>") != ESP_OK ||

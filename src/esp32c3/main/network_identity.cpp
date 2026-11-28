@@ -34,4 +34,15 @@ bool savedStation(nvs_handle_t nvs, char (&ssid)[SsidBytes + 1], char (&password
     size = sizeof password;
     return nvs_get_str(nvs, "password", password, &size) == ESP_OK;
 }
+bool savedDevelopment(nvs_handle_t nvs) {
+    uint8_t value = 0;
+    return nvs_get_u8(nvs, DevelopmentKey, &value) == ESP_OK && value == 1;
+}
+bool savedDevelopment() {
+    nvs_handle_t nvs;
+    if (nvs_open(SettingsNamespace, NVS_READONLY, &nvs) != ESP_OK) return false;
+    const bool enabled = savedDevelopment(nvs);
+    nvs_close(nvs);
+    return enabled;
+}
 }

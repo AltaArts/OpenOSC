@@ -15,12 +15,15 @@ inline constexpr unsigned NetworkNameOffset = LegacyApPasswordOffset + LegacyApP
 inline constexpr uint8_t Version = 0xC2;
 enum class Command : uint8_t {
     Hello = 1, Sleep, Status, Mode, Scan, Network, Join, Bluetooth, Tcp, Idle, Clock, Exchange, PrepareSwd, EnterSwd,
-    FetchReply, WifiPower, FileExchange
+    FetchReply, WifiPower, FileExchange, DevelopmentMode, ReleaseLink
 };
-enum class Result : uint8_t { Ok, Invalid, Failed, Sleeping, NoSavedNetwork };
+enum class Result : uint8_t { Ok, Invalid, Failed, Sleeping, NoSavedNetwork, DevelopmentActive };
 enum class Mode : uint8_t { Off, Station, AccessPoint };
 enum Flag : uint8_t { Connected = 1, Ble = 2, Tcp = 4, Scanning = 8, TimeValid = 16, Joining = 32, WifiSettings = 64, FileRequest = 128 };
-enum StatusRequest : uint8_t { UserActivity = 1, IncludeWifiSettings = 128 };
+enum StatusRequest : uint8_t { UserActivity = 1, IncludeDevelopment = 2, ReadoutUnprotected = 4, IncludeWifiSettings = 128 };
+// A status request that opts in can use the two spare bits of the network-count byte.
+enum DevelopmentStatus : uint8_t { NetworkCountMask = 0x3f, DevelopmentEnabled = 0x40, DevelopmentAvailable = 0x80 };
+static_assert(Networks <= NetworkCountMask);
 // An extended status starts its variable part with power. In AP mode a length-prefixed
 // password follows it. The network name still occupies the remainder of the status.
 static_assert(NetworkNameOffset + 2 + PasswordBytes + ApNameBytes <= Payload);

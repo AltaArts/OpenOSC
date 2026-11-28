@@ -24,7 +24,7 @@ class CompanionRows final : public ui::PropertyList {
 public:
     enum class Page { Main, Scan, Password };
     enum Row { Power, WirelessSwd, Wifi, TxPower, Networks, Tcp, Ble, Idle, Sync, Utc,
-               Network, Address, ApPassword, Pin, MainCount };
+               Network, Address, ApPassword, Pin, Development, MainCount };
     enum PasswordRow { Character, AddCharacter, DeleteCharacter, Connect, PasswordCount };
 
     const char *title() const override {
@@ -37,14 +37,14 @@ public:
         return link().state() == Link::State::On ? nullptr : "Disconnect SWD debugger before enabling";
     }
     unsigned count() const override {
-        if (page == Page::Main) return unsigned(MainCount) - unsigned(!showWirelessSwd_);
+        if (page == Page::Main) return unsigned(MainCount) - (showDevelopment_ ? 0U : 2U);
         return page == Page::Scan ? 1 + link().networkCount() : unsigned(PasswordCount);
     }
     Row mainRow(unsigned index) const {
-        return Row(index + unsigned(!showWirelessSwd_ && index >= WirelessSwd));
+        return Row(index + unsigned(!showDevelopment_ && index >= WirelessSwd));
     }
     unsigned mainIndex(Row row) const {
-        return unsigned(row) - unsigned(!showWirelessSwd_ && row > WirelessSwd);
+        return unsigned(row) - unsigned(!showDevelopment_ && row > WirelessSwd);
     }
     PropertyKind kind(unsigned row) const override {
         if (page == Page::Password) return row == Character ? PropertyKind::Number : PropertyKind::Action;
@@ -55,6 +55,7 @@ public:
         switch (item) {
         case Wifi: case Idle: return PropertyKind::Choice;
         case TxPower: return link().status().wifiPower ? PropertyKind::Choice : PropertyKind::Info;
+        case Development: return link().status().developmentAvailable ? PropertyKind::Toggle : PropertyKind::Info;
         case Tcp: case Ble: return PropertyKind::Toggle;
         case WirelessSwd: case Networks: case Sync: return PropertyKind::Action;
         default: return PropertyKind::Info;
@@ -63,7 +64,7 @@ public:
     void name(unsigned row, char *out, size_t size) const override {
         static constexpr const char *names[] = {"Power", "Wireless SWD", "Wi-Fi mode", "Wi-Fi TX power",
             "Find Wi-Fi networks", "Wi-Fi SCPI", "Bluetooth LE", "Sleep when idle", "Sync time", "UTC", "Network",
-            "IPv4 address", "AP password", "BLE PIN"};
+            "IPv4 address", "AP password", "BLE PIN", "Development Mode"};
         const char *name = "";
         if (page == Page::Main) name = row < count() ? names[mainRow(row)] : "";
         else if (page == Page::Scan) {
@@ -110,6 +111,10 @@ public:
                 if (!(status.flags & Flag::WifiSettings)) std::snprintf(out, size, "Update ESP");
                 else PropertyList::value(row, out, size);
                 break;
+            case Development:
+                if (!status.developmentAvailable) std::snprintf(out, size, "Update ESP");
+                else PropertyList::value(row, out, size);
+                break;
             case Pin:
                 if (status.flags & Flag::Ble) std::snprintf(out, size, "%06lu", (unsigned long)status.pin);
                 break;
@@ -121,6 +126,7 @@ public:
         if (page != Page::Main || link().state() != Link::State::On) return 0;
         const auto item = mainRow(row);
         if (item == TxPower) return link().status().wifiPower ? companion::WifiPowerCount : 0;
+        if (item == Development) return link().status().developmentAvailable ? 2 : 0;
         return item == Wifi ? std::size(WifiModes) : item == Idle ? std::size(companion::IdleMinutes) : item == Tcp || item == Ble ? 2 : 0;
     }
     unsigned option(unsigned row) const override {
@@ -130,6 +136,7 @@ public:
         if (item == TxPower) return companion::wifiPowerIndex(status.wifiPower);
         if (item == Ble) return bool(status.flags & Flag::Ble);
         if (item == Tcp) return bool(status.flags & Flag::Tcp);
+        if (item == Development) return status.developmentEnabled;
         if (item == Idle) for (unsigned i = 0; i < options(row); ++i) if (companion::IdleMinutes[i] == status.idle) return i;
         return 0;
     }
@@ -153,6 +160,7 @@ public:
         case TxPower: return link().set(Command::WifiPower, companion::WifiPowerLevels[index].quarters);
         case Tcp: return link().set(Command::Tcp, index);
         case Ble: return link().set(Command::Bluetooth, index);
+        case Development: return showDevelopment_ && link().set(Command::DevelopmentMode, index);
         default: return false;
         }
     }
@@ -171,7 +179,7 @@ public:
     uint8_t length = 0;
 
 private:
-    const bool showWirelessSwd_ = companion::Uart::debugAllowed();
+    const bool showDevelopment_ = companion::Uart::debugAllowed();
 };
 CompanionRows &rows() {
     alignas(CompanionRows) static uint8_t storage[sizeof(CompanionRows)];
@@ -214,7 +222,13 @@ void ApplicationController::companionKeys(uint32_t keys, uint32_t now) {
         bool accepted = true;
         if (menu.page == Page::Main) {
             const auto item = menu.mainRow(row);
-            if (item == Menu::Power) accepted = link.active() ? link.stop() : link.start();
+            if (item == Menu::Power) {
+                if (link.active() && link.status().developmentEnabled) {
+                    view_.notify(Tooltip::Unavailable, "Development Mode keeps power on", now);
+                    return;
+                }
+                accepted = link.active() ? link.stop() : link.start();
+            }
             if (item == Menu::WirelessSwd) accepted = link.request(Command::PrepareSwd);
             if (item == Menu::Networks) {
                 accepted = link.request(Command::Scan);
@@ -259,7 +273,7 @@ void ApplicationController::serviceCompanion(uint32_t now, scpi::Engine &engine)
     companion::serviceFileStorage(now, storageReady, storageReady && !shots_.busy() &&
         !data_.scopeRecording() && !data_.meterLogger().active() && !data_.meterSession().active() &&
         !imageReader_.busy() && panel_ != Panel::Images && !capturesBrowsing() && !sessionsBrowsing() && !awgFiles_);
-    if (shutdown_ != Shutdown::None || recoveryPending_) link.stop();
+    if (shutdown_ != Shutdown::None || recoveryPending_) link.stop(true);
     auto &menu = rows();
     const auto previous = link.time(menu.now);
     link.poll(now, link.engaged() && data_.companionWindow(link.state() == companion::Link::State::Stopping), *usb_, engine);

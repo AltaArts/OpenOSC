@@ -8,6 +8,9 @@ public:
 
     void activity(uint32_t now) {
         if (reason_ == Reason::Manual) return;
+        stayAwake(now);
+    }
+    void stayAwake(uint32_t now) {
         lastUse_ = now;
         reason_ = Reason::None;
     }

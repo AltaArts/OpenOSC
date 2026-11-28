@@ -35,11 +35,17 @@ esp_err_t Portal::redirect(httpd_req_t *req, httpd_err_code_t) {
 }
 esp_err_t Portal::serve(httpd_req_t *req) {
     if (req->method == HTTP_GET)
-        return std::strcmp(req->uri, "/") ? ota::updateStatus(req, "application") : web::settings(req, network_.wifiPower());
+        return std::strcmp(req->uri, "/") ? ota::updateStatus(req, "application") :
+            web::settings(req, network_.wifiPower(), network_.developmentAllowed(), network_.developmentEnabled());
     if (!httpSameOrigin(req)) return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Invalid origin");
     if (!std::strcmp(req->uri, "/files")) return serveFiles(req, files_);
     if (!std::strcmp(req->uri, "/update")) return update(req, false);
     if (!std::strcmp(req->uri, "/update/recovery")) return update(req, true);
+    const bool development = !std::strcmp(req->uri, "/development");
+    if (development && !network_.developmentAllowed()) {
+        httpd_resp_set_status(req, "403 Forbidden");
+        return httpd_resp_sendstr(req, "Development Mode requires an active RDP0 instrument link.");
+    }
     char form[384];
     if (!req->content_len || req->content_len >= sizeof form)
         return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Invalid form size");
@@ -75,6 +81,10 @@ esp_err_t Portal::serve(httpd_req_t *req) {
     } else if (!std::strcmp(req->uri, "/ap-password")) {
         command.action = PortalRequest::Action::ApPassword;
         valid = field(form, "password", command.password, sizeof command.password) && validApPassword(command.password);
+    } else if (development) {
+        command.action = PortalRequest::Action::Development;
+        valid = number(form, "mode", a, 1);
+        command.mode = a;
     } else if (!std::strcmp(req->uri, "/time")) {
         command.action = PortalRequest::Action::Time;
         valid = number(form, "epoch", command.epoch, UINT32_MAX);
@@ -83,7 +93,7 @@ esp_err_t Portal::serve(httpd_req_t *req) {
     if (!valid || !network_.canSubmit()) return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Settings could not be queued");
     using Action = PortalRequest::Action;
     const bool apPassword = command.action == Action::ApPassword;
-    const bool services = command.action == Action::Services || command.action == Action::Time;
+    const bool services = command.action == Action::Services || command.action == Action::Time || development;
     const char *message = apPassword ? "Reconnect with the new password when using the access point."
         : command.action == Action::Join || command.action == Action::Mode
             ? "Reconnect to the selected network if this page becomes unavailable."
@@ -127,7 +137,7 @@ void Portal::poll(bool up) {
     if (!up) { stop(); return; }
     if (server_) return;
     static constexpr const char *Paths[] = {
-        "/", "/mode", "/join", "/services", "/time", "/tx-power", "/ap-password", "/files", "/update", "/update/recovery", "/update/status"
+        "/", "/mode", "/join", "/services", "/development", "/time", "/tx-power", "/ap-password", "/files", "/update", "/update/recovery", "/update/status"
     };
     httpd_config_t config = HTTPD_DEFAULT_CONFIG();
     config.max_uri_handlers = std::size(Paths);

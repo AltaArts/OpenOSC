@@ -57,8 +57,10 @@ bool Link::start() {
     ++revision_;
     return true;
 }
-bool Link::stop() {
+bool Link::stop(bool releaseForRestart) {
     if (state_ != State::On && state_ != State::Starting) return false;
+    if (status_.developmentEnabled && !releaseForRestart) return false;
+    stopCommand_ = status_.developmentEnabled ? Command::ReleaseLink : Command::Sleep;
     state_ = State::Stopping;
     queuedCommand_ = false;
     ++revision_;
@@ -66,7 +68,8 @@ bool Link::stop() {
 }
 bool Link::request(Command command, const uint8_t *data, size_t size) {
     if (state_ != State::On || queuedCommand_ || size > Payload ||
-        (command == Command::PrepareSwd && !Uart::debugAllowed())) return false;
+        ((command == Command::PrepareSwd || command == Command::DevelopmentMode) && !Uart::debugAllowed()) ||
+        (command == Command::DevelopmentMode && !status_.developmentAvailable)) return false;
     queued_.command = command;
     queued_.size = size;
     if (size) std::memcpy(queued_.data, data, size);
@@ -133,6 +136,19 @@ void Link::exchange(const Frame &frame, InstrumentUsb &usb) {
 void Link::accept(const Frame &frame, uint32_t now, InstrumentUsb &usb) {
     captureWindow_.release();
     pending_ = {};
+    if (frame.command == Command::Sleep && frame.data[0] == uint8_t(Result::DevelopmentActive)) {
+        state_ = State::On;
+        status_.developmentEnabled = true;
+        statusAt_ = now;
+        notice_ = "Development Mode keeps power on";
+        ++revision_;
+        return;
+    }
+    if (frame.command == Command::ReleaseLink) {
+        const bool released = frame.data[0] == uint8_t(Result::Ok);
+        finish(usb, released ? State::Off : State::Unavailable, released ? nullptr : "Companion link release unconfirmed");
+        return;
+    }
     if (frame.command == Command::Sleep) {
         const bool sleeping = frame.data[0] == uint8_t(Result::Ok) || frame.data[0] == uint8_t(Result::Sleeping);
         finish(usb, sleeping ? State::Off : State::Unavailable, sleeping ? "Companion asleep" : SleepUnconfirmed);
@@ -152,7 +168,10 @@ void Link::accept(const Frame &frame, uint32_t now, InstrumentUsb &usb) {
     case Command::Status: {
         if (frame.size < NetworkNameOffset || frame.data[1] > uint8_t(Mode::AccessPoint)) return;
         Status next{};
-        next.mode = Mode(frame.data[1]); next.flags = frame.data[2]; next.idle = frame.data[3]; next.networks = frame.data[4];
+        next.mode = Mode(frame.data[1]); next.flags = frame.data[2]; next.idle = frame.data[3];
+        next.networks = frame.data[4] & NetworkCountMask;
+        next.developmentAvailable = frame.data[4] & DevelopmentAvailable;
+        next.developmentEnabled = next.developmentAvailable && (frame.data[4] & DevelopmentEnabled);
         next.ip = get32(frame.data + 5); next.pin = get32(frame.data + 9);
         unsigned offset = NetworkNameOffset;
         if (frame.command == Command::Status && (status_.flags & next.flags & Flag::WifiSettings)) {
@@ -173,6 +192,7 @@ void Link::accept(const Frame &frame, uint32_t now, InstrumentUsb &usb) {
         std::memcpy(next.ssid, frame.data + offset, frame.size - offset);
         if (((next.flags ^ status_.flags) & ~Flag::FileRequest) || next.mode != status_.mode || next.ip != status_.ip ||
             next.idle != status_.idle || next.networks != status_.networks || next.wifiPower != status_.wifiPower ||
+            next.developmentAvailable != status_.developmentAvailable || next.developmentEnabled != status_.developmentEnabled ||
             std::strcmp(next.ssid, status_.ssid) || std::strcmp(next.apPassword, status_.apPassword)) ++revision_;
         status_ = next;
         if (frame.command == Command::Hello && state_ == State::Starting) {
@@ -196,6 +216,9 @@ void Link::accept(const Frame &frame, uint32_t now, InstrumentUsb &usb) {
     case Command::Scan:
         loadingNetworks_ = true; networkCount_ = 0; status_.flags |= Flag::Scanning;
         statusAt_ = now; ++revision_;
+        break;
+    case Command::DevelopmentMode:
+        statusAt_ = now; // Refresh the acknowledged value in both interfaces.
         break;
     case Command::Clock:
         if (frame.size == 5 && get32(frame.data + 1)) {
@@ -328,12 +351,13 @@ void Link::pollWire(uint32_t now, bool busWindow, InstrumentUsb &usb, scpi::Engi
     }
     if (state_ == State::Starting) {
         if (int32_t(now - deadline_) >= 0) launch(Command::Hello, reinterpret_cast<const uint8_t *>("OSC1"), 4, now);
-    } else if (state_ == State::Stopping) launch(Command::Sleep, nullptr, 0, now);
+    } else if (state_ == State::Stopping) launch(stopCommand_, nullptr, 0, now);
     else if (queuedCommand_) {
         launch(queued_.command, queued_.data, queued_.size, now); queuedCommand_ = false;
         std::memset(queued_.data, 0, sizeof queued_.data);
     } else if (int32_t(now - statusAt_) >= 0) {
-        const uint8_t flags = (touched_ ? UserActivity : 0) |
+        const uint8_t flags = (touched_ ? UserActivity : 0) | IncludeDevelopment |
+                              (Uart::debugAllowed() ? ReadoutUnprotected : 0) |
                               ((status_.flags & Flag::WifiSettings) ? IncludeWifiSettings : 0);
         launch(Command::Status, &flags, 1, now); statusAt_ = now + 550; touched_ = false;
     } else if (loadingNetworks_ && !(status_.flags & Flag::Scanning) && networkCount_ < status_.networks && networkCount_ < Networks) {

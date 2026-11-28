@@ -53,6 +53,7 @@ bool Network::initialize() {
     passkey_ = esp_random() % 1000000;
     bootloader_random_disable();
     if (!savedStation(nvs_, ssid_, password_)) *ssid_ = *password_ = '\0';
+    developmentEnabled_.store(savedDevelopment(nvs_));
     loadApPassword(nvs_, apPassword_);
     wifiPower_ = savedWifiPower(nvs_);
     uint8_t user = 0;
@@ -214,6 +215,25 @@ bool Network::setApPassword(const char *value, uint32_t now) {
     if (nvs_set_str(nvs_, ApPasswordKey, value) != ESP_OK || nvs_commit(nvs_) != ESP_OK) return false;
     std::strcpy(apPassword_, value);
     return mode_ != Mode::AccessPoint || mode(Mode::AccessPoint, now);
+}
+bool Network::saveDevelopment(bool enabled) {
+    return nvs_set_u8(nvs_, DevelopmentKey, enabled) == ESP_OK && nvs_commit(nvs_) == ESP_OK;
+}
+void Network::confirmDevelopmentAccess(bool rdp0) {
+    developmentAllowed_.store(rdp0);
+    if (!rdp0 && developmentEnabled_.exchange(false)) saveDevelopment(false);
+}
+bool Network::setDevelopment(bool enabled, uint32_t now) {
+    if (!developmentAllowed()) return false;
+    if (developmentEnabled() == enabled) return true;
+    const bool startWifi = enabled && mode_ == Mode::Off;
+    if (startWifi && !mode(startupMode(), now)) return false;
+    if (!saveDevelopment(enabled)) {
+        if (startWifi) mode(Mode::Off, now);
+        return false;
+    }
+    developmentEnabled_.store(enabled);
+    return true;
 }
 void Network::poll(uint32_t now) {
     if (scanning_ && scanDone_.exchange(false)) {

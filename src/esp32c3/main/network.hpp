@@ -11,7 +11,7 @@
 
 namespace openosc::companion {
 struct PortalRequest {
-    enum class Action : uint8_t { Join, Mode, Services, Time, WifiPower, ApPassword } action{};
+    enum class Action : uint8_t { Join, Mode, Services, Time, WifiPower, ApPassword, Development } action{};
     uint8_t mode = 0, ble = 0, tcp = 0, idle = 0, power = 0;
     uint32_t epoch = 0;
     char ssid[SsidBytes + 1]{};
@@ -51,6 +51,12 @@ public:
     bool setIdle(uint8_t value);
     bool setWifiPower(uint8_t value);
     bool setApPassword(const char *value, uint32_t now);
+    Mode startupMode() const { return *ssid_ ? Mode::Station : Mode::AccessPoint; }
+    bool developmentAllowed() const { return developmentAllowed_.load(); }
+    bool developmentEnabled() const { return developmentEnabled_.load(); }
+    void clearDevelopmentAccess() { developmentAllowed_.store(false); }
+    void confirmDevelopmentAccess(bool rdp0);
+    bool setDevelopment(bool enabled, uint32_t now);
 private:
     static void event(void *context, esp_event_base_t, int32_t id, void *);
     bool start(wifi_mode_t mode);
@@ -59,6 +65,7 @@ private:
     void serveTcp(uint32_t now);
     void serveDns();
     void offerDns(uint32_t ip);
+    bool saveDevelopment(bool enabled);
     Bridge &bridge_;
     ScpiWebSocket webScpi_{bridge_};
     LocalName localName_;
@@ -70,6 +77,7 @@ private:
     Mode mode_ = Mode::Off;
     bool up_ = false, sntp_ = false, tcp_ = false, scanning_ = false, dnsOffered_ = false, debug_ = false;
     std::atomic<bool> scanDone_{false}, apClients_{false};
+    std::atomic<bool> developmentAllowed_{false}, developmentEnabled_{false};
     std::atomic<uint8_t> wifiPower_{DefaultWifiPower};
     uint8_t idle_ = DefaultIdleMinutes;
     unsigned count_ = 0;

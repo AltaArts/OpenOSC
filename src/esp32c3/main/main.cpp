@@ -1,5 +1,6 @@
 #include "bluetooth.hpp"
 #include "network.hpp"
+#include "network_identity.hpp"
 #include "portal.hpp"
 #include "openosc/companion/protocol.hpp"
 #include "driver/gpio.h"
@@ -24,6 +25,7 @@ constexpr gpio_num_t Recovery = gpio_num_t(COMPANION_RECOVERY);
 constexpr uart_port_t Uart = UART_NUM_1;
 // Keep the web admin reachable after a handoff while the STM32 reconnects.
 constexpr uint32_t ReconnectGraceMs = 120000;
+constexpr uint32_t DevelopmentAccessMs = 12000;
 uint32_t milliseconds() { return esp_timer_get_time() / 1000; }
 [[noreturn]] void sleep() {
     gpio_reset_pin(Transmit);
@@ -80,16 +82,16 @@ public:
         network_.shutdown();
         sleep();
     }
-    [[noreturn]] void run(Mode resume) {
+    [[noreturn]] void run(Mode resume, bool developmentBoot) {
         const auto boot = milliseconds();
         uint32_t reconnectAt = boot;
         uint32_t bridgeActivity = bridge_.activity();
         SleepTimer sleepTimer(boot);
-        bool initialized = resume != Mode::Off;
+        bool initialized = resume != Mode::Off || developmentBoot;
         bool linked = false;
         if (initialized) {
             if (!network_.initialize()) sleep();
-            network_.mode(resume, boot);
+            network_.mode(resume == Mode::Off ? network_.startupMode() : resume, boot);
         }
         for (;;) {
             Watchdog::feed();
@@ -101,13 +103,16 @@ public:
             }
             auto now = milliseconds();
             if (initialized) {
+                if (network_.developmentAllowed() && now - developmentStatusAt_ >= DevelopmentAccessMs)
+                    network_.clearDevelopmentAccess();
                 const auto activity = bridge_.activity();
                 if (activity != bridgeActivity) {
                     bridgeActivity = activity;
                     sleepTimer.activity(now);
                 }
-                sleepTimer.poll(now, network_.idle(), network_.apHasClients() || bluetooth_.connected() ||
-                                portal_.hasClients() || portal_.updating() || files_.active() || bridge_.session());
+                if (network_.developmentEnabled()) sleepTimer.stayAwake(now);
+                else sleepTimer.poll(now, network_.idle(), network_.apHasClients() || bluetooth_.connected() ||
+                                     portal_.hasClients() || portal_.updating() || files_.active() || bridge_.session());
                 if (!sleepTimer.pending() && reply_.data[0] == uint8_t(Result::Sleeping)) haveReply_ = false;
             }
             bool sleepConfirmed = false;
@@ -119,6 +124,14 @@ public:
                     uint8_t encoded[Wire::Bytes];
                     const size_t size = Wire::encode(reply_, encoded);
                     uart_write_bytes(Uart, encoded, size);
+                    if (reply_.command == Command::ReleaseLink && reply_.data[0] == uint8_t(Result::Ok)) {
+                        uart_wait_tx_done(Uart, pdMS_TO_TICKS(60) + 1);
+                        gpio_reset_pin(Transmit);
+                        network_.clearDevelopmentAccess();
+                        bridge_.close();
+                        linked = haveReply_ = false;
+                        reconnectAt = now;
+                    }
                     if (sleepTimer.pending() && reply_.data[0] == uint8_t(Result::Sleeping)) {
                         sleepConfirmed = true;
                         break;
@@ -127,7 +140,7 @@ public:
                 }
                 if (frame.command == Command::Hello && (frame.size != 4 || std::memcmp(frame.data, "OSC1", 4))) continue;
                 if (!linked) {
-                    if (!initialized && frame.command != Command::Hello) continue;
+                    if ((!initialized || developmentBoot) && frame.command != Command::Hello) continue;
                     if ((!initialized && !network_.initialize()) ||
                         uart_set_pin(Uart, Transmit, Receive, UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE) != ESP_OK)
                         sleep();
@@ -140,6 +153,7 @@ public:
                         uart_driver_delete(Uart);
                         gpio_reset_pin(Transmit);
                         gpio_reset_pin(Receive);
+                        network_.clearDevelopmentAccess();
                         vTaskDelay(25); // The STM32 restores both pins to SWD after sending the commit.
                         probe();
                         startUart();
@@ -156,7 +170,7 @@ public:
                     reply_ = {frame.sequence, frame.command, 1, {uint8_t(Result::Ok)}};
                     const bool user = frame.command == Command::Status ? (frame.size == 1 && (frame.data[0] & UserActivity))
                                                                       : frame.command != Command::Exchange;
-                    if (frame.command == Command::Sleep && !frame.size) sleepTimer.request(now);
+                    if (frame.command == Command::Sleep && !frame.size && !network_.developmentEnabled()) sleepTimer.request(now);
                     else if (user) sleepTimer.activity(now);
                     if (sleepTimer.pending()) reply_.data[0] = uint8_t(Result::Sleeping);
                     else handle(frame, now);
@@ -167,7 +181,7 @@ public:
                 if (uint32_t(now - boot) >= 2500) break;
                 continue;
             }
-            if (!linked && now - reconnectAt >= ReconnectGraceMs && !portal_.updating()) break;
+            if (!linked && now - reconnectAt >= ReconnectGraceMs && !network_.developmentEnabled() && !portal_.updating()) break;
             // Give the instrument time to fetch the sleep status. A continuous capture can defer
             // replies indefinitely, so the ESP still sleeps when the grace period expires.
             if (sleepConfirmed || sleepTimer.due(now)) break;
@@ -209,12 +223,16 @@ private:
         bridge_.close();
     }
 
-    void status(bool extended) {
+    void status(uint8_t requestFlags) {
         reply_.data[1] = uint8_t(network_.mode());
         reply_.data[2] = network_.flags() | Flag::WifiSettings | (files_.active() ? Flag::FileRequest : 0) |
                          (bluetooth_.enabled() ? Flag::Ble : 0);
         reply_.data[3] = network_.idle();
         reply_.data[4] = network_.count();
+        if ((requestFlags & IncludeDevelopment) && network_.developmentAllowed()) {
+            reply_.data[4] |= DevelopmentAvailable;
+            if (network_.developmentEnabled()) reply_.data[4] |= DevelopmentEnabled;
+        }
         put32(reply_.data + 5, network_.ipv4());
         put32(reply_.data + 9, network_.passkey());
         if (network_.mode() == Mode::AccessPoint)
@@ -222,7 +240,7 @@ private:
                          LegacyApPasswordBytes);
         const char *network = network_.mode() == Mode::Station ? network_.ssid() : network_.name();
         unsigned offset = NetworkNameOffset;
-        if (extended) {
+        if (requestFlags & IncludeWifiSettings) {
             reply_.data[offset++] = network_.wifiPower();
             if (network_.mode() == Mode::AccessPoint) {
                 const auto size = std::strlen(network_.apPassword());
@@ -247,13 +265,39 @@ private:
         case PortalRequest::Action::Time: Network::setUtc(request.epoch); break;
         case PortalRequest::Action::WifiPower: network_.setWifiPower(request.power); break;
         case PortalRequest::Action::ApPassword: network_.setApPassword(request.password, now); break;
+        case PortalRequest::Action::Development: network_.setDevelopment(request.mode, now); break;
         }
     }
     void handle(const Frame &r, uint32_t now) {
         bool ok = true;
         switch (r.command) {
-        case Command::Hello: bridge_.close(); status(false); break;
-        case Command::Status: status(r.size == 1 && (r.data[0] & IncludeWifiSettings)); break;
+        case Command::Hello:
+            bridge_.close();
+            network_.clearDevelopmentAccess();
+            status(0);
+            break;
+        case Command::Status: {
+            const uint8_t flags = r.size == 1 ? r.data[0] : 0;
+            if (flags & IncludeDevelopment) {
+                network_.confirmDevelopmentAccess(bool(flags & ReadoutUnprotected));
+                developmentStatusAt_ = now;
+            }
+            status(flags);
+            break;
+        }
+        case Command::DevelopmentMode:
+            ok = !portal_.updating() && r.size == 1 && r.data[0] < 2 && network_.setDevelopment(r.data[0], now);
+            break;
+        case Command::Sleep:
+            if (!r.size && network_.developmentEnabled()) {
+                reply_.data[0] = uint8_t(Result::DevelopmentActive);
+                return;
+            }
+            ok = false;
+            break;
+        case Command::ReleaseLink:
+            ok = !r.size && network_.developmentEnabled();
+            break;
         case Command::Mode:
             if (portal_.updating()) { ok = false; break; }
             if (r.size == 1 && r.data[0] == uint8_t(Mode::Station) && !*network_.ssid()) {
@@ -308,7 +352,7 @@ private:
     Wire wire_;
     Frame reply_{};
     bool haveReply_ = false;
-    uint32_t prepared_ = 0;
+    uint32_t prepared_ = 0, developmentStatusAt_ = 0;
 };
 }
 }
@@ -324,9 +368,11 @@ extern "C" void app_main() {
     const bool standalone = wake == ESP_SLEEP_WAKEUP_UNDEFINED && recoveryRequested();
     const auto resume = ota::loadWebNetwork();
     if (resume.mode != Mode::Off) ota::clearWebNetwork();
-    if (!standalone && resume.mode == Mode::Off && wake != ESP_SLEEP_WAKEUP_GPIO) sleep();
+    // A timer wake on a held-high SWCLK leaves the radio off until a power-up or an instrument wake.
+    const bool developmentBoot = (wake == ESP_SLEEP_WAKEUP_UNDEFINED || wake == ESP_SLEEP_WAKEUP_GPIO) && savedDevelopment();
+    if (!standalone && !developmentBoot && resume.mode == Mode::Off && wake != ESP_SLEEP_WAKEUP_GPIO) sleep();
     static Controller controller;
     if (standalone) controller.standalone();
     startUart();
-    controller.run(resume.mode);
+    controller.run(resume.mode, developmentBoot);
 }

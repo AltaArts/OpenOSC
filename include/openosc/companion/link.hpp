@@ -14,11 +14,12 @@ public:
     struct Status {
         Mode mode = Mode::Off;
         uint8_t flags = 0, idle = 0, networks = 0, wifiPower = 0;
+        bool developmentAvailable = false, developmentEnabled = false;
         uint32_t ip = 0, pin = 0;
         char ssid[SsidBytes + 1]{}, apPassword[PasswordBytes + 1]{};
     };
     bool start();
-    bool stop();
+    bool stop(bool releaseForRestart = false);
     bool request(Command command, const uint8_t *data = nullptr, size_t size = 0);
     bool set(Command command, uint8_t value) { return request(command, &value, 1); }
     bool join(unsigned network, const char *password);
@@ -58,7 +59,7 @@ private:
     bool preferFiles_ = true;
     uint8_t output_[Wire::Bytes]{}, input_[Stream]{};
     State state_ = State::Off;
-    Command pending_{};
+    Command pending_{}, stopCommand_ = Command::Sleep;
     const char *notice_ = nullptr;
     uint32_t deadline_ = 0, nextTransfer_ = 0, blockedAt_ = 0, statusAt_ = 0, exchangeAt_ = 0, utc_ = 0, utcAt_ = 0;
     unsigned revision_ = 0, outputSize_ = 0, networkCount_ = 0;
