@@ -20,6 +20,9 @@ public:
         else if (std::strcmp(lv_label_get_text(label),value)) lv_label_set_text(label,value);
         lv_obj_set_pos(label,x,y); lv_obj_set_hidden(label,false);
         lv_obj_set_style_text_align(label,LV_TEXT_ALIGN_LEFT,0);
+        // No colour carries over from the text this slot held before (a page counter showed in an
+        // accent colour): a reused label takes the menu's text colour, as a new one does.
+        lv_obj_remove_local_style_prop(label,LV_STYLE_TEXT_COLOR,0);
         return label;
     }
     MenuRow &nextRow() { return rows_[nextRow_++]; }
