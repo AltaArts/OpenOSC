@@ -33,17 +33,18 @@ struct Settings {
             uint64_t(frequencyHz.numerator) * other.frequencyHz.denominator == uint64_t(other.frequencyHz.numerator) * frequencyHz.denominator;
     }
 };
-// The ZT703S calibration reference (GitHub #32): the factory main OUTPUT's selector 0, a TIM13 PWM
-// square of 1 kHz at 50 % on the jack (controller 0804EE6C stage 0, PSC core_MHz-1, ARR 999, CCR 500;
-// zt_fw docs/subsystems/main_dac_output.md). The same setting is the editor's `Reference 1kHz` preset.
-// PWM always (no DMA): its plan comes from the timer clock that runs, not the factory's core MHz.
+// The calibration reference (GitHub #32, #230): the factory main OUTPUT's selector 0, a TIM13 PWM
+// square of 1 kHz at 50 % on the ZT703S jack (controller 0804EE6C stage 0, PSC core_MHz-1, ARR 999,
+// CCR 500; zt_fw docs/subsystems/main_dac_output.md). The same setting is the editor's `Reference 1kHz`
+// preset. ZT703S: PWM always (no DMA), planned from the timer clock that runs, not the factory's core
+// MHz. ZT706S: the module's frame of this square at the default 3.0 V (ModuleOutput::reference).
 inline Settings referenceSettings() {
     Settings s;
     s.shape = Shape::Square; s.level = Level::Dedicated; s.squareDrive = SquareDrive::Pwm;
     s.dutyPermille = 500; s.frequencyHz = {1000, 1};
     return s;
 }
-// When the ZT703S calibration reference may drive the jack (GitHub #32), decided from the instrument's
+// When the calibration reference may drive the jack (GitHub #32, #230), decided from the instrument's
 // state each pass (DataAccess::referenceAllowed). As the factory main firmware: in Scope only (its DMM
 // start never runs the output wrapper); never while the instrument stops (shutdown), across a clock
 // change, during a zero calibration (the inputs quiet) or while the DMM serial output has the jack.

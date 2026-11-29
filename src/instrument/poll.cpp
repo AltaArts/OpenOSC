@@ -50,9 +50,9 @@ void DataAccess::serviceStreams(uint32_t now) {
     timeUs_ += uint64_t(uint32_t(now - previousTick_)) * 1000;
     previousTick_ = now;
     StorageAdmission::service(now); // A NOR SPI stop that failed is tried again: the barrier goes once it holds.
+    generator_.reference(referenceAllowed()); // Let the Scope reference replace a queued boot OFF before transmission.
     followMeterGenerator(); // Before the frame starts: an ON asked under the DMM has its bits first.
     generator_.service();
-    generator_.reference(referenceAllowed()); // Output::reference keeps the jack quiet after a fault until OFF.
     followBusLoad(); // After a generator fault too: the plans follow the bus load it leaves.
     if (active_ && !stopping_ && scopeEnabled()) counters_.service(now);
     uart_.service(now);

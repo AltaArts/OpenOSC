@@ -91,6 +91,7 @@ void ModuleOutput::failed(uint32_t now) {
     recovery_.failed(now);
 }
 bool ModuleOutput::frame(const Settings &settings, bool on, ModuleWave::Frame &frame) const {
+    if (!on && reference_) return ModuleWave::build(referenceSettings(), true, frame);
     if (on && settings.arbitrary())
         return ModuleWave::buildArbitrary(banks_.samples(), banks_.points(), settings.arbitrarySamplesPerSecond, frame);
     return ModuleWave::build(settings, on, frame);
@@ -139,9 +140,17 @@ bool ModuleOutput::enable() {
 }
 void ModuleOutput::disable() {
     if (!requested_ && (applied_ == Applied::Off || link_.offQueued())) return;
-    // OFF is the intent even when the UART does not start: recovery sends OFF later, never ON again.
     requested_ = false;
+    requestOff();
+}
+void ModuleOutput::requestOff() {
+    // OFF is the intent even when the UART does not start: recovery sends OFF later, never ON again.
     if (!request(false)) { recovery_.reset(); failed(Board::milliseconds()); }
+}
+void ModuleOutput::reference(bool allowed) {
+    if (allowed == reference_) return;
+    reference_ = allowed;
+    if (!requested_) requestOff(); // While ON the user's waveform plays; its OFF takes this choice.
 }
 void ModuleOutput::service() {
     const uint32_t now = Board::milliseconds();

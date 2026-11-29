@@ -34,9 +34,11 @@ public:
     // OFF whenever the module may not be off: ON asked, or not acknowledged as off (the boot, after
     // a timeout or a stuck UART) - so a failed OFF is tried again; not again while one is queued.
     void disable();
-    // The ZT703S calibration reference (Output::reference) has no counterpart: the ZT706S jack is the
-    // module's, and OFF stays the module's zero waveform (its factory MSP gives PA6 no AF either).
-    void reference(bool) {}
+    // ZT706S calibration reference (GitHub #230). The module drives the jack with the factory main's
+    // nominal default square (1 kHz, 50 %, 3.0 V) while the user output is off and Scope allows it.
+    // Policy changes replace the queued idle frame. Recovery uses the latest request and policy.
+    // A confirmed reference reports the user's output as OFF.
+    void reference(bool allowed);
     void service();
     bool clockBusy() const { return !link_.suspendable(); }
     bool suspendForClock();
@@ -75,6 +77,7 @@ private:
     void stop();
     bool request(bool on);                      // Submitted: a fresh recovery budget; refused: nothing changes.
     bool submit(bool on);
+    void requestOff();                          // OFF now, or by recovery when the UART does not start.
     // The frame `settings` play (ON) or OFF; Arbitrary from the loaded waveform (none: false).
     bool frame(const Settings &settings, bool on, ModuleWave::Frame &frame) const;
     void planned(const ModuleWave::Frame &frame) { plan_ = {}; plan_.count = uint16_t(frame.timing.count); plan_.actualHz = frame.actualHz; }
@@ -87,5 +90,6 @@ private:
     Applied applied_ = Applied::Unknown;
     uint32_t sentEpoch_ = 0;            // The interrupt's TC count when the frame awaiting its ACK ended.
     bool requested_ = false, running_ = false, portFailed_ = false, onWire_ = false;
+    bool reference_ = false;            // OFF plays the calibration reference (reference()).
 };
 } // namespace openosc::generator

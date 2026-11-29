@@ -125,6 +125,8 @@ void DataAccess::applyMeterPower(bool enabled) {
     if (parallel_) {
         frontend_.scopeMeterPower(enabled);
     } else if (enabled) {
+        // Keep the ZT706S module enabled until it acknowledges the zero frame on leaving Scope.
+        generator_.reference(false);
         meterGeneratorBits_ = generator::controlBits(generator_.offConfirmed());
         frontend_.multimeter(meterGeneratorBits_);
     } else {
@@ -379,6 +381,7 @@ void DataAccess::beginShutdown() {
     // its way is waited for (serviceDmmClose, bounded); later nothing is owed.
     dmmClosing_ = !dmm_.close(Board::milliseconds());
     dmmCloseDeadline_ = Board::milliseconds() + DmmCloseMs;
+    generator_.reference(false);
     generator_.disable();
     serial_.stop();
     counters_.stop();

@@ -115,6 +115,7 @@ bool DataAccess::configureScopeCore(const ScopeRequest &r,bool force,bool preser
 // the hardware already has get a settle origin after this configure, so no frame of an earlier
 // capture or settle counts.
 bool DataAccess::zeroConfigure(const ScopeRequest &request) {
+    if (generator_.busy()) return false; // Allow the ZT706S module's zero frame to finish before measuring.
     frontend_.forceChange();
     zeroApplies_=frontend_.applies();
     return configureScopeCore(request,true);

@@ -100,6 +100,7 @@ DataStatus DataAccess::zeroAvailable() const {
     return scopeRecording() ? DataStatus::Busy : DataStatus::Ok;
 }
 bool DataAccess::zeroStopGenerator() {
+    generator_.reference(false);
     generator_.disable();
     return !generator_.enabled();
 }

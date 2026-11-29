@@ -427,7 +427,7 @@ class DataAccess : private calibration::ZeroInstrument, private generator::BusCl
     bool startMeterUart();
     void applyMeterPower(bool enabled);
     void reportMeterStatus(DataStatus status) { if (!parallel_) status_ = status; }
-    // The ZT703S calibration reference's policy (GitHub #32), each pass: as the factory main firmware,
+    // The calibration reference's policy (GitHub #32, #230), each pass: as the factory main firmware,
     // in Scope only (its DMM start never runs the output); never while stopping, across a clock change,
     // during a zero calibration or while the DMM serial output has the jack.
     bool referenceAllowed() const;
