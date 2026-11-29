@@ -80,7 +80,9 @@ void ApplicationController::serviceMcuTemperature(uint32_t now) {
     restoreStartupOutput(applied); // After the saved settings were applied; never with refused ones.
     BootTiming::mark(BootTiming::Data);
     InstrumentBackend tmcBackend(*this), serialBackend(*this);
-    scpi::Engine tmcEngine(tmcBackend), serialEngine(serialBackend);
+    // USB sessions: they may stage and install firmware (scpi::Engine::Transport). InstrumentUsb marks the
+    // CDC engine Other while it lends it to the wireless link (takeCompanionSerial).
+    scpi::Engine tmcEngine(tmcBackend, scpi::Engine::Transport::Usb), serialEngine(serialBackend, scpi::Engine::Transport::Usb);
     InstrumentUsb usb(tmcEngine,serialEngine); usb_ = &usb;
 #ifdef OPENOSC_DIAG_MAILBOX
     // Diagnostic builds: the SWD mailbox, served through a backend of its own (local_control.hpp).
@@ -167,6 +169,7 @@ void ApplicationController::serviceMcuTemperature(uint32_t now) {
 #endif
         serviceRecovery(now);
         serviceFonts(now);
+        upload_.service();
         if (uiReady_) {
             view_.usbConnected(usb.connected());
             view_.uptime(data_.nowUs());

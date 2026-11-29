@@ -1,6 +1,7 @@
 #include "openosc/scpi/header.hpp"
 #include <cmath>
 #include <cstring>
+#include <strings.h>
 
 namespace openosc::scpi {
 namespace {
@@ -48,6 +49,30 @@ bool Header::word(const char *actual, const char *pattern) {
         std::memcpy(copy, actual + 1, size - 2); copy[size - 2] = 0; actual = copy;
     }
     return matches(actual, pattern);
+}
+bool Header::plainName(const char *name) {
+    // FatFs treats a control character as the end of the path. In an upload name it would also
+    // hide the staging suffix, causing the temporary and destination paths to open the same file.
+    for (const auto *c = name; *c; ++c) if (static_cast<unsigned char>(*c) < ' ') return false;
+    const size_t length = std::strlen(name);
+    const char *dot = std::strrchr(name, '.');
+    return length && *name != '.' && name[length - 1] != '.' && name[length - 1] != ' ' &&
+           !std::strpbrk(name, "/\\:*?\"<>|") && !(dot && !strcasecmp(dot, ".TMP"));
+}
+int Header::quoted(const char *&text, char *name, size_t size) {
+    const char *p = text;
+    if (*p != '"' && *p != '\'') return *p ? -104 : -109;
+    const char quote = *p++;
+    size_t length = 0;
+    while (*p && *p != quote) {
+        if (length + 1 >= size) return -257;
+        name[length++] = *p++;
+    }
+    if (*p != quote) return -104;
+    name[length] = 0;
+    if (!plainName(name)) return -257;
+    text = p + 1;
+    return 0;
 }
 bool Header::boolean(const char *argument, bool &value) {
     if (!argument) return false;

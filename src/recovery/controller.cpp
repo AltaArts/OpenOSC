@@ -2,16 +2,18 @@
 #include "openosc/recovery/controller.hpp"
 #include "openosc/storage/layout.hpp"
 #include <cstdio>
+#include <cstring>
 #include "openosc/platform/board.hpp"
 #include "openosc/platform/input.hpp"
 
 namespace openosc {
 [[noreturn]] void RecoveryController::run() {
-    if (repairFailed_) message("FAT REPAIR FAILED", fatCheck_.error());
-    else showMain();
+    if (repairFailed_) { message("FAT REPAIR FAILED", fatCheck_.error()); installName_[0] = 0; }
+    else if (!installName_[0]) showMain();
     boot_diagnostics.stage = 4;
     while (true) {
         Watchdog::heartbeat(); // The one proof that Recovery's loop goes on (docs/WATCHDOG.md).
+        if (installName_[0]) installRequested();
         Board::service();
         usb_.state();
         usb_.hostReleased();
@@ -20,6 +22,22 @@ namespace openosc {
         serviceFormat();
         boot_diagnostics.action = uint32_t(state_) | (uint32_t(action_) << 8);
     }
+}
+// An install request of the application (SYST:RECovery:INSTall): the update and the start that follows
+// it, as the menu does them (perform: resources, then the application, its CRC, the start), without the
+// keys. Any failure leaves its message and the installed application as perform() left it; MENU opens
+// the main menu. The request was taken before anything else, so a reset here never repeats it.
+void RecoveryController::installRequested() {
+    Watchdog::expect(LongOperationMs);
+    const bool plain = !std::strpbrk(installName_, "/\\:");
+    std::snprintf(imagePath_, sizeof imagePath_, "%s/%s", storage::Layout::Update, installName_);
+    installName_[0] = 0;
+    if (!plain) { message("IMAGE REJECTED", "INVALID FILE NAME"); return; }
+    if (!storageReady_ || !fs_.mounted()) { message("FAT ERROR", "FAT VOLUME NOT READY"); return; }
+    if (!update_.inspect(imagePath_)) { message("IMAGE REJECTED", update_.error()); return; }
+    action_ = Action::Update;
+    perform();
+    if (state_ == State::Confirm && action_ == Action::Launch) perform(); // Installed: the start offer, taken.
 }
 void RecoveryController::message(const char* title, const char* detail) {
     state_ = State::Message;

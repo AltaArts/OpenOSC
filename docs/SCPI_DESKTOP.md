@@ -109,6 +109,42 @@ The instrument saves screenshots as PNG. Use the filename from
 `MMEM:CAT? "SCREENSHOTS"` to download a stored PNG or an earlier BMP.
 `DISP:DATA?` and `HCOP:DATA?` return the live screen as a 320×240 BMP.
 
+### Firmware updates over USB
+
+The firmware upload and install commands are available over USBTMC and USB CDC. Wi-Fi and Bluetooth
+SCPI sessions receive `-203` for these operations.
+
+`MMEM:UPL:DATA "FILENAME",offset,#<block>` writes a block of 1–512
+bytes to `/openosc/UPDATE/FILENAME.TMP`. The updater reserves `FILENAME.TMP` and `FILENAME.OLD`
+beside each image. Use a plain `.OSC` or `.BIN` name of up to 47 characters. An invalid name
+returns `-257`. A longer block returns `-223`, and a
+malformed or interrupted one `-161`, as for `SOUR:ARB:DATA` (see
+[Limits and errors](AWG.md#limits-and-errors)). Offset 0 starts the upload and
+replaces an old `.TMP`. Every other offset must equal the bytes written so
+far, or the upload is canceled with `-222`. While another session's upload
+is open, offset 0 returns `-221`. A block that finds both file transfer
+buffers busy returns `-200`. `MMEM:UPL:END?` closes the file and checks it
+as Recovery does before flashing (extension `.OSC` or `.BIN`, header, board,
+size, vectors, firmware CRC and CRCs of any bundled resources). A valid image replaces
+`FILENAME`, and the reply is `bytes,crc32` for the data received, with the
+CRC-32 in decimal. Anything else returns `-230`, removes the `.TMP` and
+keeps the old `FILENAME`. If the replacement itself fails (`-200`), the old
+`FILENAME` is restored, or kept as `FILENAME.OLD` if restoration fails. While a file
+reader is active, `MMEM:UPL:END?` returns `-221` and leaves the upload open.
+Retry once the reader finishes. An upload is canceled when its
+session ends or the device shuts down.
+
+Probe `SYST:REC:INST?` before sending the first block. It returns two comma-separated
+flags. The first indicates a USB session, and the second indicates that the installed Recovery supports
+automatic installation. Both must be `1` for an automatic update. Firmware without these commands
+answers `NAN`.
+`SYST:REC:INST "FILENAME"` verifies the staged file and restarts into Recovery, which installs
+`/openosc/UPDATE/FILENAME` and starts the new firmware without a key press. The command
+returns `-221` if the installed Recovery lacks support or the instrument is busy, `-256` if the
+file is missing and `-230` if it is not a valid image for this model. If the installation fails,
+Recovery shows the reason and keeps the previously installed firmware unless the failure happened
+after erasing it. `SYST:REC` still opens the Recovery menu.
+
 ## Serial decoder results
 
 Select **UART (TTL)**, **RS-232**, **RS-485** or **DMX512** on the instrument under

@@ -145,7 +145,21 @@ public:
     // settings change) and the resolved format (LONG, COMPACT, AMBIGUOUS; INVALID without a record).
     struct FactoryRecordReading { const char *policy = "AUTO", *format = "INVALID"; };
     virtual bool factoryRecordFormat(FactoryRecordReading &) const { return false; }
+    // SYST:RECovery: Recovery's menu. False: refused (shutting down, busy).
     virtual bool recovery() { return false; }
+    // SYST:RECovery:INSTall "<name>" (a USB session only, Engine::Transport): Recovery installs and starts
+    // /openosc/UPDATE/<name>. 0 or the SCPI error: -221 refused (shutting down, busy, an upload open, a
+    // Recovery that does not install on request), -256 no such file, -230 not a whole image of this board.
+    virtual int recoveryInstall(const char * /*name*/) { return -241; }
+    // The Recovery in flash acts on an install request (SYST:RECovery:INSTall?).
+    virtual bool recoveryInstalls() const { return false; }
+    // MMEMory:UPLoad (a USB session only): a firmware image written into /openosc/UPDATE in chunks (the
+    // session that began it owns it; endSession() cancels it). uploadData: offset 0 starts <name>, any other
+    // continues it where it ended; uploadEnd checks and publishes it and gives its size and CRC-32 (zlib's).
+    // 0 or the SCPI error.
+    static constexpr size_t UploadNameBytes = 48; // A file name in /openosc/UPDATE (MMEM:UPL, SYST:REC:INST), with the terminator.
+    virtual int uploadData(const char * /*name*/, uint32_t /*offset*/, const uint8_t * /*data*/, size_t /*size*/) { return -241; }
+    virtual int uploadEnd(uint32_t & /*bytes*/, uint32_t & /*crc*/) { return -241; }
     // Run mode as the core clock in MHz (0: no profile runs, the HSI fallback). The setter changes
     // it in place, as the Settings menu does, and returns 0 or the SCPI error to report.
     virtual uint32_t coreMhz() const { return 0; }

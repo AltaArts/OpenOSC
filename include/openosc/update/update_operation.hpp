@@ -20,10 +20,7 @@ public:
     const PackageHeader& package() const { return package_; }
     const char* error() const { return error_; }
 private:
-    bool validateFile(FIL& file);
-    bool readPackage(FIL& file, uint32_t bytes);
-    bool checkPayload(FIL& file);
-    bool checkResources(FIL& file);
+    bool validateFile(FIL& file); // ImageCheck::file into image_, package_ and payloadOffset_.
     bool fail(const char* message);
     Display& screen_;
     ImageHeader image_{};

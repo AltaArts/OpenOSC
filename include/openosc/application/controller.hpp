@@ -2,6 +2,7 @@
 #if OPENOSC_BOARD == 703
 #include "openosc/calibration/interleave_match_wizard.hpp"
 #endif
+#include "openosc/application/firmware_upload.hpp"
 #include "openosc/application/generator_startup.hpp"
 #include "openosc/application/meter_restore.hpp"
 #include "openosc/application/state.hpp"
@@ -104,6 +105,7 @@ private:
     void recoveryFromSettings(uint32_t now);
     void serviceRecovery(uint32_t now);
     bool recoveryPending_=false;
+    char recoveryInstall_[FirmwareUpload::NameBytes]{}; // The image the coming Recovery installs and starts ("": its menu).
     uint32_t recoveryAt_=0;
     void confirmShutdown(ShutdownAction action);
     using ConfirmHandler=void (ApplicationController::*)(uint32_t);
@@ -548,6 +550,7 @@ private:
     ApplicationView view_;
     screenshot::ImageCatalog images_;
     screenshot::ImageReader imageReader_;
+    FirmwareUpload upload_; // MMEM:UPL: a firmware image arriving over SCPI.
     bool imageShowing_=false, imageFullSize_=false;
     // DISP:DATA? streams the screen from the preview buffer under a lease ticket (ScreenLease).
     ScreenLease screenLease_;

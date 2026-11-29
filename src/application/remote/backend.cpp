@@ -12,6 +12,7 @@
 #include <iterator>
 #include <strings.h>
 #include "openosc/storage/open_readers.hpp"
+#include "openosc/platform/recovery_request.hpp"
 #include "openosc/companion/link.hpp"
 
 namespace openosc {
@@ -130,6 +131,7 @@ void InstrumentBackend::releaseFrame() {
 }
 void InstrumentBackend::endSession() {
     releaseFrame();
+    application_.upload_.detach(this); // No file access: this runs inside USB background passes.
     application_.data_.frameHosts().end(host_);
 }
 const dmm::Result &InstrumentBackend::meter() const {
@@ -215,11 +217,39 @@ bool InstrumentBackend::generatorStartup(bool restore) {
 }
 bool InstrumentBackend::remote() const { return application_.remote_; }
 bool InstrumentBackend::remote(bool value) { return application_.setRemote(value); }
-bool InstrumentBackend::recovery() {
+// SYST:REC and SYST:REC:INST: the controller leaves for Recovery in 250 ms (serviceRecovery), with the
+// name of the image Recovery installs ("": its menu).
+bool InstrumentBackend::leaveForRecovery(const char *install) {
     auto &a=application_;
     if (a.recoveryPending_ || a.shutdown_!=ShutdownAction::None || a.shots_.busy() || a.data_.zeroBusy()) return false;
+    std::snprintf(a.recoveryInstall_, sizeof a.recoveryInstall_, "%s", install ? install : "");
     a.recoveryPending_=true; a.recoveryAt_=Board::milliseconds()+250;
     return true;
+}
+bool InstrumentBackend::recovery() { return leaveForRecovery(nullptr); }
+bool InstrumentBackend::recoveryInstalls() const { return RecoveryRequest::installSupported(); }
+int InstrumentBackend::recoveryInstall(const char *name) {
+    auto &a = application_;
+    if (a.recoveryPending_ || a.shutdown_ != ShutdownAction::None || a.shutdownSequence_.active()) return -221;
+    // An older Recovery would stop in its menu: refused here, where the host still gets the answer.
+    if (!RecoveryRequest::installSupported()) return -221;
+    if (!a.fs_.mounted()) return -200;
+    // The file is checked as END? checked it (it may have come another way, or changed since).
+    if (const int code = a.upload_.staged(name)) return code;
+    return leaveForRecovery(name) ? 0 : -221;
+}
+static_assert(FirmwareUpload::NameBytes == scpi::Backend::UploadNameBytes, "MMEM:UPL name buffer");
+int InstrumentBackend::uploadData(const char *name, uint32_t offset, const uint8_t *data, size_t size) {
+    auto &a = application_;
+    if (a.recoveryPending_ || a.shutdown_ != ShutdownAction::None || a.shutdownSequence_.active()) return -221; // The volume is going.
+    if (!a.fs_.mounted()) return -200;
+    return a.upload_.write(this, name, offset, data, size);
+}
+int InstrumentBackend::uploadEnd(uint32_t &bytes, uint32_t &crc) {
+    auto &a = application_;
+    if (a.recoveryPending_ || a.shutdown_ != ShutdownAction::None || a.shutdownSequence_.active()) return -221;
+    if (!a.fs_.mounted()) return -200;
+    return a.upload_.end(this, bytes, crc);
 }
 uint32_t InstrumentBackend::coreMhz() const {
     const uint32_t mode = ClockControl::activeMode();

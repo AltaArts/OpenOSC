@@ -83,6 +83,10 @@ public:
     bool factoryCalibration(FactoryCalibration &) const override;
     bool factoryRecordFormat(FactoryRecordReading &) const override;
     bool recovery() override;
+    int recoveryInstall(const char *name) override;
+    bool recoveryInstalls() const override;
+    int uploadData(const char *name, uint32_t offset, const uint8_t *data, size_t size) override;
+    int uploadEnd(uint32_t &bytes, uint32_t &crc) override;
     uint32_t coreMhz() const override;
     int coreMhz(uint32_t mhz) override;
     bool counter(unsigned channel,scope::CounterReading &reading) const override;
@@ -99,6 +103,7 @@ public:
     const char *version() const override;
 private:
     bool configure(const ScopeRequest &request, bool level); // configureScope and setTrigger: LevelIntent.
+    bool leaveForRecovery(const char *install); // SYST:REC (nullptr) and SYST:REC:INST (the image's name).
     // SOUR:ARB:DATA's block, decoded into the generator's stage as it comes (remote/arbitrary.cpp).
     struct ArbitraryStage {
         const void *owner = nullptr; // The session whose block is staged (none: no stage of this backend's).

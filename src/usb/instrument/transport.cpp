@@ -51,6 +51,7 @@ bool InstrumentUsb::takeCompanionSerial() {
     if (cdcOpen() || companionSerial_) return false;
     serialEngine_.reset();
     serialEngine_.closeFile();
+    serialEngine_.transport(scpi::Engine::Transport::Other); // The wireless client is not a USB host.
     serialZlp_ = false;
     companionSerial_ = true;
     return true;
@@ -59,6 +60,7 @@ void InstrumentUsb::releaseCompanionSerial() {
     if (!companionSerial_) return;
     serialEngine_.reset();
     serialEngine_.closeFile();
+    serialEngine_.transport(scpi::Engine::Transport::Usb);
     companionSerial_ = false;
 }
 void InstrumentUsb::transfer(uint32_t now) {

@@ -13,7 +13,13 @@ public:
     static constexpr uint32_t GeneratorMs = 6000;
     // Bound of a DMM operation's wait (function, AUTO, range: above their own deadlines, checked in meter.cpp).
     static constexpr uint32_t OperationMs = 8000;
-    explicit Engine(Backend &backend) : backend_(backend) { parser_.sink(this); }
+    // The transport of the engine's session. Only a USB session (USBTMC, or the CDC port while the USB host
+    // has it) may stage and install firmware (MMEM:UPLoad, SYST:RECovery:INSTall): those answer -203 in any
+    // other, such as the Wi-Fi/BLE module's (companion::Link), whose clients are not authenticated.
+    enum class Transport : uint8_t { Other, Usb };
+    explicit Engine(Backend &backend, Transport transport = Transport::Other) : backend_(backend), transport_(transport) {
+        parser_.sink(this);
+    }
     Engine(const Engine &) = delete;
     Engine &operator=(const Engine &) = delete;
     bool feed(uint8_t byte, uint32_t now);
@@ -23,6 +29,9 @@ public:
     size_t readBurst(uint8_t *output, size_t capacity); // Foreground: may fill one additional waveform slice.
     size_t available() const;
     void reset(); // Bus clear/disconnect drops the session, never the acquisition.
+    // The session changes hands (InstrumentUsb lends the CDC engine to the wireless link): after reset().
+    void transport(Transport transport) { transport_ = transport; }
+    bool usbSession() const { return transport_ == Transport::Usb; }
     // USBTMC aborts drop one direction only: the command being received, or the pending output
     // (response, waveform block, a waiting *OPC?/reading/waveform). Errors and settings stay.
     void abortInput();
@@ -44,11 +53,15 @@ private:
     bool meterHoldCommand(const Command &command); // SYSTem:DMM:HOLD:MODE ... :STATe? (meter.cpp).
     bool generatorCommand(const Command &command);
     bool arbitraryCommand(const Command &command); // SOURce:ARBitrary: and SOUR:FUNC ARB's frequency (arbitrary.cpp).
-    // BlockSink: SOUR:ARB:DATA's block goes to the backend's stage as it comes (arbitrary.cpp).
-    int16_t blockBegin(const char *header, uint32_t bytes) override;
-    void blockByte(uint8_t byte) override { backend_.arbitraryByte(this, byte); }
-    void blockAbort() override { backend_.arbitraryAbort(this); }
-    void dropBlock() { backend_.arbitraryAbort(this); } // A taken block's stage, with the input that held it.
+    bool uploadCommand(const Command &command);    // MMEMory:UPLoad: (upload.cpp).
+    // BlockSink (engine.cpp): a block goes to its command's stage as it comes. MMEM:UPL:DATA's to upload_
+    // (upload.cpp), SOUR:ARB:DATA's to the backend's (arbitrary.cpp).
+    int16_t blockBegin(const Command &command, uint32_t bytes) override;
+    int16_t uploadBegin(const Command &command, uint32_t bytes);
+    int16_t arbitraryBegin(const Command &command, uint32_t bytes);
+    void blockByte(uint8_t byte) override { if (upload_) upload_[uploadAt_++] = byte; else backend_.arbitraryByte(this, byte); } // Within uploadBegin's length.
+    void blockAbort() override { dropBlock(); }
+    void dropBlock() { endUpload(); backend_.arbitraryAbort(this); } // A taken block's stage, with the input that held it.
     // SOUR:ARB:DATA?: the loaded waveform as a definite block (Backend::arbitraryRead), pinned to its revision.
     bool arbitraryBinary_ = false;
     uint32_t arbitraryRevision_ = 0, arbitraryAt_ = 0, arbitraryBytes_ = 0;
@@ -62,12 +75,18 @@ private:
     // MMEM:DATA?: FatFs read in the foreground only (USB's background pass runs inside FAT writes).
     void fillStage();
     static constexpr size_t StageBytes = 512; // A FAT sector a refill.
-    static uint8_t *claimStage(const Engine *owner); // One of two ITCM stages (system.cpp); null: both in use.
-    static void releaseStage(const Engine *owner);
+    // One of two ITCM stages (system.cpp); null: both in use. Owners: an engine for its output (MMEM:DATA?,
+    // the peak stream) and its &upload_ for an upload block, each holding at most one.
+    static uint8_t *claimStage(const void *owner);
+    static void releaseStage(const void *owner);
     bool fileDone() const { return !fileBinary_ || (fileRead_ == fileBytes_ && stageAt_ == stageEnd_); }
     bool fileBinary_ = false, fileClosePending_ = false;
     uint32_t fileRead_ = 0, fileBytes_ = 0;
     uint8_t *stage_ = nullptr; uint16_t stageAt_ = 0, stageEnd_ = 0;
+    // MMEM:UPL:DATA's block (uploadAt_ of it received): its stage from uploadBegin until its command has
+    // written it to the file, or the block is dropped.
+    uint8_t *upload_ = nullptr; uint16_t uploadAt_ = 0;
+    void endUpload() { if (upload_) releaseStage(&upload_); upload_ = nullptr; uploadAt_ = 0; }
     void endDecode();                           // The CSV export lets go (reset, abort, done).
     void dispatch(const Command &command);
     void reply(const char *format, ...);
@@ -83,6 +102,7 @@ private:
     // a missing acknowledge or a stuck UART is -240; the ZT703S is never Busy. Bound: GeneratorMs.
     void waitGenerator();
     Backend &backend_;
+    Transport transport_;
     Parser parser_;
     ErrorQueue errors_;
     uint32_t generation_ = 0;

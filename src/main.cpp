@@ -7,15 +7,22 @@
 #include "openosc/recovery/controller.hpp"
 #include "openosc/update/crc32.hpp"
 
+// This Recovery acts on the application's install request (RecoveryRequest::installSupported looks for it).
+extern "C" __attribute__((section(".bootstrap.install_request"), used))
+const uint32_t openosc_recovery_install_marker[4] = {
+    openosc::RecoveryRequest::InstallMarker[0], openosc::RecoveryRequest::InstallMarker[1],
+    openosc::RecoveryRequest::InstallMarker[2], openosc::RecoveryRequest::InstallMarker[3]};
+
 int main() {
     using namespace openosc;
     Display::takeBootFrame(); // Discard a marker left by an older app that did not consume it.
     if (!Board::initialize()) Watchdog::fatal(boot_diagnostics.error);
     Board::delay(30);
-    const bool requestedByApp = RecoveryRequest::take();
+    const auto request = RecoveryRequest::take();
     // Recovery itself faulted last time: its menu, not an auto-start into the same fault (taken once).
     const bool faulted = ResetRecord::takeRecoveryFault(ResetRecord::retained());
-    const bool recoveryRequested = (Keypad::read() & Keypad::F2) || requestedByApp || faulted;
+    const bool menuKeyHeld = (Keypad::read() & Keypad::F2) != 0;
+    const bool recoveryRequested = menuKeyHeld || request.recovery || faulted;
     Display screen;
     UpdateOperation update(screen);
     bool logoShown = false;
@@ -53,5 +60,6 @@ int main() {
     if (ready) fs.mountPrepared();
     RecoveryController controller(screen, nor, fs, usb, update, fatCheck, disk, ready);
     if (!reconciled) controller.reportFatRepairFailure();
+    if (request.install && !menuKeyHeld && !faulted) controller.installOnStart(request.name);
     controller.run();
 }

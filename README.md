@@ -304,6 +304,7 @@ Captured on a ZT703S running OpenOSC. The Bode screens replay a recorded twin-T 
 - USBTMC and CDC (virtual COM port) with SCPI commands, working alongside the local UI
 - [SCPI extensions for desktop clients](docs/SCPI_DESKTOP.md) for frame, peak, measurement and file transfers, and protocol decoder setup
 - Optional [ESP32-C3 companion for ZT703S](src/esp32c3/README.md) with Wi-Fi and Bluetooth LE SCPI
+- Firmware updates over USB SCPI with [USB CDC or USBTMC](docs/SCPI_DESKTOP.md)
 - Compatible command profiles for Rigol DS oscilloscopes and the OWON XDM1041 multimeter, so
   existing PC software such as ngscopeclient can talk to the device
 - [Fyfar](https://github.com/Fyfar) built a web app for the oscilloscope, multimeter, signal generator
@@ -475,6 +476,13 @@ offer to start after an update): left/right select **CONFIRM**, **MENU** presses
 If the computer still has the USB drive mounted, Recovery first asks **DISCONNECT USB DISK?**.
 Confirm it and Recovery detaches the drive itself; the cable can stay connected. The drive
 reconnects when you return to the Recovery menu.
+
+Use `python3 scripts/scpi_flash.py <CDC port> <file.OSC>` with pyserial to update a running OpenOSC
+device over USB. The script checks for compatible firmware and Recovery before transferring the package,
+then verifies the uploaded size and CRC-32. Recovery installs the package and starts the firmware
+without a key press. The script verifies that the same device returns and reports the version in the
+package. Recovery shows an error on the instrument if installation fails. Follow step 1 once to update
+Recovery if the script requests it.
 
 Recovery checks the board model, CRC and vector table of the image before erasing anything.
 An image for another model is rejected. Later updates of the main firmware use step 2 only.
