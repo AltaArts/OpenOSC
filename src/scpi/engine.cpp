@@ -244,20 +244,33 @@ void Engine::dispatch(const Command &c) {
                                Header::matches(c.header, "DECode:LIN:LENGth");
     if (c.query && *c.argument && !queryArgument) { error(-108,true); return; }
     if (common(c) || systemCommand(c) || uploadCommand(c) || generatorCommand(c) || decodeCommand(c)) return;
-    if (backend_.multimeter() ? meterCommand(c) : scopeCommand(c)) return;
+    if (backend_.multimeter() ? meterCommand(c) : scopeStateCommand(c) || scopeCommand(c)) return;
     error(-113, c.query);
 }
 void Engine::reply(const char *format, ...) {
+    const size_t offset = scopeReply_ ? scopeReply_->size : 0;
+    const size_t space = (scopeReply_ ? sizeof response_ : ReplyBytes) - offset;
     va_list args; va_start(args, format);
-    const int length = std::vsnprintf(response_, sizeof response_, format, args); va_end(args);
-    if (length < 0 || size_t(length) >= sizeof response_ - 1) { errors_.push(-200); return; }
+    const int length = std::vsnprintf(response_ + offset, space, format, args); va_end(args);
+    if (scopeReply_) {
+        if (length <= 0 || size_t(length) >= space) scopeReply_->failed = true;
+        else {
+            scopeReply_->size += size_t(length);
+            response_[scopeReply_->size++] = '|';
+        }
+        return;
+    }
+    if (length < 0 || size_t(length) >= ReplyBytes - 1) { errors_.push(-200); return; }
     responseSize_ = size_t(length); responseAt_ = 0; binary_ = false; suffix_ = true; outputAt_ = now_;
 }
 void Engine::number(double value) {
     char text[56];
     if (Decimal::number(value,text,sizeof text)) reply("%s",text); else error(-230,true);
 }
-void Engine::error(int16_t code, bool query) { errors_.push(code); if (query) reply("NAN"); }
+void Engine::error(int16_t code, bool query) {
+    if (!scopeReply_ || code != -230) errors_.push(code);
+    if (query) reply("NAN");
+}
 bool Engine::argument(const Command &c, double &value, Header::Unit unit) {
     if (!*c.argument) { error(-109, c.query); return false; }
     if (!Header::number(c.argument, value, unit)) { error(-104, c.query); return false; }

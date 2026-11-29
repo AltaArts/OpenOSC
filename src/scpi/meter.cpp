@@ -165,7 +165,7 @@ bool Engine::meterCommand(const Command &c) {
         if (!c.query) { error(-109); return true; }
         unsigned count = 0; const auto *ranges = dmm::Ranges::list(dmm::Functions::identify(backend_.meter()), count);
         if (!ranges) { reply("0"); return true; }
-        char text[sizeof response_]; size_t used = size_t(std::snprintf(text,sizeof text,"%u",count));
+        char text[ReplyBytes]; size_t used = size_t(std::snprintf(text,sizeof text,"%u",count));
         for (unsigned i = 0; i < count && used < sizeof text; ++i) {
             char value[56]; Decimal::number(ranges[i].maximumSi,value,sizeof value);
             used += size_t(std::snprintf(text+used,sizeof text-used,",%s",value));

@@ -47,6 +47,17 @@ retries, aborted SCPI sessions, requests missing from the module's reply cache,
 streams saved for retry after a rate change, and confirmations requested at 500 kbaud before replay.
 Counters accumulate since the instrument started.
 
+## Grouped scope queries
+
+`ACQ:STAT?` and `ACQ:SETT?` return the following individual query replies in one line,
+separated by `|`. Commas within a field retain their original meaning. A field that is
+currently unavailable reads `NAN` without adding an error to the queue.
+
+| Query | Fields in reply order |
+|---|---|
+| `ACQ:STAT?` | `TRIG:STAT?`, `TRIG:SWE?`, `ACQ:SRAT?`, `ACQ:INT:STAT?`, `ACQ:PROG?`, `CHAN1:FCNT?`, `CHAN2:FCNT?`, `MEAS:FCNT:QUAL?`, `SYST:REM?` |
+| `ACQ:SETT?` | `TIM:SCAL?`, `TIM:OFFS?`, `TRIG:EDGE:SOUR?`, `TRIG:EDGE:SLOP?`, `TRIG:EDGE:LEV?`, `TRIG:EDGE:NREJ?`, `TRIG:POS?`, `ACQ:MDEP?`, `ACQ:ROLL?`, `ACQ:INT?`, then `DISP?`, `COUP?`, `PROB?`, `SCAL?`, `OFFS?` for CHAN1 and again for CHAN2, then `TRIG:MODE?`, `TRIG:WHEN?`, `TRIG:TIME:LOW?`, `TRIG:TIME:UPP?`, `TRIG:LEV:LOW?`, `TRIG:LEV:HIGH?` |
+
 ## Measurements
 
 `WAV:MEAS? SCR` computes measurements for the sample window selected by

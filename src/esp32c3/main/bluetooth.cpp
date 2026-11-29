@@ -108,8 +108,20 @@ void Bluetooth::advertise() {
 void Bluetooth::connectBridge(uint16_t handle) {
     ble_gap_conn_desc info{};
     if (!enabled_ || !subscribed_ || ble_gap_conn_find(handle, &info) || !info.sec_state.encrypted || !info.sec_state.authenticated) return;
-    if (!bridge_.active(Bridge::Owner::Ble) && !bridge_.open(Bridge::Owner::Ble, nowMs()))
+    if (bridge_.active(Bridge::Owner::Ble)) return;
+    if (!bridge_.open(Bridge::Owner::Ble, nowMs())) {
         ble_gap_terminate(handle, BLE_ERR_REM_USER_CONN_TERM);
+        return;
+    }
+
+    // Shorter connection intervals reduce the cost of acknowledged SCPI writes.
+    constexpr auto interval = BLE_GAP_CONN_ITVL_MS(15);
+    if (info.conn_itvl > interval || info.conn_latency) {
+        ble_gap_upd_params params{};
+        params.itvl_min = params.itvl_max = std::min<uint16_t>(info.conn_itvl, interval);
+        params.supervision_timeout = info.supervision_timeout;
+        ble_gap_update_params(handle, &params); // The central may keep its original settings.
+    }
 }
 int Bluetooth::event(ble_gap_event *e, void *context) {
     auto &self = *static_cast<Bluetooth *>(context);

@@ -88,6 +88,7 @@ void Network::closeTcp() {
 }
 void Network::wifiOff() {
     webScpi_.stop();
+    setScpiLowLatency(false);
     localName_.stop();
     closeTcp();
     release(dns_);
@@ -257,6 +258,13 @@ void Network::poll(uint32_t now) {
     else closeTcp();
     if (!debug_ && tcp_ && ip) webScpi_.poll(now, ip);
     else webScpi_.stop();
+    setScpiLowLatency(mode_ == Mode::Station && ip && bridge_.active(Bridge::Owner::WebSocket));
+}
+void Network::setScpiLowLatency(bool active) {
+    if (active == scpiLowLatency_) return;
+    // Avoid beacon-interval delays during an interactive SCPI session.
+    if (esp_wifi_set_ps(active ? WIFI_PS_NONE : WIFI_PS_MIN_MODEM) == ESP_OK)
+        scpiLowLatency_ = active;
 }
 void Network::offerDns(uint32_t ip) {
     dnsOffered_ = true;

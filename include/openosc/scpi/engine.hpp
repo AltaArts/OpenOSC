@@ -46,6 +46,7 @@ public:
     bool more() const { return unstaged() != 0; }
 private:
     bool common(const Command &command);
+    bool scopeStateCommand(const Command &command);
     bool scopeCommand(const Command &command);
     bool channelCommand(const Command &command);
     bool waveformCommand(const Command &command);
@@ -106,7 +107,10 @@ private:
     Parser parser_;
     ErrorQueue errors_;
     uint32_t generation_ = 0;
-    char response_[256]{};
+    static constexpr size_t ReplyBytes = 256;
+    struct ScopeReply { size_t size = 0; bool failed = false; };
+    ScopeReply *scopeReply_ = nullptr;
+    char response_[320]{}; // The grouped scope settings also use the tail.
     size_t responseSize_ = 0, responseAt_ = 0;
     // WAV:DATA?/FRAMe?/ENVelope?/VIEW?: stride samples or a min/max pair per bucket.
     struct Segment { uint32_t first = 0, stride = 1, count = 0, end = 0; unsigned channel = 0; };

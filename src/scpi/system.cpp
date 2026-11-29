@@ -65,7 +65,7 @@ bool Engine::systemCommand(const Command &c) {
         if (const int e = backend_.setIdle(s)) error(int16_t(e));
     } else if (match("MMEMory:CATalog")) { // "FOLDER"[,start]: total,count then count of "name",bytes.
         const char *p = c.argument;
-        char folder[64], list[sizeof response_ - 32];
+        char folder[64], list[ReplyBytes - 32];
         double start = 0;
         if (!c.query) { error(-109); return true; }
         if (const int e = path(p, false, folder, sizeof folder)) { error(int16_t(e), true); return true; }

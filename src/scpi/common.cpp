@@ -90,7 +90,7 @@ bool Engine::common(const Command &c) {
             else if (!backend_.pressKey(keys[index].key, unsigned(ms))) error(-221);
         }
     } else if (match("SYSTem:STALl")) {
-        char text[sizeof response_ - 1]; // Whole entries that fit the reply (StallLog::text).
+        char text[ReplyBytes - 1]; // Whole entries that fit the reply (StallLog::text).
         if (!c.query || *c.argument) error(-108,c.query);
         else { backend_.stalls(text,sizeof text); reply("%s",text); }
     } else if (match("SYSTem:BOOT")) { // ms at start,mounted,settings,guard,clocks,data,display,view,frame,crc,nor,disk,fat.

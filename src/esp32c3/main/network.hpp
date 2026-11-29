@@ -63,6 +63,7 @@ private:
     void wifiOff();
     void closeTcp();
     void serveTcp(uint32_t now);
+    void setScpiLowLatency(bool active);
     void serveDns();
     void offerDns(uint32_t ip);
     bool saveDevelopment(bool enabled);
@@ -76,6 +77,7 @@ private:
     uint8_t commandsStorage_[2 * sizeof(PortalRequest)]{};
     Mode mode_ = Mode::Off;
     bool up_ = false, sntp_ = false, tcp_ = false, scanning_ = false, dnsOffered_ = false, debug_ = false;
+    bool scpiLowLatency_ = false;
     std::atomic<bool> scanDone_{false}, apClients_{false};
     std::atomic<bool> developmentAllowed_{false}, developmentEnabled_{false};
     std::atomic<uint8_t> wifiPower_{DefaultWifiPower};

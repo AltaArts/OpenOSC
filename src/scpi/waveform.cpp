@@ -207,7 +207,7 @@ void Engine::stepMeasure() {
     const auto *f = frame(); // Keeps frameAt_: the measured record stays leased for the reads after it.
     if (!pinned(f) || int32_t(now_ - deadline_) >= 0) { endMeasure(); error(-230, true); return; }
     const unsigned c = waveChannel_;
-    char text[sizeof response_ - 2];
+    char text[ReplyBytes - 2];
     if (recordJob) {
         const bool done = recordJob->step(*f, MeasureSlice, now_);
         if (recordJob->running()) return;

@@ -4,8 +4,53 @@
 #include "openosc/acquisition/timebases.hpp"
 #include <algorithm>
 #include <cmath>
+#include <cstring>
+#include <iterator>
 
 namespace openosc::scpi {
+namespace {
+constexpr const char *StatusFields[] = {
+    "TRIG:STAT", "TRIG:SWE", "ACQ:SRAT", "ACQ:INT:STAT", "ACQ:PROG",
+    "CHAN1:FCNT", "CHAN2:FCNT", "MEAS:FCNT:QUAL", "SYST:REM"
+};
+constexpr const char *SettingFields[] = {
+    "TIM:SCAL", "TIM:OFFS", "TRIG:EDGE:SOUR", "TRIG:EDGE:SLOP", "TRIG:EDGE:LEV",
+    "TRIG:EDGE:NREJ", "TRIG:POS", "ACQ:MDEP", "ACQ:ROLL", "ACQ:INT",
+    "CHAN1:DISP", "CHAN1:COUP", "CHAN1:PROB", "CHAN1:SCAL", "CHAN1:OFFS",
+    "CHAN2:DISP", "CHAN2:COUP", "CHAN2:PROB", "CHAN2:SCAL", "CHAN2:OFFS",
+    "TRIG:MODE", "TRIG:WHEN", "TRIG:TIME:LOW", "TRIG:TIME:UPP", "TRIG:LEV:LOW", "TRIG:LEV:HIGH"
+};
+}
+
+bool Engine::scopeStateCommand(const Command &command) {
+    const bool status = Header::matches(command.header, "ACQuire:STATus");
+    if (!status && !Header::matches(command.header, "ACQuire:SETTings")) return false;
+    if (!command.query) { error(-109); return true; }
+
+    // Collect the same read-only replies in one foreground pass, then publish one complete line.
+    const auto *fields = status ? StatusFields : SettingFields;
+    const auto count = status ? std::size(StatusFields) : std::size(SettingFields);
+    ScopeReply group;
+    scopeReply_ = &group;
+    Command query;
+    query.query = true;
+    for (size_t i = 0; i < count && !group.failed; ++i) {
+        std::strcpy(query.header, fields[i]);
+        const size_t previous = group.size;
+        if ((!common(query) && !scopeCommand(query)) || group.size == previous) group.failed = true;
+    }
+    scopeReply_ = nullptr;
+    if (group.failed) error(-200, true);
+    else {
+        responseSize_ = group.size - 1; // The delimiter following the final field is discarded.
+        responseAt_ = 0;
+        binary_ = false;
+        suffix_ = true;
+        outputAt_ = now_;
+    }
+    return true;
+}
+
 bool Engine::scopeCommand(const Command &c) {
     if (channelCommand(c) || waveformCommand(c)) return true;
     const auto match = [&](const char *pattern) { return Header::matches(c.header, pattern); };
