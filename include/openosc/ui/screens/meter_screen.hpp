@@ -22,7 +22,7 @@ public:
     // The same space each side of the sign row: the sign's own ink to the jacks, the meta group to the
     // unit's text above the digits.
     static constexpr int SideGap = 12;
-    static constexpr int SecondaryGap = 8; // The AC frequency's line this far under the digits' baseline.
+    static constexpr int SecondaryGap = 11; // The AC frequency's line this far under the digits' baseline.
     // Digital without statistics or without the bar: the free rows split into equal gaps (above the
     // reading, between it and the measurements, below them), each at least MinGap for the larger digits.
     static constexpr int MinGap = 6;

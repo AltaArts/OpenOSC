@@ -8,8 +8,8 @@
 namespace openosc::ui {
 // The range mode (AUTO/MANUAL), the range and the secondary reading: one group at the right of the
 // DMM's sign row (digital, metaRow), the REL reference on a second line under it; or the analog meta row; on the DMM panel, outside the
-// measurements block, which holds MIN, MAX and AVG in three columns: their names in one row, the values under them on one baseline, in one font (the
-// largest of 14 and 12 in which all three fit their column with the sign column reserved). The three
+// measurements block, which holds MIN, MAX and AVG in three columns on one CompactRow row, as on the
+// analog dial: each name and its value side by side, centred in its third, in CompactFont. The three
 // values use the shown reading's unit and resolution (dmm::Resolution: AVG never has more decimals
 // than the readings); one from another range that does not fit there keeps the display's five digits.
 // A resistance or capacitance takes the prefix of its own magnitude (dmm::DisplayPrefix, GitHub #168).
@@ -18,14 +18,14 @@ namespace openosc::ui {
 class MeterSummary {
 public:
     static constexpr int Width = 296, Columns = 3, ColumnGap = 4, ColumnWidth = (Width - (Columns - 1) * ColumnGap) / Columns;
-    // Digital: the block's rows from its top (no meta row there any more): the names, the values, the bar.
-    // Lowered: how far below the block's top rows (5) they sit (the screen keeps its equal gaps above them).
-    static constexpr int Lowered = 0, NameY = 5 + Lowered, ValueY = 18 + Lowered, ValueHeight = 16;
+    // Digital: the block's rows from its top (no meta row there any more): MIN/MAX/AVG's row, the bar.
+    // Lowered: how far below the block's top rows they sit (the screen keeps its equal gaps above them).
+    static constexpr int CompactRow = 14;
+    static constexpr int Lowered = 0, NameY = 13 + Lowered;
     // The meta group: its texts at their widths, MetaGap apart, in this order, on MetaLine rows each.
     static constexpr int MetaHeight = 16, MetaGap = 5, MetaLine = 14;
-    // MIN/MAX/AVG's rows (names and values) from NameY.
-    static constexpr int StatisticsRows = ValueY + ValueHeight - NameY;
-    static constexpr unsigned ValueFont = 14;
+    // MIN/MAX/AVG's rows from NameY.
+    static constexpr int StatisticsRows = CompactRow;
     static constexpr int columnX(unsigned column) { return int(column) * (ColumnWidth + ColumnGap); }
     // `metaParent`: where the meta group's labels live (the DMM panel, at the body's origin); null: `parent`.
     // `overParent`: the secondary reading's, over the measurements block (the screen, its origin at
@@ -35,9 +35,9 @@ public:
     // (metaParent's coordinates): one line on `baseline` (the sign's), or two (the REL reference
     // under) filling the row. metaLeft: where the group starts (`right` when empty).
     void metaRow(int y, int height, int baseline, int right);
-    // Digital: the secondary reading (AC frequency, charge) right-aligned to end at `right`, its line
-    // from `y` (overParent's coordinates).
-    void secondaryRow(int right, int y);
+    // Digital: the secondary reading (AC frequency, charge) between `left` and `right`, right-aligned
+    // (large digits) or centred (Normal digits), its line from `y` (overParent's coordinates).
+    void secondaryRow(int left, int right, int y, bool centred);
     int metaLeft() const { return metaLeft_; }
     // The block's x in metaParent (the analog meta row is placed in the block's coordinates).
     void origin(int x) { if (x != originX_) { originX_ = x; flowMeta(); } }
@@ -48,17 +48,16 @@ public:
     void bar(bool shown) { bar_.visible(shown); }
     void barUnit(bool shown) { bar_.unit(shown); } // MeterBar::unit.
     // The analog layout: the reference, range mode and secondary reading on one 14 px meta row at
-    // `metaY` (right of the function sign, CompactMetaX on), MIN/MAX/AVG on one 14 px row at
-    // `statsY` (-1: no such row, it is hidden), each name + value group centred in its third; no
-    // separator; both rows independent, as the dial and the statistics may stand anywhere in the
-    // order. Off: the digital arrangement above. The meta row flows by the texts' widths: the
+    // `metaY` (right of the function sign, CompactMetaX on), MIN/MAX/AVG on their row at `statsY`
+    // (-1: no such row, it is hidden); both independent, as the dial and the statistics may stand
+    // anywhere in the order. Off: the digital arrangement above. The meta row flows by the texts' widths: the
     // reference, the range mode CompactMetaGap after it, the secondary reading (AC frequency)
     // right-aligned in the rest.
     void compact(bool on, int metaY = 0, int statsY = 0);
     // Digital: whether MIN/MAX/AVG (or the trend) have their rows. Without them the bar moves up
     // to the block's top (ScreenLayout::DigitalMeterNoStatistics rows in all), leaving no hole.
     void statisticsRows(bool rows);
-    static constexpr int CompactMetaX = 60, CompactRow = 14, CompactNameGap = 4, CompactMetaGap = 6;
+    static constexpr int CompactMetaX = 60, CompactNameGap = 4, CompactMetaGap = 6;
     static constexpr unsigned CompactFont = 12;
     // The bar's rows from BarTop; without statistics from the block's top (the screen spaces the blocks).
     // The block: ScreenLayout::DigitalMeasurements rows (the reading block above holds the AC frequency's row).
@@ -96,7 +95,8 @@ private:
     MeterLook look_{};
     bool compact_ = false, statisticsRows_ = true;
     int metaY_ = 0, statsY_ = 0, originX_ = 0, rowY_ = 0, rowHeight_ = MetaHeight, rowBaseline_ = 0, rowRight_ = Width, metaLeft_ = Width;
-    int secondaryRight_ = Width, secondaryY_ = 0;
+    int secondaryLeft_ = 0, secondaryRight_ = Width, secondaryY_ = 0;
+    bool secondaryCentred_ = false;
     lv_obj_t *root_ = nullptr, *range_ = nullptr, *secondary_ = nullptr;
     lv_obj_t *names_[Columns] = {}, *values_[Columns] = {};
     MeterBar bar_;
@@ -104,5 +104,5 @@ private:
     dmm::Resolution resolution_; // Of the last valid reading: an overload keeps the period's format.
     dmm::DisplayPrefix prefix_; // The same reading's (invalid: not a resistance or capacitance).
 };
-static_assert(MeterSummary::BarTop + MeterBar::Rows <= MeterSummary::Height, "MIN/MAX/AVG and the bar fit the block");
+static_assert(MeterSummary::NameY + MeterSummary::StatisticsRows <= MeterSummary::BarTop && MeterSummary::BarTop + MeterBar::Rows <= MeterSummary::Height, "MIN/MAX/AVG and the bar fit the block");
 } // namespace openosc::ui

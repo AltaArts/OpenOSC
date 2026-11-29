@@ -208,7 +208,8 @@ void MeterScreen::centre() {
     const int shift = (from + to - top - bottom) / 2;
     if (lv_obj_get_style_y(label, LV_PART_MAIN) != readingY_ + shift) lv_obj_set_y(label, readingY_ + shift);
     if (unitMoves_ && lv_obj_get_style_y(unit, LV_PART_MAIN) != unitY_ + shift) lv_obj_set_y(unit, unitY_ + shift);
-    summary.secondaryRow(readingBox_.x2 + 1, readingBaseline_ + shift + SecondaryGap); // Screen coordinates (over the trend).
+    // Screen coordinates (over the trend): right-aligned under large digits, centred under Normal ones.
+    summary.secondaryRow(readingBox_.x1, readingBox_.x2 + 1, readingBaseline_ + shift + SecondaryGap, !largeReading_);
 }
 int MeterScreen::signBaseline() const { return signY_ + signLine() + baseline(signFont()); }
 void MeterScreen::meta() {

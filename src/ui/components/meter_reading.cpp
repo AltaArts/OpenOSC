@@ -70,10 +70,7 @@ void MeterReading::showRow(lv_obj_t *reading, lv_obj_t *unit, const char *text, 
     align(reading, LV_TEXT_ALIGN_RIGHT);
     show(reading, text, font);
     const int slot = sign(font, magnitude(text));
-    // The font leaves room for the widest unit (no size change between units); the row itself ends at
-    // the box's right with the unit shown (Inline: right-aligned, "12.34 V" as "12.34 kΩ").
-    const int shown = above || lv_obj_is_hidden(unit) || !*suffix ? 0 : width(unitFont, suffix);
-    const int digits = contentWidth(reading), whole = digits + (shown ? gap : 0) + shown;
+    const int digits = contentWidth(reading), whole = digits + space + area;
     const int left = centred ? box.x1 + (boxWidth - (whole - slot)) / 2 - slot : box.x2 + 1 - whole;
     const int x = std::clamp<int>(left, box.x1, std::max<int>(box.x1, box.x2 + 1 - whole));
     place(reading, font, x, digits);
@@ -84,7 +81,7 @@ void MeterReading::showRow(lv_obj_t *reading, lv_obj_t *unit, const char *text, 
         lv_obj_set_size(unit, lv_area_get_width(&unitBadge), std::max(lines, 1));
     } else {
         align(unit, LV_TEXT_ALIGN_LEFT);
-        place(unit, unitFont, std::min<int>(x + digits + (shown ? gap : 0), box.x2), std::max(shown, 1));
+        place(unit, unitFont, std::min<int>(x + digits + space, box.x2), area);
     }
 }
 void MeterReading::release(lv_obj_t *label) {
