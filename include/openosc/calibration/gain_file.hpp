@@ -10,8 +10,7 @@ public:
     using Profile = GainProfile;
     static constexpr const char *Path = storage::Layout::GainFile, *Previous = storage::Layout::GainPrevious;
     static constexpr size_t MaxBytes = 1024;
-    static constexpr CalibrationFileText Text{"Invalid gain correction", "Cannot read gain JSON", "Cannot save gain JSON",
-                                              "Cannot preserve invalid gain JSON", "Gain loaded; file restore failed"};
+    static constexpr CalibrationFileText Text{TextId::CalInvalidGainCorrection, TextId::CalCannotReadGainJson, TextId::CalCannotSaveGainJson, TextId::CalCannotPreserveInvalidGainJson, TextId::CalGainLoadedFileRestoreFailed};
     static GainProfile empty(const CalibrationData &factory) { GainProfile profile; profile.factoryCrc = factory.crc(); return profile; }
     static bool parse(const char *text, size_t bytes, const CalibrationData &factory, GainProfile &output);
     static size_t encode(const GainProfile &values, const CalibrationData &factory, char *output, size_t capacity);

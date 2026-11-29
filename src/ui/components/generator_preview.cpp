@@ -1,4 +1,6 @@
 #include "openosc/ui/components/generator_preview.hpp"
+#include "openosc/ui/components/text_fit.hpp"
+#include "openosc/i18n/text.hpp"
 #include "openosc/ui/components/elements.hpp"
 #include "openosc/generator/capabilities.hpp"
 #include <cstring>
@@ -45,16 +47,20 @@ void GeneratorPreview::draw(lv_event_t *event) {
     if (height < 24 || width < 2) return;
     lv_draw_label_dsc_t label;
     lv_draw_label_dsc_init(&label);
-    label.text = "PREVIEW";
+    label.text = tr(TextId::GeneratorPreview);
     label.font = Elements::font(12);
     label.color = lv_color_hex(self.color_);
     lv_area_t caption = {area.x1, area.y1, area.x2, area.y1 + 13};
-    if (height>=50) lv_draw_label(lv_event_get_layer(event), &label, &caption);
+    if (height >= 50) {
+        TextDiagnostics::drawn("GeneratorPreview", label.text, label.font, width);
+        lv_draw_label(lv_event_get_layer(event), &label, &caption);
+    }
     const bool footer = height >= 60;
     if (footer) {
         label.text = self.level_; // What sets the level (no calibrated amplitude exists).
         label.color = lv_color_hex(0x94a3b8);
         lv_area_t areaFooter = {area.x1, area.y2 - 14, area.x2, area.y2};
+        TextDiagnostics::drawn("GeneratorPreview", label.text, label.font, width);
         lv_draw_label(lv_event_get_layer(event), &label, &areaFooter);
     }
     lv_point_precise_t points[96];

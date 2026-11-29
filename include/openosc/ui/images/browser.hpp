@@ -11,7 +11,8 @@ struct ImageList {
     const char *names[Rows]{};
     const char *values[Rows]{};
     unsigned visible=0,selected=0,first=0,total=0;
-    const char *empty="No screenshots", *location=nullptr; // location: none, the screenshots' directory.
+    // empty: what an empty list says (null: "No screenshots"); location: none, the screenshots' directory.
+    const char *empty=nullptr, *location=nullptr;
 };
 class ImageBrowserView {
 public:

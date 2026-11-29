@@ -1,4 +1,5 @@
 #include "openosc/application/controller.hpp"
+#include "openosc/i18n/text.hpp"
 #include "openosc/ui/editors/zero_progress.hpp"
 #include "openosc/ui/editors/gain_progress.hpp"
 #include "openosc/platform/clocks.hpp"
@@ -13,10 +14,10 @@ void ApplicationController::beginZero(uint32_t now,bool hardware) {
         using Result=calibration::ZeroOperation::Result;
         const auto result=data_.zeroOperation().result();
         view_.notify(result==Result::Uncalibrated || result==Result::IoError || result==Result::HardwareError ? Tooltip::Critical : Tooltip::Unavailable,
-            result==Result::Uncalibrated ? "Factory calibration unavailable" :
-            result==Result::IoError ? "Calibration disk unavailable" :
-            result==Result::Shadowed ? "Hardware zero in force: use factory zero first" : result==Result::HardwareError ?
-            "Cannot stop generator" : "Zero calibration unavailable / busy",now);
+            result==Result::Uncalibrated ? tr(TextId::MsgFactoryCalibrationUnavailable) :
+            result==Result::IoError ? tr(TextId::MsgCalibrationDiskUnavailable) :
+            result==Result::Shadowed ? tr(TextId::MsgHardwareZeroInForceUseFactoryZero) : result==Result::HardwareError ?
+            tr(TextId::MsgCannotStopGenerator) : tr(TextId::MsgZeroCalibrationUnavailableBusy),now);
         panel_=Panel::None; dataRefresh_=true; view_.measurement(state_); return;
     }
     state_.settingsOpen=false; panel_=Panel::Zero; zeroWatched_=true; zeroProgress_=UINT32_MAX;
@@ -29,10 +30,10 @@ void ApplicationController::disableZero(uint32_t now) {
     const auto result=data_.factoryZero();
     view_.measurement(state_); dataRefresh_=true;
     view_.notify(result==Result::Factory || result==Result::HardwareKept ? Tooltip::Done : result==Result::Unchanged ? Tooltip::Critical : Tooltip::Unavailable,
-        result==Result::Factory ? "Factory zero applies to new captures" :
-        result==Result::Unread ? "Zero JSON unread: Reload zero JSON first" :
-        result==Result::Unchanged ? "Cannot save zero selection; unchanged" :
-        result==Result::HardwareKept ? "Software zero off; hardware zero kept" : "Zero selection unavailable / busy",now);
+        result==Result::Factory ? tr(TextId::MsgFactoryZeroAppliesToNewCaptures) :
+        result==Result::Unread ? tr(TextId::MsgZeroJsonUnreadReloadZeroJsonFirst) :
+        result==Result::Unchanged ? tr(TextId::MsgCannotSaveZeroSelectionUnchanged) :
+        result==Result::HardwareKept ? tr(TextId::MsgSoftwareZeroOffHardwareZeroKept) : tr(TextId::MsgZeroSelectionUnavailableBusy),now);
 }
 void ApplicationController::zeroKeys(uint32_t keys,uint32_t now) {
     using Phase=calibration::ZeroOperation::Phase;
@@ -42,7 +43,8 @@ void ApplicationController::zeroKeys(uint32_t keys,uint32_t now) {
 }
 // The gain's own rows: Up/Down choose, MENU acts (Reference applied, Save, Cancel).
 // F4, MODE and Left in Back mode cancel. Only Save keeps a result.
-void ApplicationController::gainKeys(uint32_t keys,uint32_t now) {
+// Its own frame: the rows (GainProgress and its notice) stay off onKeys(), under every key path.
+[[gnu::noinline]] void ApplicationController::gainKeys(uint32_t keys,uint32_t now) {
     if (!keys) return;
     using Outcome=ui::PropertyNavigator::Outcome;
     using Action=ui::GainProgress::Action;
@@ -59,14 +61,14 @@ void ApplicationController::gainKeys(uint32_t keys,uint32_t now) {
     serviceZeroUi(now); // Redraws for a new row or step (both are part of what it shows).
 }
 void ApplicationController::confirmGain(uint32_t now) {
-    if (data_.measurementMode()!=MeasurementMode::Oscilloscope) { view_.notify(Tooltip::Unavailable, "Select Scope first",now); return; }
+    if (data_.measurementMode()!=MeasurementMode::Oscilloscope) { view_.notify(Tooltip::Unavailable, tr(TextId::MsgSelectScopeFirst),now); return; }
     const auto &d=calibrationDraft_;
     double span=0;
     if (!data_.gainSpan(d.channel,d.range,d.referenceMillivolts/1000.0,span) || !calibration::GainCalibration::spanAllowed(span)) {
-        view_.notify(Tooltip::Unavailable, "Expected span must be 40..110 codes",now); return;
+        view_.notify(Tooltip::Unavailable, tr(TextId::MsgExpectedSpanMustBe40110Codes),now); return;
     }
-    std::snprintf(gainQuestion_,sizeof gainQuestion_,"CONNECT CH%u TIP TO GND",d.channel+1);
-    confirmOperation(ui::Confirmation(gainQuestion_,"Stop GEN / measure","Disconnect the tip from the signal"),&ApplicationController::beginGain);
+    i18n::format<TextId::GainConnectTip>(gainQuestion_,sizeof gainQuestion_,i18n::Integer(long(d.channel+1)));
+    confirmOperation(ui::Confirmation(gainQuestion_,tr(TextId::MsgStopGenMeasure),tr(TextId::MsgDisconnectTheTipFromTheSignal)),&ApplicationController::beginGain);
 }
 void ApplicationController::beginGain(uint32_t now) {
     confirmationHandler_=nullptr;
@@ -77,10 +79,10 @@ void ApplicationController::beginGain(uint32_t now) {
         const auto result=data_.zeroOperation().result();
         view_.notify(status==DataStatus::InvalidArgument ? Tooltip::Unavailable : status==DataStatus::Uncalibrated || result==Result::Uncalibrated ||
             result==Result::IoError || result==Result::HardwareError ? Tooltip::Critical : Tooltip::Unavailable,
-            status==DataStatus::InvalidArgument ? "Expected span must be 40..110 codes" :
-            status==DataStatus::Uncalibrated || result==Result::Uncalibrated ? "Factory calibration unavailable" :
-            result==Result::IoError ? "Gain JSON unread or disk unavailable" : result==Result::HardwareError ? "Cannot stop generator" :
-            "Gain calibration unavailable / busy",now);
+            status==DataStatus::InvalidArgument ? tr(TextId::MsgExpectedSpanMustBe40110Codes) :
+            status==DataStatus::Uncalibrated || result==Result::Uncalibrated ? tr(TextId::MsgFactoryCalibrationUnavailable) :
+            result==Result::IoError ? tr(TextId::MsgGainJsonUnreadOrDiskUnavailable) : result==Result::HardwareError ? tr(TextId::MsgCannotStopGenerator) :
+            tr(TextId::MsgGainCalibrationUnavailableBusy),now);
         panel_=Panel::None; dataRefresh_=true; view_.measurement(state_); return;
     }
     state_.settingsOpen=false; panel_=Panel::Zero; zeroWatched_=true; zeroProgress_=UINT32_MAX;
@@ -91,7 +93,7 @@ void ApplicationController::disableGain(uint32_t now) {
     confirmationHandler_=nullptr; panel_=Panel::None;
     const bool success=data_.factoryGain();
     view_.measurement(state_); dataRefresh_=true;
-    view_.notify(success ? Tooltip::Done : Tooltip::Critical, success ? "Factory gain applies to new captures" : "Gain JSON unread or not saved; unchanged",now);
+    view_.notify(success ? Tooltip::Done : Tooltip::Critical, success ? tr(TextId::MsgFactoryGainAppliesToNewCaptures) : tr(TextId::MsgGainJsonUnreadOrNotSavedUnchanged),now);
 }
 // InterleaveOffset: its finished edit, in force for new records (a preview, not saved); Save,
 // Cancel (back to the saved one) and Reset to factory are the profile's own actions. Afterwards
@@ -103,12 +105,12 @@ void ApplicationController::interleaveAction(ui::SettingsAction action,uint32_t 
     calibrationDraft_.interleaveTenths=int32_t(std::lround(data_.interleaveOffset()*10));
     view_.notify(status==DataStatus::Ok ? Tooltip::Done : status==DataStatus::Unsupported || status==DataStatus::Busy ||
                  status==DataStatus::InvalidArgument ? Tooltip::Unavailable : Tooltip::Critical,
-                 status==DataStatus::Ok ? (action==A::InterleaveOffset ? "Offset in force for new records (not saved)" :
-                                           action==A::SaveInterleave ? "Interleave offset saved" :
-                                           action==A::CancelInterleave ? "Saved interleave offset in force" : "Factory interleave offset saved") :
-                 status==DataStatus::Unsupported ? "No interleaved capture on this model" :
-                 status==DataStatus::Busy ? "Finish the calibration first" :
-                 status==DataStatus::InvalidArgument ? "Offset outside +-16 codes" : "Interleave JSON not saved; unchanged",now);
+                 status==DataStatus::Ok ? (action==A::InterleaveOffset ? tr(TextId::MsgOffsetInForceForNewRecordsNot) :
+                                           action==A::SaveInterleave ? tr(TextId::MsgInterleaveOffsetSaved) :
+                                           action==A::CancelInterleave ? tr(TextId::MsgSavedInterleaveOffsetInForce) : tr(TextId::MsgFactoryInterleaveOffsetSaved)) :
+                 status==DataStatus::Unsupported ? tr(TextId::MsgNoInterleavedCaptureOnThisModel) :
+                 status==DataStatus::Busy ? tr(TextId::MsgFinishTheCalibrationFirst) :
+                 status==DataStatus::InvalidArgument ? tr(TextId::MsgOffsetOutside16Codes) : tr(TextId::MsgInterleaveJsonNotSavedUnchanged),now);
 }
 void ApplicationController::serviceZeroUi(uint32_t now) {
     if (!zeroWatched_) return;
@@ -138,12 +140,12 @@ void ApplicationController::serviceZeroUi(uint32_t now) {
     using Result=calibration::ZeroOperation::Result;
     const auto result=operation.result();
     const char *reason=operation.calibration().reason();
-    const char *outcome=result==Result::Complete ? "saved" : result==Result::Cancelled ? "cancelled" :
-        result==Result::InvalidInput ? (reason ? reason : "failed: input not stable / offset too large") : result==Result::IoError ? "save failed; previous kept" :
-        result==Result::Uncalibrated ? "failed: factory calibration unavailable" : result==Result::Timeout ? "timed out" :
-        result==Result::RestoreFailed ? "done; capture restore failed: RUN or restart" : "failed";
-    char message[80];
-    std::snprintf(message,sizeof message,"%s %s",operation.calibration().name(),outcome);
+    const char *outcome=result==Result::Complete ? tr(TextId::OutcomeSaved) : result==Result::Cancelled ? tr(TextId::OutcomeCancelled) :
+        result==Result::InvalidInput ? (reason ? reason : tr(TextId::ZeroFailedInput)) : result==Result::IoError ? tr(TextId::OutcomeSaveFailed) :
+        result==Result::Uncalibrated ? tr(TextId::ZeroFailedFactory) : result==Result::Timeout ? tr(TextId::OutcomeTimedOut) :
+        result==Result::RestoreFailed ? tr(TextId::ZeroRestoreFailed) : tr(TextId::OutcomeFailed);
+    char message[160];
+    i18n::format<TextId::CalibrationOutcome>(message,sizeof message,operation.calibration().name(),outcome);
     // Saved or cancelled as asked; a run without a usable input (nothing saved); otherwise a failure.
     view_.notify(result==Result::Complete || result==Result::Cancelled ? Tooltip::Done : result==Result::InvalidInput ||
                  result==Result::Timeout ? Tooltip::Advisory : Tooltip::Critical, message, now);

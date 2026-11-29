@@ -1,5 +1,6 @@
 #pragma once
 #include "openosc/acquisition/analysis.hpp"
+#include "openosc/i18n/text_id.hpp"
 #include "openosc/acquisition/counter_window.hpp"
 
 namespace openosc::scope {
@@ -12,8 +13,11 @@ enum class Measurement : unsigned { Frequency, PeakToPeak, Rms, Period, Mean, Mi
 class Measurements {
 public:
     static constexpr unsigned Count = unsigned(Measurement::Count);
-    static constexpr const char *Names[] = {"Frequency", "Peak to peak", "RMS", "Period", "Mean", "Minimum", "Maximum", "AC RMS", "Duty", "Pulses (rising edges)", "Off", "Hardware frequency / FCNT",
-                                            "Amplitude (Top - Bottom)", "Top (robust high)", "Bottom (robust low)"};
+    // The menus' names (localized); Tags are the readouts' symbols, the same in every language.
+    using T = i18n::TextId;
+    static constexpr T Names[] = {T::MeasureFrequency, T::MeasurePeakToPeak, T::MeasureRms, T::MeasurePeriod, T::MeasureMean,
+                                  T::MeasureMinimum, T::MeasureMaximum, T::MeasureAcRms, T::MeasureDuty, T::MeasurePulses, T::Off,
+                                  T::MeasureCounterFrequency, T::MeasureAmplitude, T::MeasureTop, T::MeasureBottom};
     static constexpr const char *Tags[] = {"f", "Vpp", "RMS", "T", "Avg", "Min", "Max", "AC", "Duty", "n", "", "FC", "Amp", "Top", "Bot"}; // Readout names.
     static constexpr const char *Units[] = {"Hz", "V", "V", "s", "V", "V", "V", "V", "%", "", "", "Hz", "V", "V", "V"};
     static_assert(sizeof Names / sizeof *Names == unsigned(Measurement::Count) && sizeof Tags / sizeof *Tags == unsigned(Measurement::Count) &&

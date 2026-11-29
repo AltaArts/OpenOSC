@@ -41,17 +41,18 @@ void ArbitraryBlock::byte(uint8_t value, CodeSink &sink) {
     if (code < 0 || code > int16_t(ArbitraryLimits::MaximumCode)) error_ = -222;
     else if (!sink.put(at_ / 2 - 1, uint16_t(code))) error_ = -200;
 }
-const char *ArbitraryCsv::text(Error error) {
+i18n::TextId ArbitraryCsv::text(Error error) {
+    using T = i18n::TextId;
     switch (error) {
-    case Error::Binary: return "not a text file";
-    case Error::Line: return "line too long";
-    case Error::Syntax: return "not a code 0-4095";
-    case Error::Range: return "code above 4095";
+    case Error::Binary: return T::AwgNotText;
+    case Error::Line: return T::AwgLineTooLong;
+    case Error::Syntax: return T::AwgNotCode;
+    case Error::Range: return T::AwgCodeAbove;
     case Error::TooMany: return ArbitraryLimits::TooMany;
     case Error::TooFew: return ArbitraryLimits::TooFew;
-    case Error::Size: return "file larger than 64 KiB";
-    case Error::Stage: return "waveform memory taken";
-    default: return "";
+    case Error::Size: return T::AwgFileTooLarge;
+    case Error::Stage: return T::AwgMemoryTaken;
+    default: return T::Count;
     }
 }
 bool ArbitraryCsv::endLine(CodeSink &sink) {

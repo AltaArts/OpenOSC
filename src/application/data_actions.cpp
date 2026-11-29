@@ -1,4 +1,5 @@
 #include "openosc/application/controller.hpp"
+#include "openosc/i18n/text.hpp"
 #include "openosc/application/generator_startup.hpp"
 #include "openosc/board/current.hpp"
 #include "openosc/platform/board.hpp"
@@ -63,13 +64,13 @@ PreferencesResult ApplicationController::applyDataPreferences() {
 }
 // The one path of the choice (menu, SCPI): the capture replanned at once, the setting saved, a notice.
 bool ApplicationController::selectInterleave(scope::InterleaveMode mode, uint32_t now) {
-    if (!data_.selectInterleave(mode)) { view_.notify(Tooltip::Unavailable, "Cannot change interleave now", now); return false; }
+    if (!data_.selectInterleave(mode)) { view_.notify(Tooltip::Unavailable, tr(TextId::MsgCannotChangeInterleaveNow), now); return false; }
     if (prefs_.scope.interleave != unsigned(mode)) {
         prefs_.scope.interleave = unsigned(mode);
         changed(now);
         view_.notify(mode == scope::InterleaveMode::On ? Tooltip::Advisory : Tooltip::Done, // On takes CH2 away.
-                     mode == scope::InterleaveMode::On ? "Interleave on: CH1 alone"
-                     : mode == scope::InterleaveMode::Auto ? "Interleave auto" : "Interleave off", now);
+                     mode == scope::InterleaveMode::On ? tr(TextId::MsgInterleaveOnCh1Alone)
+                     : mode == scope::InterleaveMode::Auto ? tr(TextId::MsgInterleaveAuto) : tr(TextId::MsgInterleaveOff), now);
     }
     return true;
 }
@@ -95,7 +96,7 @@ ApplicationController::ModeChange ApplicationController::selectMode(MeasurementM
         data_.meter().resetCharge();
         const bool requested = data_.selectDmmFunction(dmm::Function(prefs_.meterFunction));
         meterRestore_.arm(requested);
-        if (!requested && uiReady_) view_.notify(Tooltip::Critical, "DMM function selection failed",now);
+        if (!requested && uiReady_) view_.notify(Tooltip::Critical, tr(TextId::MsgDmmFunctionSelectionFailed),now);
     }
     dataRefresh_=true;
     prefs_.mode = uint32_t(state_.mode);
@@ -222,14 +223,14 @@ bool ApplicationController::triggerMidpoint(uint32_t now, bool pretrigger) {
     if (!data_.acquireScopeWait(frame) || !ui::TriggerEditor::midpoint(frame.view(), request.trigger.channel, midpoint)) {
         frame.release(); // Applying restarts capture, which needs every frame lease back.
         if (!pretrigger || request.same(data_.scopeRequest())) {
-            view_.notify(Tooltip::Unavailable, "50% needs a completed channel capture",now);
+            view_.notify(Tooltip::Unavailable, tr(TextId::MidpointNeedsCapture),now);
             return false;
         }
         if (!applyScope(request, now, ScopeApply::StageIfHeld)) {
-            view_.notify(Tooltip::Unavailable, "Finish data transfer first", now);
+            view_.notify(Tooltip::Unavailable, tr(TextId::MsgFinishDataTransferFirst), now);
             return false;
         }
-        view_.notify(Tooltip::Advisory, "Pretrigger 50%; level needs a capture",now);
+        view_.notify(Tooltip::Advisory, tr(TextId::MidpointPretriggerOnly),now);
         return false;
     }
     const unsigned source = unsigned(request.trigger.channel);
@@ -241,13 +242,13 @@ bool ApplicationController::triggerMidpoint(uint32_t now, bool pretrigger) {
     request.trigger.setComparatorLevel(triggerBounds(request).nearest(exact));
     const bool applied = pretrigger ? applyScope(request, now, ScopeApply::StageIfHeld)
                                     : applyEdited(request, now, intent);
-    if (!applied) { view_.notify(Tooltip::Unavailable, "Finish data transfer first", now); return false; }
+    if (!applied) { view_.notify(Tooltip::Unavailable, tr(TextId::MsgFinishDataTransferFirst), now); return false; }
     const auto place = triggerPlace(data_.scopeRequest());
     const double remainder = exact - data_.scopeRequest().trigger.comparatorLevel();
     const bool limited = std::abs(remainder) > .5;
     if (intent == LevelIntent::Set) triggerFollow_.anchor(place, remainder, limited);
     if (limited) pulseTriggerLimit(now);
-    if (pretrigger) view_.notify(Tooltip::Done, "Trigger level and pretrigger 50%", now);
+    if (pretrigger) view_.notify(Tooltip::Done, tr(TextId::MidpointDone), now);
     return true;
 }
 bool ApplicationController::restoreStartupOutput(const PreferencesResult &applied) {
@@ -282,13 +283,23 @@ bool ApplicationController::applyGenerator(const generator::Settings &settings, 
     changed(now); dataRefresh_ = true; return true;
 }
 
-void ApplicationController::panelKeys(uint32_t keys, uint32_t now, bool fine) {
+// The panels whose handlers are functions of their own (with the deepest calls under onKeys) take
+// their keys here; the others go to editorKeys, whose inlined handlers share one frame of their own.
+[[gnu::noinline]] void ApplicationController::panelKeys(uint32_t keys, uint32_t now, bool fine) {
+    switch (panel_) {
+    case Panel::Trigger: triggerKeys(keys, now, fine); break;
+    case Panel::Analyze: analyzeKeys(keys, now); break;
+    case Panel::Decoder: decoderPanelKeys(keys, now); break;
+    case Panel::Bode: bodeKeys(KeyEvents{}, keys, now); break; // onKeys hands it on first (MODE included).
+    default: editorKeys(keys, now, fine); break;
+    }
+}
+[[gnu::noinline]] void ApplicationController::editorKeys(uint32_t keys, uint32_t now, bool fine) {
     switch (panel_) {
 #if defined(__arm__)
     case Panel::Companion: companionKeys(keys, now); break;
 #endif
     case Panel::Display: plotKeys(keys, now, fine); break;
-    case Panel::Trigger: triggerKeys(keys, now, fine); break;
     case Panel::Frequency: frequencyKeys(keys, now); break;
     case Panel::Meter: meterPanelKeys(keys, now); break;
     case Panel::MeterAppearance: meterAppearanceKeys(keys, now); break;
@@ -299,14 +310,11 @@ void ApplicationController::panelKeys(uint32_t keys, uint32_t now, bool fine) {
     case Panel::ScopeLayout: scopeLayoutKeys(keys, now); break;
     case Panel::GeneratorLayout: generatorLayoutKeys(keys, now); break;
     case Panel::ScopeColors: scopeColorsKeys(keys, now); break;
-    case Panel::Analyze: analyzeKeys(keys, now); break;
-    case Panel::Decoder: decoderPanelKeys(keys, now); break;
     case Panel::Channel:
     case Panel::Acquisition: scopeEditorKeys(keys, now); break;
     case Panel::Measurements: measurementKeys(keys, now); break;
     case Panel::Generator: generatorEditorKeys(keys, now); break;
     case Panel::AwgFiles: awgFileKeys(keys, now); break;
-    case Panel::Bode: bodeKeys(KeyEvents{}, keys, now); break; // onKeys hands it on first (MODE included).
     default: dataKeys(keys, now, fine); break;
     }
 }

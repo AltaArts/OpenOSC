@@ -1,4 +1,5 @@
 #pragma once
+#include "openosc/i18n/text.hpp"
 #include <cstdint>
 
 namespace openosc {
@@ -31,7 +32,7 @@ public:
     struct Start {
         uint32_t mode;        // The profile to select now.
         bool armed;           // 360 was armed: BootConfirmation confirms it later.
-        const char *notice;   // What the UI says once it starts (nullptr: nothing).
+        TextId notice;        // What the UI says once it starts, in the language then in force (Count: nothing).
     };
     explicit BootGuard(Filesystem &fs) : fs_(fs) {}
     State read();

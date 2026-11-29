@@ -1,4 +1,5 @@
 #include "openosc/application/session_browser.hpp"
+#include "openosc/i18n/text.hpp"
 #include "openosc/storage/layout.hpp"
 #include "openosc/ui/editors/meter_log_properties.hpp"
 #include <cstdio>
@@ -12,20 +13,20 @@ ui::ImageList SessionBrowser::list() const {
     page.selected = catalog_.selected();
     page.first = catalog_.first();
     page.total = catalog_.count();
-    page.empty = "No DMM sessions";
+    page.empty = tr(TextId::MsgNoDmmSessions);
     page.location = storage::Layout::Logs;
     for (unsigned i = 0; i < page.visible; ++i) {
         const auto &entry = catalog_.entry(i);
         page.names[i] = entry.name;
         char *value = values_[i];
-        if (!entry.described) std::snprintf(value, sizeof values_[i], entry.bytes ? "Not a session" : "Empty");
+        if (!entry.described) i18n::copy(value, sizeof values_[i], entry.bytes ? TextId::SessionNotASession : TextId::SessionEmpty);
         else {
             char span[16];
             const auto &info = entry.info;
             ui::MeterLogProperties::clock(info.ended ? info.summary.elapsedUs : 0, span, sizeof span);
-            const char *mode = info.settings.mode() == dmm::LogMode::Event ? "Event" : "Interval";
-            if (!info.ended) std::snprintf(value, sizeof values_[i], "%s unfinished", mode);
-            else std::snprintf(value, sizeof values_[i], "%s %s", mode, span);
+            const char *mode = ui::MeterLogProperties::modeName(info.settings.mode());
+            if (!info.ended) i18n::format<TextId::SessionUnfinished>(value, sizeof values_[i], mode);
+            else i18n::format<TextId::SessionModeSpan>(value, sizeof values_[i], mode, span);
         }
         page.values[i] = value;
     }
@@ -90,9 +91,9 @@ ui::SessionTrendData SessionBrowser::trend() const {
     char *status = status_;
     using State = dmm::SessionScan::State;
     if (scan_.state() == State::Failed) data.status = scan_.error();
-    else if (scan_.state() == State::Indexing) { std::snprintf(status, sizeof status_, "Reading %u%%", scan_.progress()); data.status = status; }
-    else if (scan_.state() == State::Windowing || pending_) data.status = "Drawing...";
-    else if (!scan_.records()) data.status = "No records";
+    else if (scan_.state() == State::Indexing) { i18n::format<TextId::SessionReadingPercent>(status, sizeof status_, i18n::Integer(long(scan_.progress()))); data.status = status; }
+    else if (scan_.state() == State::Windowing || pending_) data.status = tr(TextId::MsgDrawing);
+    else if (!scan_.records()) data.status = tr(TextId::MsgNoRecords);
     return data;
 }
 } // namespace openosc

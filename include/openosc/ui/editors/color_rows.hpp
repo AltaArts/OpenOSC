@@ -20,8 +20,8 @@ public:
     static unsigned count(const ColorValue &value) { return value.isCustom() ? Rows : 1; }
     static const char *name(Row row); // "Color", "Red", "Green", "Blue"
     static unsigned option(const ColorValue &value);
-    // Option names: `inheritName` for Default ("Default", "Source", "Auto"), the colours, "Custom RGB".
-    static const char *optionName(unsigned option, const char *inheritName = "Default");
+    // Option names: `inheritName` for Default ("Default", "Source", "Auto"; null: "Default"), the colours, "Custom RGB".
+    static const char *optionName(unsigned option, const char *inheritName = nullptr);
     static bool optionSwatch(unsigned option, const ColorValue &value, uint32_t inherited, uint32_t &rgb);
     static bool valueSwatch(const ColorValue &value, uint32_t inherited, uint32_t &rgb);
     // Custom RGB from Default or a named colour starts from the colour shown (`inherited`, or

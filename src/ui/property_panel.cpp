@@ -1,7 +1,10 @@
 #include "openosc/ui/application_view.hpp"
+#include "openosc/i18n/text.hpp"
 #include "openosc/ui/components/property_rows.hpp"
 #include "openosc/ui/scope/format.hpp"
 #include "openosc/ui/components/menu_row.hpp"
+#include "openosc/ui/components/text_fit.hpp"
+#include <algorithm>
 #include <cstdio>
 #include <cstring>
 
@@ -13,17 +16,30 @@ void ApplicationView::properties(const ui::PropertyList &properties, unsigned se
 }
 void ApplicationView::properties(const ui::PropertyList &properties, const ui::PropertyNavigator &navigator) {
     menuFrame(properties.title(), true, true);
-    if (mode_ == MeasurementMode::Oscilloscope)
-        host_.parameters().select(!std::strcmp(properties.title(), "TRIGGER") ? 2 : !std::strcmp(properties.title(), "CHANNEL") ? 0 : 3);
-    else if (mode_ == MeasurementMode::Generator)
-        host_.parameters().select(!std::strcmp(properties.title(), "WAVEFORM") ? 0 : 2);
-    const unsigned visible=properties.preview() ? 3 : properties.notice() ? 4 : 5;
-    const ui::PropertyRows rows{properties.notice() ? 50 : 30, 26, 25, visible};
+    // The panel's own card (its role, whatever its title says in the language in force), else F4
+    // (Analyze) on the Scope and F3 (Params) on the generator.
+    const int key = properties.softKey();
+    if (mode_ == MeasurementMode::Oscilloscope) host_.parameters().select(key >= 0 ? unsigned(key) : 3);
+    else if (mode_ == MeasurementMode::Generator) host_.parameters().select(key >= 0 ? unsigned(key) : 2);
+    // The panel's notice over its rows: one line in IBM Plex 12, else the condensed 11, else up to three
+    // lines (the rows move down and show one fewer). Never cut; one longer still is reported.
+    int noticeHeight = 0;
     if (properties.notice()) {
-        auto *notice=menuContent_.text(menu_,properties.notice(),10,29);
-        lv_obj_set_size(notice,282,16);
+        constexpr int Width = 282, Line = 16;
+        auto *notice = menuContent_.text(menu_, "", 10, 29);
+        const auto candidates = ui::TextCandidates::of(properties.notice());
+        auto policy = ui::TextPolicy::faces(font(12), font(11));
+        policy.wrap = policy.critical = true;
+        auto choice = ui::TextFit::choose(candidates, policy, Width, Line);
+        if (!choice.fits()) choice = ui::TextFit::choose(candidates, policy, Width, 3 * Line);
+        ui::TextDiagnostics::report("Panel.notice", candidates, policy, choice, Width, 3 * Line);
+        ui::TextFit::apply(notice, choice);
+        noticeHeight = std::max(Line, std::min(3 * Line, choice.height));
+        lv_obj_set_size(notice, Width, noticeHeight);
         lv_obj_set_style_text_color(notice,lv_color_hex(menuPalette_.secondary),0);
     }
+    const unsigned visible = properties.preview() ? 3 : noticeHeight > 16 ? 3 : noticeHeight ? 4 : 5;
+    const ui::PropertyRows rows{noticeHeight ? 34 + noticeHeight : 30, 26, 25, visible};
     char page[24];
     std::snprintf(page,sizeof page,"%u/%u",navigator.row()/visible+1,(properties.count()+visible-1)/visible);
     auto *counter = menuContent_.text(menu_, page, 252, 7);
@@ -46,7 +62,7 @@ void ApplicationView::choice(const ui::PropertyList &list, const ui::PropertyNav
     else choicePopup_.hide();
 }
 void ApplicationView::frequencyEditor(const ui::FrequencyEditor &editor) {
-    menuFrame(editor.samples() ? "SAMPLE RATE" : "FREQUENCY", true);
+    menuFrame(editor.samples() ? TextId::SampleRateTitle : TextId::FrequencyTitle, true);
     host_.parameters().select(1);
     char number[24], step[32], text[64];
     editor.text(number, sizeof number);
@@ -67,9 +83,9 @@ void ApplicationView::frequencyEditor(const ui::FrequencyEditor &editor) {
     lv_obj_set_size(unit, 60, 32);
     lv_obj_set_style_text_align(unit, LV_TEXT_ALIGN_RIGHT, 0);
     plot::Format::quantity(editor.step() / 1000.0, editor.baseUnit(), step, sizeof step);
-    ui::MenuRow(menu_, 87, 25, "Unit", editor.unit(), false, menuPalette_);
-    ui::MenuRow(menu_, 113, 25, "Step", step, true, menuPalette_);
+    ui::MenuRow(menu_, 87, 25, TextId::MsgUnit, editor.unit(), false, menuPalette_);
+    ui::MenuRow(menu_, 113, 25, TextId::GainStep, step, true, menuPalette_);
     plot::Format::quantity(editor.value() / 1000.0, editor.baseUnit(), text, sizeof text);
-    ui::MenuRow(menu_, 139, 25, "Draft", text, false, menuPalette_);
+    ui::MenuRow(menu_, 139, 25, TextId::FrequencyDraft, text, false, menuPalette_);
 }
 } // namespace openosc

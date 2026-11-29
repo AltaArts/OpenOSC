@@ -1,5 +1,6 @@
 #pragma once
 #include "openosc/calibration/zero_procedure.hpp"
+#include "openosc/i18n/text.hpp"
 #include "openosc/calibration/zero_sampler.hpp"
 #include "openosc/calibration/gain_profile.hpp"
 
@@ -29,8 +30,8 @@ public:
                              uint32_t probeNumerator, uint32_t probeDenominator, double &codes);
     static bool spanAllowed(double codes) { return codes == codes && (codes >= MinimumSpanCodes || codes <= -MinimumSpanCodes) &&
                                                    codes <= MaximumSpanCodes && codes >= -MaximumSpanCodes; }
-    const char *title() const override { return "GAIN CALIBRATION"; }
-    const char *name() const override { return "Gain calibration"; }
+    const char *title() const override { return tr(TextId::GainCalibrationTitle); }
+    const char *name() const override { return tr(TextId::GainCalibrationName); }
     const char *requirement() const override;
     bool available() const override; // The disk is there and scope_gain.json was read.
     uint32_t durationMs() const override { return 2 * MeasureMs + 2 * UserMs; }

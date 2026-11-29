@@ -1,4 +1,9 @@
 #include "openosc/application/boot_timing.hpp"
+#include <utility>
+#include <initializer_list>
+#include <cstring>
+#include "openosc/i18n/utf8.hpp"
+#include "openosc/i18n/text.hpp"
 #include "openosc/platform/watchdog.hpp"
 #include "openosc/application/controller.hpp"
 #include "openosc/platform/stack_guard.hpp"
@@ -35,6 +40,35 @@ void ApplicationController::serviceMcuTemperature(uint32_t now) {
     }
 }
 
+// The boot's first notice, the most important one. Its own frame: the texts are not on run()'s
+// stack under the main loop's deepest calls.
+[[gnu::noinline]] void ApplicationController::bootNotice(const PreferencesResult &applied) {
+    char result[112]; applied.text(result,sizeof result);
+    if (bootStart_.notice != TextId::Count) view_.notify(Tooltip::Critical, tr(bootStart_.notice), Board::milliseconds());
+    else if (!applied.ok()) view_.notify(Tooltip::Critical, result,Board::milliseconds());
+    else if (preferences_.error()) view_.notify(Tooltip::Critical, preferences_.error(), Board::milliseconds());
+    else if (preferences_.repaired() && preferences_.restored()) view_.notify(Tooltip::Critical, tr(TextId::MsgBadSettingsArchivedBackupCopyRestored), Board::milliseconds());
+    else if (preferences_.repaired()) view_.notify(Tooltip::Critical, tr(TextId::MsgBadSettingsArchivedDefaultsWritten), Board::milliseconds());
+    else if (preferences_.restored()) view_.notify(Tooltip::Critical, tr(TextId::MsgSettingsRestoredFromABackupCopy), Board::milliseconds());
+    else if (const char *theme = ThemeNotice::text(themes_)) view_.notify(Tooltip::Critical, theme, Board::milliseconds());
+    else if (themes_.error()) view_.notify(Tooltip::Critical, themes_.error(), Board::milliseconds());
+    else if (data_.zeroFile().error()) view_.notify(Tooltip::Critical, data_.zeroFile().error(),Board::milliseconds());
+    else if (const unsigned archived = data_.calibrationArchived()) {
+        // Invalid, or bound to another factory record (its identity changed with the record's
+        // format): kept as *.bad.NNNN.json, never rebound; those corrections are off now.
+        char list[96] = "", text[192];
+        size_t used = 0;
+        for (const auto &[flag, id] : {std::pair{DataAccess::ZeroJson, TextId::ArchivedZero}, std::pair{DataAccess::PwmJson, TextId::ArchivedPwm},
+                                       std::pair{DataAccess::GainJson, TextId::ArchivedGain}, std::pair{DataAccess::InterleaveJson, TextId::ArchivedInterleave}})
+            if (archived & flag) {
+                utf8::append(list, sizeof list, used, " ", 1);
+                utf8::append(list, sizeof list, used, tr(id), std::strlen(tr(id)));
+            }
+        i18n::format<TextId::CalibrationArchived>(text, sizeof text, list);
+        view_.notify(Tooltip::Critical, text, Board::milliseconds());
+    }
+    else if (boot_diagnostics.error==4) view_.notify(Tooltip::Critical, tr(TextId::MsgHighUnavailableNormalActive),Board::milliseconds());
+}
 [[noreturn]] void ApplicationController::run() {
     prefs_ = preferences_.values();
     applyPreferences();
@@ -86,26 +120,7 @@ void ApplicationController::serviceMcuTemperature(uint32_t now) {
         Watchdog::progress();
         buildView(); view_.measurement(state_);
         applyBrightness();
-        char result[112]; applied.text(result,sizeof result);
-        if (bootStart_.notice) view_.notify(Tooltip::Critical, bootStart_.notice, Board::milliseconds());
-        else if (!applied.ok()) view_.notify(Tooltip::Critical, result,Board::milliseconds());
-        else if (preferences_.error()) view_.notify(Tooltip::Critical, preferences_.error(), Board::milliseconds());
-        else if (preferences_.repaired() && preferences_.restored()) view_.notify(Tooltip::Critical, "Bad settings archived; backup copy restored", Board::milliseconds());
-        else if (preferences_.repaired()) view_.notify(Tooltip::Critical, "Bad settings archived; defaults written", Board::milliseconds());
-        else if (preferences_.restored()) view_.notify(Tooltip::Critical, "Settings restored from a backup copy", Board::milliseconds());
-        else if (const char *theme = ThemeNotice::text(themes_)) view_.notify(Tooltip::Critical, theme, Board::milliseconds());
-        else if (themes_.error()) view_.notify(Tooltip::Critical, themes_.error(), Board::milliseconds());
-        else if (data_.zeroFile().error()) view_.notify(Tooltip::Critical, data_.zeroFile().error(),Board::milliseconds());
-        else if (const unsigned archived = data_.calibrationArchived()) {
-            // Invalid, or bound to another factory record (its identity changed with the record's
-            // format): kept as *.bad.NNNN.json, never rebound; those corrections are off now.
-            char text[96];
-            std::snprintf(text, sizeof text, "Calibration JSON archived (*.bad):%s%s%s%s",
-                          archived & DataAccess::ZeroJson ? " zero" : "", archived & DataAccess::PwmJson ? " PWM" : "",
-                          archived & DataAccess::GainJson ? " gain" : "", archived & DataAccess::InterleaveJson ? " interleave" : "");
-            view_.notify(Tooltip::Critical, text, Board::milliseconds());
-        }
-        else if (boot_diagnostics.error==4) view_.notify(Tooltip::Critical, "High unavailable; Normal active",Board::milliseconds());
+        bootNotice(applied);
         BootTiming::mark(BootTiming::View);
     } else { // Headless: no UI; Remote (and its 200 MHz) only if that profile really runs.
         boot_diagnostics.error = 2; display_.enabled(false); setRemote(true);
@@ -182,7 +197,7 @@ void ApplicationController::serviceMcuTemperature(uint32_t now) {
             InputService::suppress();
             autoKey_.cancel();
             data_.closeDmmRange(); // Its release may be among the lost events.
-            if (uiReady_) view_.notify(Tooltip::Critical, "Input overflow; press again",now);
+            if (uiReady_) view_.notify(Tooltip::Critical, tr(TextId::MsgInputOverflowPressAgain),now);
         }
         { // The REL/Power hold, from the input sampler's own timing; the long press covers headless.
             uint32_t held = 0;
@@ -192,7 +207,7 @@ void ApplicationController::serviceMcuTemperature(uint32_t now) {
             const int power = PowerHold::percent(holding, held, prefs_.holdMs());
             const int automatic = scopeAutoCountdown(now, power >= 0); // Every pass: its input state must not depend on the drawing.
             if (uiReady_) {
-                if (power >= 0) view_.powerHold(power, "Hold to power off");
+                if (power >= 0) view_.powerHold(power, tr(TextId::MsgHoldToPowerOff));
                 else view_.powerHold(automatic, scopeAutoHint());
             }
         }
@@ -203,8 +218,7 @@ void ApplicationController::serviceMcuTemperature(uint32_t now) {
             if (!shots_.busy()) finishScreenshot(now);
             else if (shots_.percent()/5 != shotProgress_/5) {
                 shotProgress_=shots_.percent();
-                char progress[40]; std::snprintf(progress,sizeof progress,"Saving screenshot: %u%%",shotProgress_);
-                view_.notify(Tooltip::Progress, progress,now);
+                screenshotProgress(now);
             }
             if (uiReady_) { view_.service(now); render(); }
         } else {
@@ -267,6 +281,7 @@ void ApplicationController::applyPreferences() {
     battery_.trim(prefs_.batteryGainPermille, prefs_.batteryOffsetMv);
     view_.tooltips(prefs_.tooltipsHidden); // Boot and Reload settings JSON (GitHub #108).
     view_.menuContrast(prefs_.menuContrast); // GitHub #44: the menus drawn from now on.
+    i18n::select(prefs_.language); // Boot and Reload settings JSON: their buildView() draws in it.
     view_.channelView(plot::ChannelView{prefs_.swapChannels != 0}); // Swap CH1/CH2: the Scope view only.
     dimmed_=false;
     applyBrightness();
@@ -306,7 +321,7 @@ void ApplicationController::onKeys(const KeyEvents& events, uint32_t now) {
         return;
     }
     if (remote_ || !uiReady_) { // Locked: Remote, or no UI to operate (headless).
-        if (events.longPress & Keypad::Menu) setRemote(false, "USB Remote off");
+        if (events.longPress & Keypad::Menu) setRemote(false, tr(TextId::MsgUsbRemoteOff));
         return;
     }
     if (panel_ == Panel::Confirmation) { confirmationKeys(keys,now); return; }
@@ -329,7 +344,7 @@ void ApplicationController::onKeys(const KeyEvents& events, uint32_t now) {
         !(events.longPress & (Keypad::Menu | Keypad::HoldSave))) { sessionKeys(events, keys, now); return; }
     if ((events.shortPress | events.longPress) & Keypad::Mode) { // A tap: the next of three screens; held: heldMode.
         const auto target = events.shortPress & Keypad::Mode ? nextMode(state_.mode) : heldMode(state_.mode);
-        if (selectMode(target, now) == ModeChange::Refused) view_.notify(Tooltip::Critical, "Cannot switch measurement hardware",now);
+        if (selectMode(target, now) == ModeChange::Refused) view_.notify(Tooltip::Critical, tr(TextId::MsgCannotSwitchMeasurementHardware),now);
         return;
     }
     if ((events.longPress & Keypad::Menu) && !state_.settingsOpen) {
@@ -401,8 +416,8 @@ void ApplicationController::store(uint32_t now) {
     if (!pending) { saveProblem_ = saveWarned_ = nullptr; saveCheckedAt_ = now - 60000; saveWarnedAt_ = now - 600000; }
     else if (opened || int32_t(now - saveCheckedAt_) >= 60000) {
         saveCheckedAt_ = now;
-        saveProblem_ = !fs_.mounted() ? "No storage: settings will not save" : !fs_.refreshFree() ? "Storage error: settings may not save"
-                     : fs_.freeBytes() < 16384 ? "Storage full: settings will not save" : nullptr;
+        saveProblem_ = !fs_.mounted() ? tr(TextId::MsgNoStorageSettingsWillNotSave) : !fs_.refreshFree() ? tr(TextId::MsgStorageErrorSettingsMayNotSave)
+                     : fs_.freeBytes() < 16384 ? tr(TextId::MsgStorageFullSettingsWillNotSave) : nullptr;
     }
     if (uiReady_ && state_.settingsOpen && !settingsMenu_.information() && (saveProblem_ != before || pending != saveShownPending_))
         showSettings();
@@ -424,11 +439,11 @@ void ApplicationController::showSettings() {
         view_.information(settingsMenu_, settingsInfo_);
         return;
     }
-    char saved[48];
-    std::snprintf(saved, sizeof saved, "Saved: %s", storage::Layout::SettingsFile);
+    char saved[96];
+    i18n::format<TextId::SettingsSavedTo>(saved, sizeof saved, storage::Layout::SettingsFile);
     saveShownPending_ = saves_.settingsPending();
     const char* status = preferences_.error() ? preferences_.error() : !saves_.settingsPending() ? saved
-                       : saveProblem_ ? saveProblem_ : "Saved at power-off";
+                       : saveProblem_ ? saveProblem_ : tr(TextId::MsgSavedAtPowerOff);
     view_.settings(settingsMenu_, settingsRows(), navigator_, status);
 }
 }

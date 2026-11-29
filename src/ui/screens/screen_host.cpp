@@ -1,21 +1,47 @@
 #include "openosc/ui/screens/screen_host.hpp"
+#include "openosc/i18n/utf8.hpp"
 #include "openosc/ui/components/meter_reading.hpp"
 #include <algorithm>
 #include <cstdio>
+#include <cstring>
 
 namespace openosc::ui {
-void ScreenHost::status(const char *text, StatusTone tone) {
-    elements_.text(ElementId::Status, text);
-    lv_obj_set_width(elements_.get(ElementId::Status), LV_SIZE_CONTENT); // The theme re-applies its box on every activation.
-    statusWidth_ = std::min(Elements::textWidth(text) + 2 * StatusBarLayout::PillPadding, StatusBarLayout::MaximumStatus);
-    statusRight_ = statusX_ + statusWidth_;
+void ScreenHost::status(TextRef text, StatusTone tone) {
+    auto *pill = elements_.get(ElementId::Status);
+    const auto *face = lv_obj_get_style_text_font(pill, LV_PART_MAIN);
+    // The pill's fit is kept while its text, language and face stay (a state repeated every frame or
+    // reading): a face other than the one chosen last (activate, build, a theme) starts it again.
+    const bool fitted = statusFace_ && face == statusFace_;
+    const bool same = fitted && statusRevision_ == i18n::revision() && text.id == statusId_ &&
+                      (text.localized() || !std::strcmp(lv_label_get_text(pill), text.raw));
+    if (!same) {
+        if (!fitted) { statusNominal_ = face; lv_obj_set_width(pill, LV_SIZE_CONTENT); } // activate() sets a fixed box.
+        fitStatus(pill, text);
+    }
     if (tone == tone_) return;
     tone_ = tone;
     static constexpr struct { uint32_t background, text; } colors[] = {
         {0x334155, 0xe2e8f0}, {0x22c55e, 0x052e16}, {0xfbbf24, 0x1c1400}, {0xef4444, 0xffffff}};
-    auto *pill = elements_.get(ElementId::Status);
     lv_obj_set_style_bg_color(pill, lv_color_hex(colors[unsigned(tone)].background), 0);
     lv_obj_set_style_text_color(pill, lv_color_hex(colors[unsigned(tone)].text), 0);
+}
+// The pill's text in its nominal face, else a shorter version, else the condensed face.
+void ScreenHost::fitStatus(lv_obj_t *pill, TextRef text) {
+    const auto *nominal = statusNominal_;
+    statusId_ = text.id;
+    statusRevision_ = i18n::revision();
+    const auto candidates = TextCandidates::of(text);
+    auto policy = TextPolicy::faces(nominal, nominal == Elements::font(12) || nominal == Elements::font(11) ? Elements::font(11) : nominal);
+    policy.critical = true; // A state or an error: never cut.
+    const int room = StatusBarLayout::MaximumStatus - 2 * StatusBarLayout::PillPadding;
+    const int height = lv_font_get_line_height(nominal);
+    const auto choice = TextFit::choose(candidates, policy, room, height);
+    TextDiagnostics::report("StatusBar.pill", candidates, policy, choice, room, height);
+    elements_.text(ElementId::Status, choice.text);
+    if (choice.font != lv_obj_get_style_text_font(pill, LV_PART_MAIN)) lv_obj_set_style_text_font(pill, choice.font, 0);
+    statusFace_ = choice.font;
+    statusWidth_ = std::min(choice.width + 2 * StatusBarLayout::PillPadding, StatusBarLayout::MaximumStatus);
+    statusRight_ = statusX_ + statusWidth_;
 }
 void ScreenHost::statusX(int x) {
     if (x == statusX_) return;
@@ -63,6 +89,7 @@ void ScreenHost::build(lv_obj_t *parent, const Theme &theme) {
     lv_obj_set_style_radius(pill, StatusBarLayout::PillRadius, 0);
     lv_obj_set_style_bg_opa(pill, LV_OPA_COVER, 0);
     tone_ = StatusTone(255);
+    statusFace_ = nullptr; // A new pill: fitted again.
     meterSummary_.create(elements_.get(ElementId::Measurements));
     scopeFooter_.create(elements_.get(ElementId::Measurements), theme);
     meterTrend_.create(elements_.get(ElementId::Measurements), theme);
@@ -78,7 +105,8 @@ void ScreenHost::build(lv_obj_t *parent, const Theme &theme) {
 }
 void ScreenHost::activate(MeasurementMode mode) {
     mode_ = mode; // First: theme() follows the mode.
-    tone_ = StatusTone(255); // Applying the theme below resets the pill colours.
+    tone_ = StatusTone(255); // Applying the theme below resets the pill colours,
+    statusFace_ = nullptr;   // its box and its face: fitted again.
     overlay_ = false;
     meterTrend_.visible(false);
     meterSummary_.visible(mode == MeasurementMode::Multimeter); // Every preset has the same DMM body.
@@ -121,10 +149,12 @@ void ScreenHost::scopeTheme(const Theme *theme, const ScopeLook *look, bool appl
     // the order's places, the waveform, footer and soft keys); the record and the texts stay.
     if (!root_ || mode_ != MeasurementMode::Oscilloscope || overlay_) return;
     const auto tone = tone_;
-    char text[48];
-    std::snprintf(text, sizeof text, "%s", lv_label_get_text(elements_.get(ElementId::Status)));
+    const TextId id = statusId_;
+    char text[64];
+    utf8::copy(text, sizeof text, lv_label_get_text(elements_.get(ElementId::Status)));
     activate(mode_);
-    if (tone != StatusTone(255)) status(text, tone); // The pill as it was (activate resets its box and colours).
+    // The pill as it was (activate resets its box, font and colours).
+    if (tone != StatusTone(255)) status(id != TextId::Count ? TextRef(id) : TextRef(text), tone);
 }
 void ScreenHost::paintScope() {
     const auto &t = theme();

@@ -1,4 +1,5 @@
 #include "openosc/ui/scope/view_zoom.hpp"
+#include "openosc/i18n/text.hpp"
 #include "openosc/ui/scope/model.hpp"
 #include "openosc/ui/scope/trace_move.hpp"
 #include <algorithm>
@@ -55,7 +56,7 @@ bool ViewZoom::fits(const scope::FrameMetadata &m, const Options &options) {
     return requested <= record + options.zoomOut;
 }
 void ViewZoom::shownFactor(const Options &options, const Model &model, char *output, size_t capacity) {
-    if (model.hasFrame() && !fits(model.metadata(), options)) std::snprintf(output, capacity, "all");
+    if (model.hasFrame() && !fits(model.metadata(), options)) i18n::copy(output, capacity, TextId::ZoomAll);
     else factor(options, output, capacity);
 }
 void ViewZoom::marker(const Options &options, const Model &model, char *output, size_t capacity) {

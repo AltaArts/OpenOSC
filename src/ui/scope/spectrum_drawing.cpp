@@ -1,4 +1,5 @@
 #include "openosc/ui/scope/painter.hpp"
+#include "openosc/i18n/text.hpp"
 #include "openosc/ui/scope/format.hpp"
 #include "openosc/ui/scope/display_scale.hpp"
 #include "openosc/ui/components/elements.hpp"
@@ -10,7 +11,7 @@ void Painter::spectrum() {
     const auto &result=model_.spectrum();
     const auto &options=model_.options().spectrum;
     const int width=model_.viewport().width,height=model_.viewport().height;
-    if (!result.valid) { text("FFT SOURCE UNAVAILABLE",4,18,palette_.readout,width-8,true); return; }
+    if (!result.valid) { text(tr(TextId::PlotFftUnavailable),4,18,palette_.readout,width-8,true); return; }
     const auto color=palette_.channel(options.channel);
     trace(model_.storage().fft,model_.options().mode==Mode::SpectrumOverlay ? palette_.math : color,255,1,Style::Vectors);
     if (width<160 || height<60) return;

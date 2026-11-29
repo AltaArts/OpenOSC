@@ -1,4 +1,5 @@
 #include "openosc/settings/preferences_file.hpp"
+#include "openosc/i18n/text.hpp"
 #include "openosc/settings/preferences_json.hpp"
 #include "openosc/settings/json_workspace.hpp"
 #include "openosc/storage/directories.hpp"
@@ -16,17 +17,17 @@ bool PreferencesFile::readValid(const char* path, Preferences& output, bool& sto
 }
 bool PreferencesFile::load() {
     // A busy workspace is unreadable now: nothing changes, nothing is archived or written.
-    if (!JsonWorkspace::idle()) { error_ = "CANNOT READ SETTINGS JSON"; repaired_ = restored_ = false; return false; }
-    values_ = Preferences{}; error_ = nullptr; repaired_ = restored_ = false;
-    if (!fs_.mounted()) { error_ = "SETTINGS DISK IS NOT AVAILABLE"; return false; }
+    if (!JsonWorkspace::idle()) { error_ = TextId::MsgCannotReadSettingsJson; repaired_ = restored_ = false; return false; }
+    values_ = Preferences{}; error_ = TextId::Count; repaired_ = restored_ = false;
+    if (!fs_.mounted()) { error_ = TextId::MsgSettingsDiskIsNotAvailable; return false; }
     bool storageError = false;
     Preferences candidate;
     // A valid primary: read only, nothing written (SETCOPY is written by save(), the shutdown's).
     if (readValid(Path, candidate, storageError)) { values_ = candidate; return true; }
-    if (storageError) { error_ = "CANNOT READ SETTINGS JSON"; return false; }
+    if (storageError) { error_ = TextId::MsgCannotReadSettingsJson; return false; }
     FILINFO info{};
     if (f_stat(Path, &info) == FR_OK) { // Present but invalid: kept aside, never overwritten.
-        if (!JsonFiles::archiveBad(Path)) { error_ = "CANNOT PRESERVE INVALID SETTINGS"; return false; }
+        if (!JsonFiles::archiveBad(Path)) { error_ = TextId::MsgCannotPreserveInvalidSettings; return false; }
         repaired_ = true;
     }
     // settings.json's previous, then SETCOPY and its previous, then the builds 9-12 copy and its previous.
@@ -37,17 +38,17 @@ bool PreferencesFile::load() {
         const char *const path = !(i & 1) ? files[i / 2] : JsonFiles::previousPath(files[i / 2], previous, sizeof previous) ? previous : nullptr;
         if (!path) continue;
         if (readValid(path, candidate, storageError)) { values_ = candidate; restored_ = true; break; }
-        if (storageError) { error_ = "CANNOT READ SETTINGS JSON"; return false; }
+        if (storageError) { error_ = TextId::MsgCannotReadSettingsJson; return false; }
     }
     return save(values_);
 }
 bool PreferencesFile::save(const Preferences& values) {
-    error_ = nullptr;
-    if (!fs_.mounted() || storage::ensureDirectory(storage::Layout::Settings) != FR_OK) { error_ = "SETTINGS DISK IS NOT AVAILABLE"; return false; }
+    error_ = TextId::Count;
+    if (!fs_.mounted() || storage::ensureDirectory(storage::Layout::Settings) != FR_OK) { error_ = TextId::MsgSettingsDiskIsNotAvailable; return false; }
     {
         JsonWorkspace::Text json; // Off the stack (JsonWorkspace); released before backup() takes it.
         const size_t bytes = json ? PreferencesJson::encode(values, json.data(), PreferencesJson::MaxBytes + 1) : 0;
-        if (!bytes || !JsonFiles::write(Path, json.data(), bytes)) { error_ = "CANNOT SAVE SETTINGS JSON"; return false; }
+        if (!bytes || !JsonFiles::write(Path, json.data(), bytes)) { error_ = TextId::MsgCannotSaveSettingsJson; return false; }
     }
     values_ = values;
     Preferences check; bool storageError = false; // The copy only from a file that reads back valid.

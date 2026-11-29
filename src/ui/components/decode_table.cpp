@@ -1,4 +1,6 @@
 #include "openosc/ui/components/decode_table.hpp"
+#include "openosc/ui/components/text_fit.hpp"
+#include "openosc/i18n/text.hpp"
 #include "openosc/ui/fonts.hpp"
 #include "openosc/ui/screens/screen_layout.hpp"
 #include <cstdio>
@@ -17,6 +19,7 @@ void text(lv_layer_t *layer, const char *value, uint32_t color, int x, int y, in
     label.text_local = 1;
     label.flag = LV_TEXT_FLAG_EXPAND; // One row: never wrapped (TableText fits the width).
     const lv_area_t box = {x, y, right, y + Row - 1};
+    TextDiagnostics::drawn("DecodeTable", value, label.font, right - x + 1);
     lv_draw_label(layer, &label, &box);
 }
 void fill(lv_layer_t *layer, const lv_area_t &area, uint32_t color) {
@@ -103,7 +106,7 @@ void DecodeTable::draw(lv_event_t *event) {
         text(layer, heading, table.foreground_, left, header, right);
     }
     if (c.detail && c.set && c.settings) {
-        if (rows.info) text(layer, "DETAIL  Up/Down scroll  MENU/F4 back", table.muted_, left, header, right);
+        if (rows.info) text(layer, tr(TextId::DecodeDetailHint), table.muted_, left, header, right);
         for (unsigned r = 0; r < rows.events && TableText::detail(*c.set, c.selected, *c.settings, c.detailLine + r, line); ++r)
             text(layer, line, table.foreground_, left, row(r), right);
         return;

@@ -88,6 +88,14 @@ bool PreferencesJson::parse(const char *input, size_t bytes, Preferences &output
         if (index == MenuContrastCount) return false;
         candidate.menuContrast = MenuContrast(index);
     }
+    // display.language: absent in older files, not a text, or a language this firmware does not have:
+    // English. Never a reason to refuse the file (the other settings stay). The whole JSON string is the
+    // code: one with an embedded NUL ("es\u0000x") is not "es".
+    if (indicators.containsKey("language")) {
+        const JsonString code = indicators["language"].as<JsonString>();
+        const bool whole = code && !std::memchr(code.c_str(), '\0', code.size());
+        candidate.language = whole ? i18n::find(code.c_str()) : i18n::English;
+    }
     // power.wake (GitHub #169): absent in older files, or a value this firmware does not know: off.
     if (root["power"].as<JsonObjectConst>().containsKey("wake")) {
         const auto value = root["power"]["wake"];
@@ -250,6 +258,7 @@ size_t PreferencesJson::encode(const Preferences &values, char *output, size_t c
     document["display"]["pan_moves_waveform"] = values.panReverse == 1;
     if (values.menuLeftStep) document["display"]["menu_left_step"] = true;
     if (values.menuContrast != MenuContrast::Theme) document["display"]["menu_contrast"] = MenuContrastKeys[unsigned(values.menuContrast)];
+    if (values.language != i18n::English) document["display"]["language"] = i18n::code(values.language); // English: as older files.
     document["display"]["tooltips_off"] = unsigned(values.tooltipsHidden); // A bit per kind hidden (Tooltips).
     document["display"]["clock_indicator"] = values.clockIndicator == 1;
     document["display"]["swap_channels"] = values.swapChannels == 1;

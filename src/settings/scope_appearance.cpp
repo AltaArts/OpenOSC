@@ -3,13 +3,14 @@
 
 namespace openosc {
 namespace {
+using T = i18n::TextId;
 constexpr ScopeRoleInfo roles[ScopeAppearance::Roles] = {
-    {"Background", "background"}, {"Panels", "panel"},      {"Text", "text"},
-    {"Secondary text", "secondary"}, {"Grid", "grid"},      {"CH1", "channel1"},
-    {"CH2", "channel2"},          {"Math", "math"},         {"Reference", "reference"},
-    {"Cursors", "cursor"},        {"Trigger", "trigger"},   {"Selection", "selection"},
-    {"Readouts", "readout"},      {"Tag text", "tag_text"}};
-constexpr const char *schemeNames[] = {"Current", "High contrast", "Daylight", "Amber"};
+    {T::RoleBackground, "background"}, {T::RolePanels, "panel"},      {T::RoleText, "text"},
+    {T::RoleSecondaryText, "secondary"}, {T::ControlsGrid, "grid"},  {T::RoleChannel1, "channel1"},
+    {T::RoleChannel2, "channel2"},     {T::RoleMath, "math"},         {T::MatchReference, "reference"},
+    {T::AnalyzeCursors, "cursor"},     {T::CardTrigger, "trigger"},   {T::RoleSelection, "selection"},
+    {T::RoleReadouts, "readout"},      {T::RoleTagText, "tag_text"}};
+constexpr T schemeNames[] = {T::SchemeCurrent, T::ContrastHigh, T::SchemeDaylight, T::PaletteAmber};
 constexpr const char *schemeKeys[] = {"current", "high_contrast", "daylight", "amber"};
 static_assert(sizeof schemeKeys / sizeof *schemeKeys == unsigned(ScopeScheme::Count));
 } // namespace
@@ -28,7 +29,7 @@ bool ScopeAppearance::operator==(const ScopeAppearance &o) const {
     return true;
 }
 const ScopeRoleInfo &ScopeAppearanceCatalog::role(ScopeRole role) { return roles[unsigned(role) < ScopeAppearance::Roles ? unsigned(role) : 0]; }
-const char *ScopeAppearanceCatalog::schemeName(ScopeScheme scheme) { return schemeNames[unsigned(scheme) < unsigned(ScopeScheme::Count) ? unsigned(scheme) : 0]; }
+i18n::TextId ScopeAppearanceCatalog::schemeName(ScopeScheme scheme) { return schemeNames[unsigned(scheme) < unsigned(ScopeScheme::Count) ? unsigned(scheme) : 0]; }
 const char *ScopeAppearanceCatalog::schemeKey(ScopeScheme scheme) { return schemeKeys[unsigned(scheme) < unsigned(ScopeScheme::Count) ? unsigned(scheme) : 0]; }
 ScopeScheme ScopeAppearanceCatalog::schemeByKey(const char *key) {
     for (unsigned i = 0; key && i < unsigned(ScopeScheme::Count); ++i) if (!std::strcmp(schemeKeys[i], key)) return ScopeScheme(i);

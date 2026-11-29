@@ -1,4 +1,5 @@
 #include "openosc/ui/editors/gain_match_progress.hpp"
+#include "openosc/i18n/text.hpp"
 #include "openosc/ui/scope/format.hpp"
 #include "openosc/data/decimal.hpp"
 #include <cstdio>
@@ -39,22 +40,22 @@ void factor(double value, char *output, size_t capacity) {
 } // namespace
 const char *GainMatchProgress::notice() const {
     switch (match_.issue()) {
-    case Issue::NoFrame: return "No fresh capture: RUN";
-    case Issue::Setup: return "Settings changed: measure again";
-    case Issue::Square: return "Need a square with full plateaus on screen";
-    case Issue::Saturated: return "Input at the ADC limit: raise V/div";
-    case Issue::Span: return "Under 60 codes: lower V/div";
-    case Issue::Flat: return "Plateaus not flat: compensate the probes";
-    case Issue::Implausible: return "Correction outside 0.8..1.25: check probes";
+    case Issue::NoFrame: return tr(TextId::MatchNoFrame);
+    case Issue::Setup: return tr(TextId::MatchSetupChanged);
+    case Issue::Square: return tr(TextId::MatchNeedSquare);
+    case Issue::Saturated: return tr(TextId::MatchSaturated);
+    case Issue::Span: return tr(TextId::MatchSpan);
+    case Issue::Flat: return tr(TextId::MatchFlat);
+    case Issue::Implausible: return tr(TextId::MatchImplausible);
     case Issue::None: break;
     }
     switch (match_.step()) {
-    case Step::Measuring: return "Keep both tips on the source";
-    case Step::Swap: return "Swap the probes, both on the source";
+    case Step::Measuring: return tr(TextId::MatchKeepTips);
+    case Step::Swap: return tr(TextId::MatchSwapProbes);
     case Step::Review:
-        if (match_.passes() >= 2) return "Probe ratio separated";
-        return match_.canSwap() ? "Save, or swap probes to cancel them" : "Swap needs equal probe ratios";
-    default: return "Both tips on one stable square";
+        if (match_.passes() >= 2) return tr(TextId::MatchRatioSeparated);
+        return tr(match_.canSwap() ? TextId::MatchSaveOrSwap : TextId::MatchSwapNeedsEqual);
+    default: return tr(TextId::MatchBothTips);
     }
 }
 unsigned GainMatchProgress::count() const { return rows(match_).count; }
@@ -75,17 +76,18 @@ PropertyKind GainMatchProgress::kind(unsigned row) const {
     }
 }
 void GainMatchProgress::name(unsigned row, char *output, size_t capacity) const {
-    static constexpr const char *Names[] = {"Correct", "V/div", "Probes CH1/CH2", "Progress", "First pass", "Span CH1/CH2",
-                                            "Edge delta CH1/CH2", "Probes differ", "Correction", "Resolution", "Measure", "Measuring...",
-                                            "Probes swapped", "Save", "Swap probes", "Cancel"};
+    using T = TextId;
+    static constexpr T Names[] = {T::MatchCorrect, T::SettingsVDiv, T::MatchProbes, T::SettingsProgress, T::MatchFirstPass, T::MatchSpans,
+                                  T::MatchEdgeDelta, T::MatchProbesDiffer, T::GainCorrection, T::MatchResolution, T::MatchMeasure, T::Measuring,
+                                  T::MatchProbesSwapped, T::SettingsSave, T::MatchSwap, T::Cancel};
     const auto r = at(row);
-    std::snprintf(output, capacity, "%s", r == Row::Measure && match_.step() == Step::Failed ? "Measure again" : Names[unsigned(r)]);
+    i18n::copy(output, capacity, r == Row::Measure && match_.step() == Step::Failed ? T::MatchMeasureAgain : Names[unsigned(r)]);
 }
 void GainMatchProgress::value(unsigned row, char *output, size_t capacity) const {
     if (capacity) *output = 0;
     char a[20], b[20];
     switch (at(row)) {
-    case Row::Target: std::snprintf(output, capacity, "CH%u to CH%u", match_.target() + 1, match_.reference() + 1); break;
+    case Row::Target: i18n::format<TextId::MatchTarget>(output, capacity, i18n::Integer(long(match_.target() + 1)), i18n::Integer(long(match_.reference() + 1))); break;
     case Row::Range: {
         const auto &channel = match_.setup(match_.target());
         const double volts = channel.millivoltsPerDivision / 1000.0 * channel.probeNumerator / channel.probeDenominator;
@@ -98,12 +100,12 @@ void GainMatchProgress::value(unsigned row, char *output, size_t capacity) const
                       (unsigned long)match_.setup(0).probeDenominator, (unsigned long)match_.setup(1).probeNumerator,
                       (unsigned long)match_.setup(1).probeDenominator);
         break;
-    case Row::Progress: std::snprintf(output, capacity, "Pass %u %u%%", match_.passes() + 1, match_.percent()); break;
+    case Row::Progress: i18n::format<TextId::MatchPassPercent>(output, capacity, i18n::Integer(long(match_.passes() + 1)), i18n::Integer(long(match_.percent()))); break;
     case Row::Ratio: case Row::Correction:
         factor(at(row) == Row::Ratio ? match_.ratio() : match_.proposed(), a, sizeof a);
         if (at(row) == Row::Ratio) { std::snprintf(output, capacity, "%s", a); break; }
         factor(match_.inForce(), b, sizeof b);
-        std::snprintf(output, capacity, "%s (now %s)", a, b);
+        i18n::format<TextId::GainNow>(output, capacity, a, b);
         break;
     case Row::Spans:
         Decimal::fixed(match_.span(0), 2, a, sizeof a); Decimal::fixed(match_.span(1), 2, b, sizeof b);

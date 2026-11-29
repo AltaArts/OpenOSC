@@ -1,4 +1,5 @@
 #include "openosc/application/controller.hpp"
+#include "openosc/i18n/text.hpp"
 #include "openosc/platform/input.hpp"
 #include <cstdio>
 #include <new>
@@ -19,7 +20,7 @@ void ApplicationController::beginGeneratorEditor(bool wave) {
 void ApplicationController::openAwgFiles(uint32_t now) {
     if (!awgFiles_) {
         void *memory = lv_malloc(sizeof(AwgFiles));
-        if (!memory) { view_.notify(Tooltip::Critical, "Not enough memory for the file list", now); return; }
+        if (!memory) { view_.notify(Tooltip::Critical, tr(TextId::MsgNotEnoughMemoryForTheFileList), now); return; }
         awgFiles_ = new (memory) AwgFiles(fs_);
     }
     panel_ = Panel::AwgFiles;
@@ -59,16 +60,16 @@ void ApplicationController::awgFileKeys(uint32_t keys, uint32_t now) {
 void ApplicationController::loadAwgFile(uint32_t now) {
     using Stage = generator::ArbitraryBanks::Stage;
     auto &output = data_.generator();
-    if (data_.zeroBusy() || bodeOwns()) { view_.notify(Tooltip::Unavailable, "Generator in use", now); return; }
+    if (data_.zeroBusy() || bodeOwns()) { view_.notify(Tooltip::Unavailable, tr(TextId::MsgGeneratorInUse), now); return; }
     switch (output.beginArbitrary(awgFiles_)) {
     case Stage::Ready: break;
-    case Stage::Busy: view_.notify(Tooltip::Unavailable, "AWG memory in use over USB", now); return;
-    case Stage::Conflict: view_.notify(Tooltip::Unavailable, "Turn the output off or select AWG first", now); return;
-    default: view_.notify(Tooltip::Unavailable, "No AWG on this generator", now); return;
+    case Stage::Busy: view_.notify(Tooltip::Unavailable, tr(TextId::MsgAwgMemoryInUseOverUsb), now); return;
+    case Stage::Conflict: view_.notify(Tooltip::Unavailable, tr(TextId::MsgTurnTheOutputOffOrSelectAwg), now); return;
+    default: view_.notify(Tooltip::Unavailable, tr(TextId::MsgNoAwgOnThisGenerator), now); return;
     }
     if (!awgFiles_->open()) { output.abortArbitrary(awgFiles_); view_.notify(Tooltip::Critical, awgFiles_->error(), now); return; }
-    char text[80];
-    std::snprintf(text, sizeof text, "Loading %s...", awgFiles_->name());
+    char text[128];
+    i18n::format<TextId::AwgLoading>(text, sizeof text, awgFiles_->name());
     view_.notify(Tooltip::Progress, text, now);
 }
 void ApplicationController::serviceAwgFiles(uint32_t now) {
@@ -89,20 +90,20 @@ void ApplicationController::serviceAwgFiles(uint32_t now) {
     const unsigned points = awgFiles_->points();
     if (data_.zeroBusy() || bodeOwns() || !commitArbitrary(awgFiles_, points, generator::ArbitrarySource::File, now)) {
         output.abortArbitrary(awgFiles_);
-        view_.notify(Tooltip::Critical, "Not loaded: waveform memory or rate unavailable", now);
+        view_.notify(Tooltip::Critical, tr(TextId::MsgNotLoadedWaveformMemoryOrRateUnavailable), now);
         refreshSoftKeys();
         return;
     }
     std::snprintf(awgFile_, sizeof awgFile_, "%s", awgFiles_->name());
     awgRevision_ = output.snapshot().arbitraryRevision;
-    std::snprintf(text, sizeof text, "Loaded %s: %u points", awgFile_, points);
+    i18n::format<TextId::AwgLoaded>(text, sizeof text, awgFile_, i18n::Integer(long(points)));
     view_.notify(Tooltip::Done, text, now);
     closeAwgFiles(true);
 }
 ui::SoftKeys ApplicationController::awgSoftKeys() const {
     ui::SoftKeys keys;
-    keys.keys[3] = {"Back", "Waveform", true};
-    if (awgFiles_ && awgFiles_->count() && !awgFiles_->reading()) keys.keys[0] = {"Load", "MENU", true};
+    keys.keys[3] = {TextId::Back, TextId::MsgWaveform, true};
+    if (awgFiles_ && awgFiles_->count() && !awgFiles_->reading()) keys.keys[0] = {TextId::MsgLoad, "MENU", true};
     return keys;
 }
 } // namespace openosc

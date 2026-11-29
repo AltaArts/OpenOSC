@@ -1,4 +1,5 @@
 #include "openosc/ui/editors/generator_editor.hpp"
+#include "openosc/i18n/text.hpp"
 #include "openosc/generator/frequency.hpp"
 #include "openosc/ui/scope/format.hpp"
 #include <algorithm>
@@ -44,10 +45,11 @@ PropertyKind GeneratorEditor::kind(unsigned index) const {
     }
     return PropertyKind::Info;
 }
-void GeneratorEditor::name(unsigned index, char *output, size_t capacity) const {
-    static constexpr const char *names[] = {"Wave", "Duty", "Level", "Amplitude", "DAC min", "DAC max", "Preset", "Frequency", "Square out", "Layout", "AWG file"};
+TextId GeneratorEditor::nameId(unsigned index) const {
+    static constexpr TextId names[] = {TextId::Wave, TextId::Duty, TextId::Level, TextId::Amplitude, TextId::DacMinimum, TextId::DacMaximum,
+                                       TextId::Preset, TextId::Frequency, TextId::SquareOut, TextId::AnalyzeLayout, TextId::AwgFile};
     const Row r = row(index);
-    std::snprintf(output, capacity, "%s", r == Row::Frequency && wave_ && draft_.settings.arbitrary() ? "Sample rate" : names[unsigned(r)]);
+    return r == Row::Frequency && wave_ && draft_.settings.arbitrary() ? TextId::CounterSampleRate : names[unsigned(r)];
 }
 unsigned GeneratorEditor::options(unsigned index) const {
     switch (row(index)) {
@@ -71,11 +73,11 @@ unsigned GeneratorEditor::option(unsigned index) const {
 }
 void GeneratorEditor::optionName(unsigned index, unsigned option, char *output, size_t capacity) const {
     switch (row(index)) {
-    case Row::Shape: std::snprintf(output, capacity, "%s", generator::ShapeNames[option % generator::ShapeCount]); break;
-    case Row::Level: std::snprintf(output, capacity, "%s", generator::Levels::Names[option % 4]); break;
-    case Row::Drive: std::snprintf(output, capacity, "%s", option ? "PWM always" : "Factory: DAC <1kHz"); break;
+    case Row::Shape: i18n::copy(output, capacity, generator::ShapeTexts[option % generator::ShapeCount]); break;
+    case Row::Level: i18n::copy(output, capacity, generator::Levels::Texts[option % 4]); break;
+    case Row::Drive: i18n::copy(output, capacity, option ? TextId::DrivePwmAlways : TextId::DriveFactory); break;
     case Row::Preset:
-        if (option == Reference) std::snprintf(output, capacity, "Reference 1kHz");
+        if (option == Reference) i18n::copy(output, capacity, TextId::PresetReference);
         else plot::Format::quantity(Presets[option % PresetCount], "Hz", output, capacity);
         break;
     default: if (capacity) output[0] = 0; break;
@@ -152,36 +154,38 @@ void GeneratorEditor::value(unsigned index, char *output, size_t capacity) const
     char requested[24], maximum[24];
     switch (row(index)) {
     case Row::Level:
-        if (wave_ && draft_.settings.arbitrary()) { std::snprintf(output, capacity, "DAC codes 0-4095"); return; }
+        if (wave_ && draft_.settings.arbitrary()) { i18n::copy(output, capacity, TextId::DacCodesRange); return; }
         PropertyList::value(index, output, capacity);
         return;
     case Row::Duty:
         if (Caps::duty(draft_.settings.shape)) std::snprintf(output, capacity, "%u.%u%%", draft_.settings.dutyPermille / 10, draft_.settings.dutyPermille % 10);
-        else std::snprintf(output, capacity, "Not available");
+        else i18n::copy(output, capacity, TextId::NotAvailable);
         return;
     case Row::Amplitude: { // Nominal: the module's output voltage is not calibrated.
-        if (wave_ && draft_.settings.arbitrary()) { std::snprintf(output, capacity, "Codes 0-4095 as 8-bit"); return; } // Kept for the other shapes.
+        if (wave_ && draft_.settings.arbitrary()) { i18n::copy(output, capacity, TextId::CodesAsBytes); return; } // Kept for the other shapes.
         const unsigned top = Caps::amplitudeLimitMillivolts(draft_.settings.shape, generator::Frequency::millihertz(draft_.settings.frequencyHz));
-        std::snprintf(output, capacity, "%u.%u V (max %u.%u) nom.", draft_.settings.amplitudeMillivolts / 1000,
-                      draft_.settings.amplitudeMillivolts % 1000 / 100, top / 1000, top % 1000 / 100);
+        char set[16], most[16];
+        std::snprintf(set, sizeof set, "%u.%u", draft_.settings.amplitudeMillivolts / 1000, draft_.settings.amplitudeMillivolts % 1000 / 100);
+        std::snprintf(most, sizeof most, "%u.%u", top / 1000, top % 1000 / 100);
+        i18n::format<TextId::AmplitudeNominal>(output, capacity, set, most);
         return;
     }
     case Row::MinimumCode: case Row::MaximumCode:
-        std::snprintf(output, capacity, "%ld codes", long(number(index)));
+        i18n::format<TextId::AdcCodes>(output, capacity, i18n::Integer(long(number(index))));
         return;
     case Row::Preset:
         plot::Format::quantity(draft_.settings.frequencyHz.value(), "Hz", output, capacity);
         return;
     case Row::Layout: std::snprintf(output, capacity, ">"); return;
     case Row::File: // The loaded waveform and its file, or what MENU does.
-        if (!arbitrary_.points) std::snprintf(output, capacity, "None: MENU to load");
-        else if (*arbitrary_.file) std::snprintf(output, capacity, "%s, %u pts", arbitrary_.file, arbitrary_.points);
-        else std::snprintf(output, capacity, "USB data, %u pts", arbitrary_.points);
+        if (!arbitrary_.points) i18n::copy(output, capacity, TextId::AwgNone);
+        else if (*arbitrary_.file) i18n::format<TextId::AwgFilePoints>(output, capacity, arbitrary_.file, i18n::Integer(long(arbitrary_.points)));
+        else i18n::format<TextId::AwgUsbPoints>(output, capacity, i18n::Integer(long(arbitrary_.points)));
         return;
     case Row::Drive: // The choice, then the path it gives at this frequency (or the path of any other output).
         if (drives(draft_.settings))
-            std::snprintf(output, capacity, "%s, now %s", generator::Levels::DriveNames[unsigned(draft_.settings.squareDrive) & 1],
-                          generator::Levels::pwm(draft_.settings) ? "PWM" : "DAC");
+            i18n::format<TextId::DriveNow>(output, capacity, tr(generator::Levels::DriveTexts[unsigned(draft_.settings.squareDrive) & 1]),
+                                           generator::Levels::pwm(draft_.settings) ? "PWM" : "DAC");
         else std::snprintf(output, capacity, "%s", generator::Levels::pwm(draft_.settings) ? "PWM" : "DAC");
         return;
     case Row::Frequency:
@@ -195,7 +199,7 @@ void GeneratorEditor::value(unsigned index, char *output, size_t capacity) const
         }
         plot::Format::quantity(draft_.settings.frequencyHz.value(), "Hz", requested, sizeof requested);
         plot::Format::quantity(Caps::maximumMillihertz(draft_.settings.shape, draft_.settings.level, timerHz_) / 1000.0, "Hz", maximum, sizeof maximum);
-        std::snprintf(output, capacity, "%s (max %s)", requested, maximum);
+        i18n::format<TextId::FrequencyMaximum>(output, capacity, requested, maximum);
         return;
     default: PropertyList::value(index, output, capacity); return;
     }

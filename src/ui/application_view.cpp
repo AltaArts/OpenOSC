@@ -10,6 +10,11 @@
 #include <algorithm>
 
 namespace openosc {
+namespace {
+// The notice: two lines of IBM Plex 12 over the cards, grown upward to the status bar for a longer one.
+constexpr int ToastX = 8, ToastWidth = 304, ToastHeight = 40, ToastPadding = 4, ToastBottom = 218;
+constexpr int ToastTallest = ToastBottom - ui::StatusBarLayout::Height;
+}
 void ApplicationView::build(const Theme &theme) {
     host_.clear(); battery_.clear();
     if (menu_) lv_obj_delete(menu_);
@@ -48,10 +53,10 @@ void ApplicationView::build(const Theme &theme) {
     lv_obj_set_style_radius(menu_, 3, 0);
     lv_obj_set_scrollable(menu_, false);
     lv_obj_set_hidden(menu_, true);
-    toast_ = label(screen, "", 8, 178);
-    lv_obj_set_size(toast_, 304, 40);
+    toast_ = label(screen, "", ToastX, ToastBottom - ToastHeight);
+    lv_obj_set_size(toast_, ToastWidth, ToastHeight);
     ui::Elements::overlayPanel(toast_, shown());
-    lv_obj_set_style_pad_all(toast_, 4, 0);
+    lv_obj_set_style_pad_all(toast_, ToastPadding, 0);
     lv_obj_set_hidden(toast_, true);
     using Layout = ui::StatusBarLayout;
     generatorIndicator_ = ui::StatusIcons::generator(screen, Layout::Generator.x, 4, theme.generator);
@@ -315,7 +320,22 @@ void ApplicationView::notify(Tooltip kind, const char *text, uint32_t now, Notic
     if (!Tooltips::shown(tooltipsHidden_, kind)) return; // Before LVGL: a hidden kind costs nothing.
     const uint32_t current=lv_tick_get();
     if (int32_t(current-now)>0) now=current; // A file operation may have outlived the caller's tick.
-    lv_label_set_text(toast_, text);
+    { // Two lines wrapped in IBM Plex 12, else in the condensed 11; a longer message grows the notice
+        // upward to the status bar (12, then 11). A message is never cut; one taller still is reported.
+        const int inset = ToastPadding + lv_obj_get_style_border_width(toast_, LV_PART_MAIN); // Each side of the text.
+        const int Width = ToastWidth - 2 * inset;
+        const auto candidates = ui::TextCandidates::of(text);
+        auto policy = ui::TextPolicy::faces(font(12), font(11));
+        policy.wrap = policy.critical = true;
+        int box = ToastHeight - 2 * inset;
+        auto choice = ui::TextFit::choose(candidates, policy, Width, box);
+        if (!choice.fits()) choice = ui::TextFit::choose(candidates, policy, Width, box = ToastTallest - 2 * inset);
+        ui::TextDiagnostics::report("Notice", candidates, policy, choice, Width, box);
+        ui::TextFit::apply(toast_, choice);
+        const int height = std::max(ToastHeight, std::min(ToastTallest, choice.height + 2 * inset));
+        lv_obj_set_size(toast_, ToastWidth, height);
+        lv_obj_set_pos(toast_, ToastX, ToastBottom - height);
+    }
     lv_obj_set_hidden(toast_, false);
     lv_obj_move_foreground(toast_);
     toastUntil_ = now + 3000;

@@ -1,4 +1,5 @@
 #pragma once
+#include "openosc/i18n/text.hpp"
 #include "openosc/calibration/data.hpp"
 #include "openosc/calibration/profile_store.hpp"
 #include "openosc/settings/json_workspace.hpp"
@@ -9,7 +10,7 @@
 namespace openosc::calibration {
 // What a calibration file's errors say.
 struct CalibrationFileText {
-    const char *invalid, *unreadable, *unsaved, *unarchived, *unrestored;
+    i18n::TextId invalid, unreadable, unsaved, unarchived, unrestored;
 };
 // A user calibration profile on the calibration disk bound to this factory record (its CRC), read
 // and written through JsonFiles' transactional names (ProfileStore). The factory record is only
@@ -28,9 +29,9 @@ public:
         return loaded_;
     }
     bool save(const Profile &values) {
-        error_ = nullptr;
+        error_ = TextId::Count;
         if (!values.valid(factory_)) { error_ = Codec::Text.invalid; return false; }
-        if (!fs_.mounted() || storage::ensureDirectory(storage::Layout::Calibration) != FR_OK) { error_ = "Calibration disk unavailable"; return false; }
+        if (!fs_.mounted() || storage::ensureDirectory(storage::Layout::Calibration) != FR_OK) { error_ = TextId::CalCalibrationDiskUnavailable; return false; }
         JsonWorkspace::Text json; // Off the stack (JsonWorkspace).
         const size_t bytes = json ? Codec::encode(values, factory_, json.data(), Codec::MaxBytes + 1) : 0;
         if (!bytes || !JsonFiles::write(Path, json.data(), bytes)) { error_ = Codec::Text.unsaved; return false; }
@@ -38,17 +39,17 @@ public:
         return true;
     }
     const Profile &values() const { return values_; }
-    const char *error() const { return error_; }
+    const char *error() const { return error_ == TextId::Count ? nullptr : tr(error_); } // In the language in force.
     bool repaired() const { return repaired_; }
     // values() are what the disk holds: the last load or a save succeeded (never after a failed read).
     bool loaded() const { return loaded_; }
     bool available() const { return fs_.mounted(); }
 private:
     bool read() {
-        error_ = nullptr; repaired_ = false;
+        error_ = TextId::Count; repaired_ = false;
         const Profile empty = Codec::empty(factory_);
         if (values_.factoryCrc != factory_.crc()) values_ = empty;
-        if (!fs_.mounted()) { error_ = "Calibration disk unavailable"; return false; }
+        if (!fs_.mounted()) { error_ = TextId::CalCalibrationDiskUnavailable; return false; }
         static_assert(Codec::MaxBytes + 1 <= JsonWorkspace::TextCapacity);
         Profile candidate = empty;
         using Load = ProfileStore::Load;
@@ -76,7 +77,7 @@ private:
     Filesystem &fs_;
     const CalibrationData &factory_;
     Profile values_;
-    const char *error_ = nullptr;
+    TextId error_ = TextId::Count;
     bool repaired_ = false, loaded_ = false;
 };
 } // namespace openosc::calibration

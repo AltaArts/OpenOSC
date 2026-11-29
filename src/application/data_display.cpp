@@ -1,4 +1,5 @@
 #include "openosc/application/controller.hpp"
+#include "openosc/i18n/text.hpp"
 #include "openosc/decode/table_text.hpp"
 #include "openosc/ui/scope/column_cache.hpp"
 #include "openosc/ui/scope/format.hpp"
@@ -72,18 +73,18 @@ void ApplicationController::refreshSoftKeys() {
     if (remote_) keys = Keys::locked();
     else if (state_.settingsOpen) keys = Keys::list(editing && !settingsMenu_.information());
     else if (panel_ == Panel::Confirmation) keys = Keys::cancel("");
-    else if (panel_ == Panel::Zero) keys = editing ? Keys::list(true) : Keys::cancel("Calibration");
+    else if (panel_ == Panel::Zero) keys = editing ? Keys::list(true) : Keys::cancel(TextId::CalibrationKey);
     else if (panel_ == Panel::InterleaveMatch || panel_ == Panel::GainMatch) keys = Keys::cancel("");
     else if (panel_ == Panel::Bode && view_.bode().visible()) {
         // Run waits for a restore still unconfirmed (a ZT706S acknowledge): no sweep over it.
-        keys.keys[0] = bodeRunning() ? ui::SoftKey{"Stop", "Sweep", true} : ui::SoftKey{"Run", "Sweep", !bodeRestoring()};
-        keys.keys[1] = {"Setup", "", !bodeRunning()};
+        keys.keys[0] = bodeRunning() ? ui::SoftKey{TextId::MsgStop, TextId::MsgSweep, true} : ui::SoftKey{TextId::MsgRun, TextId::MsgSweep, !bodeRestoring()};
+        keys.keys[1] = {TextId::MsgSetup, "", !bodeRunning()};
         // F3 names the view it goes to: Results and Table back to the plot; the plot's graphs, then the table.
         const auto &shown = view_.bode().data();
-        const char *next = shown.results || shown.cursor.table ? "Plot" : shown.graphs == ui::BodeGraphs::Both ? "Gain"
-            : shown.graphs == ui::BodeGraphs::Gain ? "Phase" : "Table";
-        keys.keys[2] = ui::SoftKey{next, "View", true};
-        keys.keys[3] = {"Exit", "Bode", true};
+        const TextId next = shown.results || shown.cursor.table ? TextId::BodePlot : shown.graphs == ui::BodeGraphs::Both ? TextId::BodeGain
+            : shown.graphs == ui::BodeGraphs::Gain ? TextId::BodePhase : TextId::MsgTable;
+        keys.keys[2] = ui::SoftKey{next, TextId::MsgView, true};
+        keys.keys[3] = {TextId::MsgExit, TextId::MsgBode, true};
     }
     else if (panel_ == Panel::Images) keys = imageSoftKeys();
     else if (panel_ == Panel::Captures) keys = captureSoftKeys();
@@ -98,12 +99,12 @@ void ApplicationController::refreshSoftKeys() {
         return;
     } else if (panel_ != Panel::None) keys = Keys::list(editing);
     else if (decoderScreen()) { // Plan §4.4: Protocol, View, Jump (HOLD only), back to the Scope or Detail back.
-        static constexpr const char *views[] = {"Wave+Ann", "Split", "Table"};
+        static constexpr TextId views[] = {TextId::DecodeViewWave, TextId::DecodeViewSplit, TextId::MsgTable};
         const auto &d = prefs_.scope.decoder;
-        keys.keys[0] = {"Protocol", decoding::Protocols::name(d.protocol), true};
-        keys.keys[1] = {"View", views[unsigned(d.view) < 3 ? unsigned(d.view) : 0], true};
-        keys.keys[2] = {"Jump", data_.scopeHeld() ? "HOLD" : "HOLD only", data_.scopeHeld()};
-        keys.keys[3] = decoderDetail_ ? ui::SoftKey{"Back", "Table", true} : ui::SoftKey{"Scope", "", true};
+        keys.keys[0] = {TextId::MsgProtocol, ui::DecoderProperties::protocolName(d.protocol), true};
+        keys.keys[1] = {TextId::MsgView, views[unsigned(d.view) < 3 ? unsigned(d.view) : 0], true};
+        keys.keys[2] = {TextId::MsgJump, data_.scopeHeld() ? ui::TextRef("HOLD") : ui::TextRef(TextId::MsgHoldOnly), data_.scopeHeld()};
+        keys.keys[3] = decoderDetail_ ? ui::SoftKey{TextId::Back, TextId::MsgTable, true} : ui::SoftKey{TextId::WakeScope, "", true};
     } else { view_.softKeys(nullptr); return; }
     view_.softKeys(&keys);
 }
@@ -112,9 +113,9 @@ void ApplicationController::refreshSoftKeys() {
 ui::SoftKeys ApplicationController::imageSoftKeys() const {
     ui::SoftKeys keys;
     const bool viewing = imageShowing_ || imageReader_.busy(), idle = !images_.clearing();
-    if (viewing && idle) keys.keys[1] = imageFullSize_ ? ui::SoftKey{"Fit", "", true} : ui::SoftKey{"Full", "1:1", true};
-    if (images_.count() && idle) keys.keys[2] = {"Delete", "", true};
-    keys.keys[3] = {"Back", "", true};
+    if (viewing && idle) keys.keys[1] = imageFullSize_ ? ui::SoftKey{TextId::MsgFit, "", true} : ui::SoftKey{TextId::MsgFull, "1:1", true};
+    if (images_.count() && idle) keys.keys[2] = {TextId::MsgDelete, "", true};
+    keys.keys[3] = {TextId::Back, "", true};
     return keys;
 }
 void ApplicationController::meterHoldWord(char *output, size_t capacity) const {
@@ -145,7 +146,7 @@ void ApplicationController::nominalNotice(uint32_t now) {
     if (!scope) nominalNoticeDue_ = false;
     scopeShown_ = scope;
     if (!nominalNoticeDue_ || !uiReady_ || view_.toastShowing()) return;
-    view_.notify(Tooltip::Critical, "Factory calibration unavailable\nScope readings use approximate defaults", now);
+    view_.notify(Tooltip::Critical, tr(TextId::MsgFactoryCalibrationUnavailableDefaults), now);
     nominalNoticeDue_ = false;
 }
 void ApplicationController::displayData(uint32_t now) {
@@ -174,7 +175,7 @@ void ApplicationController::displayData(uint32_t now) {
     // a Dedicated square below 1 kHz, a startup restore); the Scope's GEN note keeps ", ADC max /2".
     const bool captureHalved = data_.generatorLoadsBus();
     if (captureHalved && !captureHalvedNoticed_ && uiReady_ && panel_ != Panel::Bode)
-        view_.notify(Tooltip::Advisory, "GEN on DAC: Scope max sample rate /2 while it runs", now);
+        view_.notify(Tooltip::Advisory, tr(TextId::MsgGenOnDacScopeMaxSampleRate), now);
     captureHalvedNoticed_ = captureHalved;
     if (state_.mode == MeasurementMode::Oscilloscope && panel_ != Panel::Bode) {
         view_.scopeTriggerState(data_.scopeRequest().trigger.mode, data_.scopeWaiting());
@@ -233,7 +234,7 @@ void ApplicationController::displayData(uint32_t now) {
         followShownChannel();
         if (options.mode==plot::Mode::XY && (!channelShown(0) || !channelShown(1))) {
             options.mode=plot::Mode::Time; view_.waveform().configure(options);
-            view_.notify(Tooltip::Advisory, "XY needs CH1 + CH2; Y-T active",now);
+            view_.notify(Tooltip::Advisory, tr(TextId::MsgXyNeedsCh1Ch2YTActive),now);
         }
         if (dataRefresh_) {
             auto next = data_.scopeMetadata();

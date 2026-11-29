@@ -77,10 +77,6 @@ unsigned Protocols::family(Protocol p) {
     static_assert(sizeof families == unsigned(Protocol::Count), "a family per protocol");
     return unsigned(p) < unsigned(Protocol::Count) ? families[unsigned(p)] : 0;
 }
-const char *Protocols::viewName(View v) {
-    static constexpr const char *names[] = {"Wave + annotations", "Split", "Decoder only"};
-    return unsigned(v) < unsigned(View::Count) ? names[unsigned(v)] : "?";
-}
 const char *Protocols::viewKey(View v) {
     static constexpr const char *keys[] = {"annotations", "split", "table"};
     return unsigned(v) < unsigned(View::Count) ? keys[unsigned(v)] : "";

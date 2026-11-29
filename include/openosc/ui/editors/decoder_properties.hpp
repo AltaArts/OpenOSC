@@ -41,11 +41,14 @@ public:
     const char *baudHint() const { return hint_; }
     unsigned index(Row row) const; // The row's index in this protocol's list (count() when it has none).
     Row row(unsigned index) const { return rows_[index < count_ ? index : 0]; }
-    const char *title() const override { return "DECODER"; }
+    const char *title() const override { return tr(TextId::DecoderTitle); }
     const char *notice() const override;
     unsigned count() const override { return count_; }
     PropertyKind kind(unsigned row) const override;
+    TextId nameId(unsigned row) const override;
     void name(unsigned row, char *output, size_t capacity) const override;
+    static const char *protocolName(decoding::Protocol protocol); // The menus' and the keys' (Off localized).
+    static const char *viewName(decoding::View view);
     void value(unsigned row, char *output, size_t capacity) const override;
     unsigned options(unsigned row) const override;
     unsigned option(unsigned row) const override;
@@ -62,7 +65,7 @@ private:
     Row rows_[MaximumRows]{};
     uint8_t count_ = 0;
     uint8_t linId_ = 0;              // The ID whose length the Length row edits (not saved).
-    const char *refused_ = nullptr;  // The last refused choice's reason (notice()), until the next choice.
-    char result_[24] = "no result", hint_[24] = "HOLD, MENU";
+    TextId refused_ = TextId::Count; // The last refused choice's reason (notice()), until the next choice.
+    char result_[48] = "", hint_[48] = ""; // Set by the controller (decoderSummary) before the panel shows.
 };
 } // namespace openosc::ui

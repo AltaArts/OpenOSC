@@ -1,5 +1,6 @@
 #pragma once
 #include "openosc/acquisition/bode.hpp"
+#include "openosc/i18n/text.hpp"
 #include "openosc/acquisition/bode_analysis.hpp"
 #include "openosc/generator/waveform.hpp"
 #include "openosc/settings/theme.hpp"
@@ -103,6 +104,7 @@ public:
     static const char *rowNote(const scope::BodePoint &point, unsigned index, const scope::BodeMarkers &markers,
                                const BodeNames &names, char *buffer, size_t size);
     static const char *driveName(BodeDrive drive); // "From GEN", "Dedicated", ...
+    static TextId reasonId(uint16_t flags);       // Why a point is invalid (reason(), note()).
 
 private:
     lv_obj_t *root_ = nullptr;

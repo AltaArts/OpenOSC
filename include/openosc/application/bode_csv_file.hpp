@@ -1,4 +1,5 @@
 #pragma once
+#include "openosc/i18n/text.hpp"
 #include "openosc/acquisition/bode.hpp"
 #include "openosc/generator/waveform.hpp"
 #include "openosc/storage/filesystem.hpp"
@@ -47,14 +48,16 @@ public:
     void service();
     bool busy() const { return phase_ != Phase::Idle; }
     const char *savedPath() const { return saved_ ? final_ : nullptr; } // The last file, once whole.
-    const char *error() const { return error_; }                       // The last failure, or nullptr.
-    void cancel(const char *why = "FRA CSV CANCELLED");                // Idempotent: nothing when idle.
+    // The last failure (nullptr: none): error() in English (logs, SCPI), errorText() in the language in force.
+    const char *error() const { return error_ == TextId::Count ? nullptr : tr(i18n::English, error_, i18n::Variant::Full); }
+    const char *errorText() const { return error_ == TextId::Count ? nullptr : tr(error_); }
+    void cancel(TextId why = TextId::CsvFraCsvCancelled);                // Idempotent: nothing when idle.
     uint32_t written() const { return written_; }
 
 private:
     enum class Phase : uint8_t { Idle, Directory, Naming, Writing, Finishing };
     class Line;
-    bool fail(const char *message);
+    bool fail(TextId message);
     void name();
     void write();
     void finish();
@@ -67,7 +70,7 @@ private:
     unsigned item_ = 0; // The next line to write.
     Phase phase_ = Phase::Idle;
     bool saved_ = false;
-    const char *error_ = nullptr;
+    TextId error_ = TextId::Count;
     char temporary_[32]{}, final_[32]{};
     char buffer_[Chunk];
 };

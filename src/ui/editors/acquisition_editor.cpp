@@ -1,4 +1,5 @@
 #include "openosc/ui/editors/scope_editor.hpp"
+#include "openosc/i18n/text.hpp"
 #include "openosc/acquisition/timebases.hpp"
 #include "openosc/acquisition/record_depths.hpp"
 #include "openosc/ui/scope/format.hpp"
@@ -15,9 +16,10 @@ PropertyKind AcquisitionEditor::kind(unsigned row) const {
     default: return PropertyKind::Info;
     }
 }
-void AcquisitionEditor::name(unsigned row, char *output, size_t capacity) const {
-    static constexpr const char *names[] = {"Time / div", "Record memory", "Captured", "Sample rate", "Rolling", "Deep memory"};
-    std::snprintf(output, capacity, "%s", row < Fields ? names[row] : "");
+TextId AcquisitionEditor::nameId(unsigned row) const {
+    static constexpr TextId names[] = {TextId::TimePerDivision, TextId::SettingsRecordMemory, TextId::Captured, TextId::CounterSampleRate,
+                                       TextId::Rolling, TextId::DeepMemory};
+    return row < Fields ? names[row] : TextId::Count;
 }
 unsigned AcquisitionEditor::options(unsigned row) const {
     return row == Timebase ? Timebases : row == Memory ? scope::RecordBudget::StepCount : row == Rolling || row == DeepMemory ? 2 : 0;
@@ -37,23 +39,24 @@ void AcquisitionEditor::optionName(unsigned row, unsigned index, char *output, s
     if (row == Timebase && index < Timebases) plot::Format::quantity(scope::Timebases::Values[index] / 1000000000.0, "s", output, capacity);
     else if (row == Memory && index < scope::RecordBudget::StepCount) {
         char total[16]; plot::Format::points(scope::RecordBudget::Steps[index], total, sizeof total);
-        std::snprintf(output, capacity, "%s total points", total);
-    } else if (row == Rolling) std::snprintf(output, capacity, "%s", index ? "Auto" : "Off");
-    else if (row == DeepMemory) std::snprintf(output, capacity, "%s", index ? "Higher sample rate" : "Longer record");
+        i18n::format<TextId::TotalPoints>(output, capacity, total);
+    } else if (row == Rolling) i18n::copy(output, capacity, index ? TextId::Auto : TextId::Off);
+    else if (row == DeepMemory) i18n::copy(output, capacity, index ? TextId::DeepHigherRate : TextId::DeepLongerRecord);
     else if (capacity) output[0] = 0;
 }
 void AcquisitionEditor::value(unsigned row, char *output, size_t capacity) const {
     if (row == Timebase) plot::Format::quantity(request_.timebaseNs / 1000000000.0, "s", output, capacity);
     else if (row == Memory) {
         char total[16]; plot::Format::points(request_.recordPoints, total, sizeof total);
-        std::snprintf(output, capacity, "%s total points", total);
+        i18n::format<TextId::TotalPoints>(output, capacity, total);
     } else if (row == Captured) {
         // The real per-channel length of the last record, which may differ from the budget split.
         const unsigned channels = scope::RecordBudget::channels(metadata_.channels[0].enabled, metadata_.channels[1].enabled);
         if (metadata_.samples) std::snprintf(output, capacity, "%lu x %u ch", (unsigned long)metadata_.samples, channels);
-        else std::snprintf(output, capacity, "No data");
+        else i18n::copy(output, capacity, TextId::NoDataValue);
     } else if (row == Rate) {
-        char rate[32] = "No data";
+        char rate[48];
+        i18n::copy(rate, sizeof rate, TextId::NoDataValue);
         if (metadata_.samplesPerSecond.valid()) plot::Format::quantity(metadata_.samplesPerSecond.value(), "S/s", rate, sizeof rate);
         std::snprintf(output, capacity, "%s%s", metadata_.samplesPerSecond.valid() && !metadata_.timingVerified ? "~" : "", rate);
     } else PropertyList::value(row, output, capacity);

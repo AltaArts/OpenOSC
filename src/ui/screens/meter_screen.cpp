@@ -1,4 +1,5 @@
 #include "openosc/ui/screens/meter_screen.hpp"
+#include "openosc/i18n/text.hpp"
 #include <algorithm>
 #include <cstdio>
 #include "openosc/ui/format/meter.hpp"
@@ -17,14 +18,14 @@ constexpr unsigned Mode = unsigned(MeasurementMode::Multimeter);
 void MeterScreen::activate(const ApplicationState &) {
     temperatureAxis_.reset();
     cards(dmm::Function::Unknown, false, false, ParameterBar::Count, "");
-    host_.status("NO DATA", StatusTone::Warning);
+    host_.status(TextId::NoData, StatusTone::Warning);
     styled_ = false; // The theme was applied again: so are the DMM colours.
     style(face_, palette_, appearance_);
     layout(analog_);
     host_.functionIcon().show(dmm::Function::Unknown, false, look_.color(MeterRole::Function));
     host_.elements().text(ElementId::Unit, "");
     reading("----.--", DataStatus::NoData);
-    host_.elements().text(ElementId::Details, "Waiting");
+    host_.elements().text(ElementId::Details, tr(TextId::MeterWaiting));
     host_.elements().text(ElementId::Measurements, "");
     host_.meterSummary().update({}, nullptr, look_.color(MeterRole::Mode));
     feed({}, DataStatus::NoData, nullptr);
@@ -193,18 +194,18 @@ void MeterScreen::status(const dmm::Result &result, bool held, DataStatus status
     // the DMM's "no number yet" (NoReading) is neutral, only an overload or an unreadable reading alerts.
     const bool link = status == DataStatus::Stale || status == DataStatus::NoData;
     const auto reading = MeterText::state(result);
-    const char *state = held ? (status == DataStatus::Stale ? "STALE" : "")
+    const char *state = held ? (status == DataStatus::Stale ? MeterText::caption(status) : "")
                         : link ? MeterText::caption(status)
                         : armed ? ""
-                        : reading == DataStatus::Overload ? "OVERLOAD"
-                        : reading == DataStatus::Ok ? "LIVE" : MeterText::caption(reading);
+                        : reading == DataStatus::Overload ? tr(TextId::MeterOverload)
+                        : reading == DataStatus::Ok ? tr(TextId::MeterLive) : MeterText::caption(reading);
     const bool alert = reading == DataStatus::Overload || (!link && MeterText::alert(reading));
     const auto tone = held || (!armed && alert) ? StatusTone::Alert
                       : link ? StatusTone::Warning
                       : armed || reading == DataStatus::NoReading ? StatusTone::Neutral // Waiting over live readings.
                       : StatusTone::Good;
     const bool prefix = held || armed;
-    char text[48];
+    char text[96];
     std::snprintf(text, sizeof text, "%s%s%s%s%s", prefix ? word : "", prefix && *state ? " / " : "", state,
                   relative || result.peerRelative ? " REL" : "", recording_ ? " REC" : ""); // "HOLD / STALE REL", "LIVE REC".
     host_.status(text, tone);

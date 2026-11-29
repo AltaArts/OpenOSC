@@ -1,15 +1,16 @@
 #include "openosc/ui/application_view.hpp"
+#include "openosc/i18n/text.hpp"
 
 namespace openosc {
 void ApplicationView::images(const ui::ImageList &images) {
-    menuFrame("SCREENSHOTS");
+    menuFrame(TextId::ScreenshotsTitle);
     imageBrowser_.list(menu_,menuPalette_,images);
 }
 // The picture keeps its size (256x192 fitted, or 320x240 at 1:1 over everything): no room for the
 // cards, so they hide and the fitted view's header says the keys in a line (`keys`, SoftKeys::line).
 void ApplicationView::imagePreview(const char *name,const uint16_t *pixels, bool fullSize, const char *keys) {
     dismissNotice(notice_);
-    menuFrame("IMAGE");
+    menuFrame(TextId::ImageTitle);
     host_.overlay(false);
     lv_obj_set_pos(menu_,0,fullSize ? 0 : 20);
     lv_obj_set_size(menu_,320,fullSize ? 240 : 220);
@@ -17,15 +18,15 @@ void ApplicationView::imagePreview(const char *name,const uint16_t *pixels, bool
     imageBrowser_.preview(menu_,menuPalette_,name,pixels,fullSize,keys);
 }
 void ApplicationView::sessions(const ui::ImageList &list) {
-    menuFrame("DMM SESSIONS");
+    menuFrame(TextId::SessionsTitle);
     imageBrowser_.list(menu_,menuPalette_,list);
 }
 void ApplicationView::awgFiles(const ui::ImageList &list) {
-    menuFrame("AWG FILES");
+    menuFrame(TextId::AwgFilesTitle);
     imageBrowser_.list(menu_,menuPalette_,list);
 }
 void ApplicationView::captures(const ui::ImageList &list) {
-    menuFrame("WAVEFORMS");
+    menuFrame(TextId::WaveformsTitle);
     imageBrowser_.list(menu_,menuPalette_,list);
 }
 void ApplicationView::sessionTrend(const char *name, ui::SessionTrendView &view, const ui::SessionTrendData &data, bool rebuild) {

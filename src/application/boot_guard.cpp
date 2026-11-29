@@ -1,4 +1,5 @@
 #include "openosc/application/boot_guard.hpp"
+#include "openosc/i18n/text.hpp"
 #include "openosc/settings/run_mode.hpp"
 #include "openosc/storage/directories.hpp"
 #include "openosc/storage/filesystem.hpp"
@@ -44,16 +45,16 @@ bool BootGuard::confirm() { return write(Confirmed); }
 bool BootGuard::stop() { return write(Stopped); }
 
 BootGuard::Start BootGuard::start(uint32_t requested, Setting &setting) {
-    constexpr const char *Unavailable = "360 MHz not started: boot guard unavailable; 200 MHz active";
-    if (requested != OverclockedRunMode) return {requested, false, nullptr};
+    constexpr TextId Unavailable = TextId::BootGuardUnavailable, None = TextId::Count;
+    if (requested != OverclockedRunMode) return {requested, false, None};
     switch (read()) {
-    case State::Clear: return arm() ? Start{requested, true, nullptr} : Start{0, false, Unavailable};
+    case State::Clear: return arm() ? Start{requested, true, None} : Start{0, false, Unavailable};
     case State::Unreadable: return {0, false, Unavailable}; // Not evidence of a failed start: nothing written.
     case State::Pending: break;
     }
     // The last start on 360 was not confirmed: never 360 now.
-    if (!setting.saveRunMode(0)) return {0, false, "360 MHz start not confirmed; 200 MHz active"};
+    if (!setting.saveRunMode(0)) return {0, false, TextId::BootGuardNotConfirmed};
     stop(); // Safe only now: the setting already says 200. A failed write leaves a harmless marker.
-    return {0, false, "360 MHz start not confirmed; run mode set to 200 MHz"};
+    return {0, false, TextId::BootGuardNotConfirmedSaved};
 }
 } // namespace openosc

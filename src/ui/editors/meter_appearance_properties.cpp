@@ -1,10 +1,11 @@
 #include "openosc/ui/editors/meter_appearance_properties.hpp"
+#include "openosc/i18n/text.hpp"
 #include "openosc/ui/components/meter_style.hpp"
 #include <cstdio>
 
 namespace openosc::ui {
 namespace {
-constexpr const char *presets[] = {"Custom", "Hybrid"};
+constexpr TextId presets[] = {TextId::LevelCustom, TextId::PresetHybrid};
 // Choice option 0 is the inherited value; 1.. the role's swatches, fonts or styles.
 unsigned choice(uint8_t value) { return value == MeterRoleStyle::Inherit ? 0 : value + 1U; }
 uint8_t stored(unsigned option) { return option ? uint8_t(option - 1) : MeterRoleStyle::Inherit; }
@@ -49,9 +50,11 @@ PropertyKind MeterAppearanceProperties::kind(unsigned index) const {
     return channelRow(row) ? PropertyKind::Number : PropertyKind::Choice;
 }
 void MeterAppearanceProperties::name(unsigned index, char *output, size_t capacity) const {
-    static constexpr const char *names[Rows] = {"Preset", "Base colors", "Element", "Color", "Red", "Green", "Blue", "Font", "Style", "Reset element", "Reset all"};
+    static constexpr TextId names[Rows] = {TextId::Preset, TextId::MeterBaseColors, TextId::AppearanceElement, TextId::Color,
+                                           TextId::ColorChannelRed, TextId::ColorChannelGreen, TextId::ColorChannelBlue,
+                                           TextId::AppearanceFont, TextId::AppearanceStyle, TextId::AppearanceResetElement, TextId::AppearanceResetAll};
     const auto row = at(index);
-    std::snprintf(output, capacity, "%s", row < Rows ? names[row] : "");
+    i18n::copy(output, capacity, row < Rows ? names[row] : TextId::Count);
 }
 unsigned MeterAppearanceProperties::options(unsigned index) const {
     switch (at(index)) {
@@ -80,12 +83,12 @@ void MeterAppearanceProperties::optionName(unsigned index, unsigned option, char
     const auto row = at(index);
     const char *text = "";
     switch (row) {
-    case Preset: text = presets[option < 2 ? option : 0]; break;
+    case Preset: text = tr(presets[option < 2 ? option : 0]); break;
     case Base: text = MeterStyles::paletteName(option); break;
-    case Element: text = MeterAppearanceCatalog::role(MeterRole(option < MeterAppearance::Roles ? option : 0)).name; break;
+    case Element: text = tr(MeterAppearanceCatalog::role(MeterRole(option < MeterAppearance::Roles ? option : 0)).name); break;
     case Color: text = ColorRows::optionName(option); break;
-    case Font: text = option && option <= info().fonts ? info().fontNames[option - 1] : "Default"; break;
-    case Style: text = option && option <= info().styles ? info().styleNames[option - 1] : "Default"; break;
+    case Font: text = tr(option && option <= info().fonts ? info().fontNames[option - 1] : TextId::AppearanceDefault); break;
+    case Style: text = tr(option && option <= info().styles ? info().styleNames[option - 1] : TextId::AppearanceDefault); break;
     default: break;
     }
     std::snprintf(output, capacity, "%s", text);
@@ -165,8 +168,8 @@ bool MeterAppearanceProperties::valueSwatch(unsigned index, uint32_t &rgb) const
 const char *MeterAppearanceProperties::reset(Row row) {
     if (row != ResetAll && row != ResetElement) return nullptr;
     edit();
-    if (row == ResetAll) { appearance_ = MeterAppearance(); return "All elements reset to base"; }
+    if (row == ResetAll) { appearance_ = MeterAppearance(); return tr(TextId::AppearanceAllReset); }
     appearance_[element_] = MeterRoleStyle();
-    return "Element reset to base";
+    return tr(TextId::AppearanceElementReset);
 }
 } // namespace openosc::ui

@@ -1,4 +1,5 @@
 #include "openosc/ui/components/menu_row.hpp"
+#include <algorithm>
 #include <initializer_list>
 #include <cstring>
 
@@ -7,8 +8,11 @@ MenuRow::MenuRow(lv_obj_t *parent, int y, int height, const char *name, const ch
                  bool selected, const MenuPalette &palette) {
     update(parent,y,height,name,value,selected,palette);
 }
-void MenuRow::update(lv_obj_t *parent, int y, int height, const char *name, const char *value,
-                     bool selected, const MenuPalette &palette, int x, int width) {
+MenuRow::MenuRow(lv_obj_t *parent, int y, int height, TextId name, const char *value, bool selected, const MenuPalette &palette) {
+    update(parent,y,height,TextCandidates::of(name),value,selected,palette);
+}
+void MenuRow::update(lv_obj_t *parent, int y, int height, const TextCandidates &name, const char *value,
+                     bool selected, const MenuPalette &palette, int x, int width, Trail trail) {
     ink_={palette.text,palette.accent,palette.track,palette.knob,palette.knobOn};
     if (!root_) {
         root_=lv_button_create(parent);
@@ -33,40 +37,53 @@ void MenuRow::update(lv_obj_t *parent, int y, int height, const char *name, cons
     lv_obj_set_style_bg_opa(root_, LV_OPA_COVER, 0);
     lv_obj_set_style_pad_hor(root_, Padding, 0);
     lv_obj_set_style_pad_ver(root_, 0, 0);
-    lv_obj_set_style_pad_column(root_, 6, 0);
-    static const int32_t columns[] = {LV_GRID_FR(1), 105, LV_GRID_TEMPLATE_LAST};
-    static const int32_t wideColumns[] = {LV_GRID_FR(1), 150, LV_GRID_TEMPLATE_LAST};
-    static const int32_t rows[] = {LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
-    int valueWidth=0;
-    if (value) for (const char *p=value; *p; ++p)
-        valueWidth+=lv_font_get_glyph_width(Elements::font(14),uint8_t(*p),uint8_t(p[1]));
-    valueWidth_=valueWidth;
-    lv_obj_set_grid_dsc_array(root_, valueWidth>105 ? wideColumns : columns, rows);
-    if (std::strcmp(lv_label_get_text(name_),name)) lv_label_set_text(name_,name);
-    lv_obj_set_height(name_, 18);
-    lv_obj_set_style_text_font(name_, Elements::font(14), 0);
+    const auto *face = Elements::font(14), *smaller = Elements::font(12);
+    const int content = width - 2 * Border - 2 * Padding, top = (height - 2 * Border - TextHeight) / 2;
+    const bool shown = value && value[0];
+    valueWidth_ = shown ? TextFit::width(value, face) : 0;
+    // The value column: its usual width where the value fits it, else what the value needs.
+    const int needed = std::max(valueWidth_, trail.control) + (trail.valueSwatch ? ColorSwatch::Size + ColorSwatch::Gap : 0);
+    const bool trailing = shown || trail.control;
+    const int sample = trail.nameSwatch ? ColorSwatch::Size + ColorSwatch::Gap : 0;
+    int column = !trailing ? 0 : needed <= Column ? Column : needed <= WideColumn ? WideColumn : needed;
+    const auto room = [&](int c) { return content - sample - (c ? c + Gap : 0); };
+    // The name: whole in IBM Plex 14 beside the usual column; else beside the narrowest column, in
+    // its shorter versions, then in 12, then with an ellipsis.
+    auto choice = TextFit::choose(name, TextPolicy::single(face), room(column), TextHeight);
+    if (!choice.fits() && trailing) {
+        column = std::min(std::max(needed, 1), std::max(1, content - sample - Gap - MinimumName));
+        choice = TextFit::choose(name, TextPolicy::faces(face, smaller, true), room(column), TextHeight);
+        TextDiagnostics::report("MenuRow.name", name, TextPolicy::faces(face, smaller, true), choice, room(column), TextHeight);
+    } else if (!choice.fits()) {
+        choice = TextFit::choose(name, TextPolicy::faces(face, smaller, true), room(column), TextHeight);
+        TextDiagnostics::report("MenuRow.name", name, TextPolicy::faces(face, smaller, true), choice, room(column), TextHeight);
+    }
+    column_ = column;
+    TextFit::apply(name_, choice); // An ellipsis only where the choice ended in one.
     lv_obj_set_style_text_color(name_, lv_color_hex(palette.text), 0);
-    lv_obj_set_grid_cell(name_, LV_GRID_ALIGN_STRETCH, 0, 1, LV_GRID_ALIGN_CENTER, 0, 1);
-    lv_label_set_long_mode(name_, LV_LABEL_LONG_DOT);
-    if (std::strcmp(lv_label_get_text(value_),value ? value : "")) lv_label_set_text(value_,value ? value : "");
-    lv_obj_set_hidden(value_,false);
-    lv_obj_set_height(value_, 18);
-    lv_obj_set_style_text_font(value_, Elements::font(14), 0);
+    lv_obj_set_pos(name_, 0, top);
+    lv_obj_set_size(name_, std::max(1, room(column) + sample), TextHeight);
+    lv_obj_set_hidden(value_,!shown);
+    // The value (a setting): whole in 14, else in 12, never dotted; one the row cannot hold is reported.
+    const auto valuePolicy = [&] { auto p = TextPolicy::faces(face, smaller); p.critical = true; return p; }();
+    const auto valueFit = shown ? TextFit::choose(TextCandidates::of(value), valuePolicy, column, TextHeight) : TextChoice{"", face};
+    if (shown) TextDiagnostics::report("MenuRow.value", TextCandidates::of(value), valuePolicy, valueFit, column, TextHeight);
+    TextFit::apply(value_, valueFit);
     lv_obj_set_style_text_align(value_, LV_TEXT_ALIGN_RIGHT, 0);
     lv_obj_set_style_text_color(value_, lv_color_hex(selected ? palette.accent : palette.text), 0);
-    lv_obj_set_grid_cell(value_, LV_GRID_ALIGN_STRETCH, 1, 1, LV_GRID_ALIGN_CENTER, 0, 1);
-    lv_label_set_long_mode(value_, LV_LABEL_LONG_DOT);
-    if (!value || !value[0]) {
-        lv_obj_set_hidden(value_,true);
-        lv_obj_set_grid_cell(name_,LV_GRID_ALIGN_STRETCH,0,2,LV_GRID_ALIGN_CENTER,0,1);
-    }
+    lv_obj_set_pos(value_, content - std::max(1, column), top);
+    lv_obj_set_size(value_, std::max(1, column), TextHeight);
+    if (shown) valueWidth_ = std::min(valueFit.width, column);
+}
+void MenuRow::place(lv_obj_t *control, int width, int height) {
+    lv_obj_set_size(control, width, height);
+    lv_obj_set_pos(control, contentWidth() - width, (contentHeight() - height) / 2);
 }
 void MenuRow::toggle(bool checked) {
     lv_obj_set_hidden(value_, true);
     if (!toggle_) toggle_=lv_switch_create(root_);
     auto *control=toggle_; lv_obj_set_hidden(control,false);
-    lv_obj_set_size(control, 32, 16);
-    lv_obj_set_grid_cell(control, LV_GRID_ALIGN_END, 1, 1, LV_GRID_ALIGN_CENTER, 0, 1);
+    place(control, ToggleWidth, 16);
     lv_obj_set_style_bg_opa(control, LV_OPA_COVER, LV_PART_MAIN);
     lv_obj_set_style_bg_color(control, lv_color_hex(ink_.track), LV_PART_MAIN);
     lv_obj_set_style_radius(control, LV_RADIUS_CIRCLE, LV_PART_MAIN);
@@ -85,8 +102,7 @@ void MenuRow::slider(unsigned value, unsigned minimum, unsigned maximum) {
     lv_obj_set_hidden(value_, true);
     if (!slider_) slider_=lv_slider_create(root_);
     auto *control=slider_; lv_obj_set_hidden(control,false);
-    lv_obj_set_size(control, SliderWidth, 5);
-    lv_obj_set_grid_cell(control, LV_GRID_ALIGN_END, 1, 1, LV_GRID_ALIGN_CENTER, 0, 1);
+    place(control, SliderWidth, 5);
     lv_slider_set_range(control, minimum, maximum);
     lv_slider_set_value(control, value, LV_ANIM_OFF);
     for (auto part : {LV_PART_MAIN, LV_PART_INDICATOR, LV_PART_KNOB}) {

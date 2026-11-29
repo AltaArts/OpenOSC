@@ -1,4 +1,5 @@
 #include "openosc/application/controller.hpp"
+#include "openosc/i18n/text.hpp"
 #include "openosc/platform/input.hpp"
 #include "openosc/ui/editors/confirmation.hpp"
 #include <cstdio>
@@ -44,7 +45,7 @@ void ApplicationController::meterLogKeys(uint32_t keys, uint32_t now) {
     if (outcome == Outcome::Changed) {
         const auto &next = logEditor_.settings();
         if (next.valid() && next != prefs_.meter.log) { prefs_.meter.log = next; changed(now); }
-        if (!prefs_.meter.log.fits()) view_.notify(Tooltip::Usage, "Too many rows: longer interval or shorter duration", now);
+        if (!prefs_.meter.log.fits()) view_.notify(Tooltip::Usage, tr(TextId::MsgTooManyRowsLongerIntervalOrShorter), now);
     }
     if (outcome == Outcome::Changed || outcome == Outcome::Activate) logEditor_ = meterLogProperties();
     view_.properties(logEditor_, navigator_);
@@ -53,22 +54,22 @@ void ApplicationController::meterLogAction(uint32_t now) {
     auto &session = data_.meterSession();
     if (session.recording()) {
         data_.stopMeterSession();
-        view_.notify(Tooltip::Progress, "Saving session...", now);
+        view_.notify(Tooltip::Progress, tr(TextId::MsgSavingSession), now);
         return;
     }
-    if (session.active()) { view_.notify(Tooltip::Unavailable, "The last session is still being saved", now); return; }
-    if (!prefs_.meter.log.fits()) { view_.notify(Tooltip::Unavailable, "Too many rows: longer interval or shorter duration", now); return; }
+    if (session.active()) { view_.notify(Tooltip::Unavailable, tr(TextId::MsgTheLastSessionIsStillBeingSaved), now); return; }
+    if (!prefs_.meter.log.fits()) { view_.notify(Tooltip::Unavailable, tr(TextId::MsgTooManyRowsLongerIntervalOrShorter), now); return; }
     if (!data_.startMeterSession(prefs_.meter.log)) {
         const auto status = session.status();
-        view_.notify(Tooltip::Critical, status == DataStatus::NoData ? "Session needs a DMM reading first"
-                                       : status == DataStatus::NoSpace ? "Not enough free space for this session"
-                                       : "Cannot start the session", now);
+        view_.notify(Tooltip::Critical, status == DataStatus::NoData ? tr(TextId::MsgSessionNeedsADmmReadingFirst)
+                                       : status == DataStatus::NoSpace ? tr(TextId::MsgNotEnoughFreeSpaceForThisSession)
+                                       : tr(TextId::MsgCannotStartTheSession), now);
         return;
     }
     sessionWatched_ = true;
     const char *name = std::strrchr(session.path(), '/');
-    char text[48];
-    std::snprintf(text, sizeof text, "Recording %s", name ? name + 1 : session.path());
+    char text[96];
+    i18n::format<TextId::SessionRecording>(text, sizeof text, name ? name + 1 : session.path());
     view_.notify(Tooltip::Done, text, now);
 }
 // Once a pass: a session that ended (its stop, its duration, the size limit, leaving the DMM) is said
@@ -81,11 +82,11 @@ void ApplicationController::serviceMeterLog(uint32_t now) {
         sessionWatched_ = false;
         if (uiReady_) {
             const char *name = std::strrchr(session.path(), '/');
-            char text[64];
+            char text[128];
             if (session.status() != DataStatus::Ok)
-                std::snprintf(text, sizeof text, "Session log failed: %s", session.status() == DataStatus::NoSpace ? "storage full" : "storage error");
-            else if (session.end() == dmm::LogEnd::StorageFull) std::snprintf(text, sizeof text, "Session full, saved %s", name ? name + 1 : "");
-            else std::snprintf(text, sizeof text, "Session saved: %s", name ? name + 1 : "");
+                i18n::format<TextId::SessionFailed>(text, sizeof text, tr(session.status() == DataStatus::NoSpace ? TextId::SessionStorageFull : TextId::SessionStorageError));
+            else if (session.end() == dmm::LogEnd::StorageFull) i18n::format<TextId::SessionFullSaved>(text, sizeof text, name ? name + 1 : "");
+            else i18n::format<TextId::SessionSaved>(text, sizeof text, name ? name + 1 : "");
             view_.notify(session.status() == DataStatus::Ok ? Tooltip::Done : Tooltip::Critical, text, now);
         }
         if (panel_ == Panel::MeterLog) { logEditor_ = meterLogProperties(); view_.properties(logEditor_, navigator_); }
@@ -106,7 +107,7 @@ void ApplicationController::serviceMeterLog(uint32_t now) {
 void ApplicationController::openSessions(uint32_t now) {
     if (!sessions_) {
         void *memory = lv_malloc(sizeof(SessionBrowser));
-        if (!memory) { view_.notify(Tooltip::Critical, "Not enough memory for the session list", now); return; }
+        if (!memory) { view_.notify(Tooltip::Critical, tr(TextId::MsgNotEnoughMemoryForTheSessionList), now); return; }
         sessions_ = new (memory) SessionBrowser(fs_);
     }
     panel_ = Panel::Sessions;
@@ -140,7 +141,7 @@ void ApplicationController::sessionKeys(const KeyEvents &events, uint32_t keys, 
     if (!browser.viewing()) {
         if (keys & Keypad::F4) { closeSessions(true); return; }
         if ((keys & Keypad::F3) && browser.catalog().count()) {
-            confirmOperation(ui::Confirmation("DELETE THIS SESSION?", "Delete selected session"), &ApplicationController::deleteSession);
+            confirmOperation(ui::Confirmation(tr(TextId::MsgDeleteThisSession), tr(TextId::MsgDeleteSelectedSession)), &ApplicationController::deleteSession);
             return;
         }
         if (keys & (Keypad::Up | Keypad::Down)) {
@@ -150,7 +151,7 @@ void ApplicationController::sessionKeys(const KeyEvents &events, uint32_t keys, 
             return;
         }
         if ((keys & (Keypad::Menu | Keypad::Right | Keypad::F1)) && browser.catalog().current()) {
-            if (!browser.open()) view_.notify(Tooltip::Critical, browser.error() ? browser.error() : "Cannot open session", now);
+            if (!browser.open()) view_.notify(Tooltip::Critical, browser.error() ? browser.error() : tr(TextId::MsgCannotOpenSession), now);
             showSessions();
         }
         return;
@@ -176,24 +177,24 @@ void ApplicationController::deleteSession(uint32_t now) {
     confirmationSessions_ = false;
     panel_ = Panel::Sessions;
     if (sessions_ && !sessions_->catalog().eraseSelected())
-        view_.notify(Tooltip::Critical, sessions_->catalog().error() ? sessions_->catalog().error() : "Cannot delete session", now);
+        view_.notify(Tooltip::Critical, sessions_->catalog().error() ? sessions_->catalog().error() : tr(TextId::MsgCannotDeleteSession), now);
     showSessions();
 }
 ui::SoftKeys ApplicationController::sessionSoftKeys() const {
     ui::SoftKeys keys;
-    keys.keys[3] = {"Back", "", true};
+    keys.keys[3] = {TextId::Back, "", true};
     if (!sessions_) return keys;
     if (!sessions_->viewing()) {
         if (sessions_->catalog().count()) {
-            keys.keys[0] = {"Open", "MENU", true};
-            keys.keys[2] = {"Delete", "", true};
+            keys.keys[0] = {TextId::MsgOpen, "MENU", true};
+            keys.keys[2] = {TextId::MsgDelete, "", true};
         }
         return keys;
     }
-    keys.keys[0] = {"Zoom", "In", true};
-    keys.keys[1] = {"Zoom", "Out", true};
-    keys.keys[2] = {"Fit", "All", true};
-    keys.keys[3] = {"Back", "List", true};
+    keys.keys[0] = {TextId::MsgZoom, TextId::MsgIn, true};
+    keys.keys[1] = {TextId::MsgZoom, TextId::MsgOut, true};
+    keys.keys[2] = {TextId::MsgFit, TextId::MsgAll, true};
+    keys.keys[3] = {TextId::Back, TextId::MsgList, true};
     return keys;
 }
 } // namespace openosc

@@ -1,4 +1,5 @@
 #pragma once
+#include "openosc/i18n/text.hpp"
 #include <cstdio>
 
 namespace openosc {
@@ -7,9 +8,9 @@ struct PreferencesResult {
     bool meterRequested = false;
     bool ok() const { return mode && scope && generator && meter; }
     void text(char *output, size_t capacity) const {
-        std::snprintf(output, capacity, "Mode %s; Scope %s; GEN %s; DMM %s", mode ? "OK" : "FAIL",
-            scope ? "OK" : "FAIL", generator ? "OK" : "FAIL",
-            meterRequested ? meter ? "pending" : "FAIL" : "N/A");
+        const auto state = [](bool ok) { return tr(ok ? TextId::ResultOk : TextId::ResultFail); };
+        i18n::format<TextId::PreferencesApplied>(output, capacity, state(mode), state(scope), state(generator),
+            meterRequested ? meter ? tr(TextId::ResultPending) : state(false) : tr(TextId::ResultNotApplicable));
     }
 };
 }

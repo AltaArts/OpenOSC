@@ -1,4 +1,5 @@
 #include "openosc/ui/editors/color_rows.hpp"
+#include "openosc/i18n/text.hpp"
 #include <cstdio>
 
 namespace openosc::ui {
@@ -6,16 +7,16 @@ namespace {
 uint8_t *channel(ColorRows::Row row, ColorValue &v) { return row == ColorRows::Red ? &v.r : row == ColorRows::Green ? &v.g : row == ColorRows::Blue ? &v.b : nullptr; }
 } // namespace
 const char *ColorRows::name(Row row) {
-    static constexpr const char *names[Rows] = {"Color", "Red", "Green", "Blue"};
-    return row < Rows ? names[row] : "";
+    static constexpr TextId names[Rows] = {TextId::Color, TextId::ColorChannelRed, TextId::ColorChannelGreen, TextId::ColorChannelBlue};
+    return row < Rows ? tr(names[row]) : "";
 }
 unsigned ColorRows::option(const ColorValue &value) {
     if (value.isCustom()) return CustomOption;
     return value.index < ColorCatalog::Swatches ? value.index + 1U : 0;
 }
 const char *ColorRows::optionName(unsigned option, const char *inheritName) {
-    if (!option || option > CustomOption) return inheritName;
-    return option == CustomOption ? "Custom RGB" : ColorCatalog::swatch(option - 1).name;
+    if (!option || option > CustomOption) return inheritName ? inheritName : tr(TextId::AppearanceDefault);
+    return tr(option == CustomOption ? TextId::CustomRgb : ColorCatalog::swatch(option - 1).name);
 }
 bool ColorRows::optionSwatch(unsigned option, const ColorValue &value, uint32_t inherited, uint32_t &rgb) {
     if (!option) { rgb = inherited; return known(inherited); }

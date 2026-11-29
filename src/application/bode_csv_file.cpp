@@ -81,7 +81,7 @@ private:
     size_t capacity_, used_ = 0;
     bool ok_ = true;
 };
-bool BodeCsvFile::fail(const char *message) {
+bool BodeCsvFile::fail(TextId message) {
     if (phase_ == Phase::Writing || phase_ == Phase::Finishing) { f_close(&file_); f_unlink(temporary_); }
     phase_ = Phase::Idle; saved_ = false; error_ = message;
     run_.points = nullptr;
@@ -89,20 +89,20 @@ bool BodeCsvFile::fail(const char *message) {
 }
 bool BodeCsvFile::start(Filesystem &fs, const BodeCsvRun &run) {
     if (busy()) return false;
-    run_ = run; saved_ = false; error_ = nullptr; written_ = 0; id_ = 1; item_ = 0; final_[0] = 0;
-    if (!run.points || !run.count) return fail("FRA CSV: NO POINTS");
+    run_ = run; saved_ = false; error_ = TextId::Count; written_ = 0; id_ = 1; item_ = 0; final_[0] = 0;
+    if (!run.points || !run.count) return fail(TextId::CsvFraCsvNoPoints);
     if (!run.grid.valid() || run.grid.count > scope::BodeSettings::MaximumPoints || run.count > run.grid.count)
-        return fail("FRA CSV: INVALID RUN");
-    if (!fs.mounted() || !fs.refreshFree()) return fail("STORAGE NOT AVAILABLE");
-    if (!fs.freeBytes()) return fail("NOT ENOUGH FREE SPACE"); // Filling up later: the failed f_write.
+        return fail(TextId::CsvFraCsvInvalidRun);
+    if (!fs.mounted() || !fs.refreshFree()) return fail(TextId::CsvStorageNotAvailable);
+    if (!fs.freeBytes()) return fail(TextId::CsvNotEnoughFreeSpace); // Filling up later: the failed f_write.
     phase_ = Phase::Directory;
     return true;
 }
-void BodeCsvFile::cancel(const char *why) { if (busy()) fail(why); }
+void BodeCsvFile::cancel(TextId why) { if (busy()) fail(why); }
 void BodeCsvFile::service() {
     switch (phase_) {
     case Phase::Directory:
-        if (storage::ensureDirectory(storage::Layout::Fra) != FR_OK) { fail("CANNOT CREATE FRA DIRECTORY"); return; }
+        if (storage::ensureDirectory(storage::Layout::Fra) != FR_OK) { fail(TextId::CsvCannotCreateFraDirectory); return; }
         phase_ = Phase::Naming;
         return;
     case Phase::Naming: name(); return;
@@ -113,18 +113,18 @@ void BodeCsvFile::service() {
 }
 void BodeCsvFile::name() {
     for (unsigned tried = 0; tried < NamesPerService; ++tried, ++id_) {
-        if (id_ > MaximumId) { fail("FRA FILE NAME LIMIT REACHED"); return; }
+        if (id_ > MaximumId) { fail(TextId::CsvFraFileNameLimitReached); return; }
         const unsigned long id = id_;
         std::snprintf(final_, sizeof final_, "%s/FRA%05lu.CSV", storage::Layout::Fra, id);
         std::snprintf(temporary_, sizeof temporary_, "%s/FRA%05lu.TMP", storage::Layout::Fra, id);
         FILINFO info{};
         FRESULT result = f_stat(final_, &info);
         if (result == FR_OK) continue;
-        if (result != FR_NO_FILE) { fail("CANNOT CHECK FRA FILE NAME"); return; }
+        if (result != FR_NO_FILE) { fail(TextId::CsvCannotCheckFraFileName); return; }
         result = f_open(&file_, temporary_, FA_WRITE | FA_CREATE_NEW);
         if (result == FR_EXIST) continue; // An unfinished one of before: its number stays taken.
-        if (result == FR_DENIED) { fail("FRA CSV DISK FULL"); return; }
-        if (result != FR_OK) { fail("CANNOT CREATE FRA FILE"); return; }
+        if (result == FR_DENIED) { fail(TextId::CsvFraCsvDiskFull); return; }
+        if (result != FR_OK) { fail(TextId::CsvCannotCreateFraFile); return; }
         phase_ = Phase::Writing;
         return;
     }
@@ -140,21 +140,21 @@ void BodeCsvFile::write() {
     }
     if (!used) {
         Line probe(buffer_, sizeof buffer_);
-        if (line(item_, probe)) { fail("FRA CSV LINE TOO LONG"); return; } // Never: a line (a row ~200 B) < Chunk.
+        if (line(item_, probe)) { fail(TextId::CsvFraCsvLineTooLong); return; } // Never: a line (a row ~200 B) < Chunk.
         phase_ = Phase::Finishing;
         return;
     }
     UINT done = 0;
     const FRESULT result = f_write(&file_, buffer_, UINT(used), &done);
-    if (result != FR_OK) { fail("FRA CSV WRITE FAILED"); return; }
-    if (done != used) { fail("FRA CSV DISK FULL"); return; } // FatFs: no cluster left.
+    if (result != FR_OK) { fail(TextId::CsvFraCsvWriteFailed); return; }
+    if (done != used) { fail(TextId::CsvFraCsvDiskFull); return; } // FatFs: no cluster left.
     written_ += done;
 }
 void BodeCsvFile::finish() {
     const FRESULT synced = f_sync(&file_), closed = f_close(&file_);
     phase_ = Phase::Idle;
-    if (synced != FR_OK || closed != FR_OK) { f_unlink(temporary_); fail("FRA CSV SYNC FAILED"); return; }
-    if (f_rename(temporary_, final_) != FR_OK) { f_unlink(temporary_); fail("FRA CSV FINALIZE FAILED"); return; }
+    if (synced != FR_OK || closed != FR_OK) { f_unlink(temporary_); fail(TextId::CsvFraCsvSyncFailed); return; }
+    if (f_rename(temporary_, final_) != FR_OK) { f_unlink(temporary_); fail(TextId::CsvFraCsvFinalizeFailed); return; }
     run_.points = nullptr;
     saved_ = true;
 }

@@ -23,7 +23,8 @@ public:
     }
     void calibration(const scope::FrameMetadata &metadata) { for (unsigned c=0; c<2; ++c) calibration_[c] = metadata.channels[c]; }
     const scope::TriggerSettings &settings() const { return settings_; }
-    const char *title() const override { return "TRIGGER"; }
+    const char *title() const override { return tr(TextId::TriggerTitle); }
+    int softKey() const override { return 2; } // F3: the trigger's card.
     // The field shown at a row, and the row a field is at (count() when it is not shown).
     Field field(unsigned row) const;
     unsigned row(Field field) const;
@@ -55,6 +56,7 @@ public:
     }
     unsigned count() const override;
     PropertyKind kind(unsigned row) const override;
+    TextId nameId(unsigned row) const override;
     void name(unsigned row, char *output, size_t capacity) const override;
     // The time limits' steps: 1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 7, 8, 9 x a power of ten nanoseconds,
     // TriggerSettings::MinimumNs..MaximumNs; a value between two steps moves to the next one.
@@ -62,6 +64,8 @@ public:
     static constexpr int TimeSteps = 12; // Per decade.
 
 private:
+    TextId label(unsigned row) const; // The row's name without the raw-level mark.
+    bool raw(unsigned row) const;     // A level row of an uncalibrated channel: its value is in ADC counts.
     bool primary(Field f) const; // Whether a level row's field is `level`, the one the level keys move.
     int end(int level) const { return level == levelBounds_.high ? 1 : level == levelBounds_.low ? -1 : 0; }
     bool windowed() const {

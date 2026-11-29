@@ -1,4 +1,5 @@
 #include "openosc/screenshot/reader.hpp"
+#include "openosc/i18n/text.hpp"
 #include "openosc/acquisition/arena.hpp"
 
 namespace openosc::screenshot {
@@ -13,17 +14,17 @@ bool ImageReader::fail(const char *message) {
 }
 bool ImageReader::start(const char *path,uint16_t *preview, scope::AcquisitionArena &arena, bool fullSize) {
     cancel(); error_=nullptr; row_=0;
-    if (!path || !preview || !fs_.mounted()) return fail("Storage not available");
-    if (f_open(&file_,path,FA_READ)!=FR_OK) return fail("Cannot open image");
+    if (!path || !preview || !fs_.mounted()) return fail(tr(TextId::MsgStorageNotAvailable));
+    if (f_open(&file_,path,FA_READ)!=FR_OK) return fail(tr(TextId::MsgCannotOpenImage));
     open_=true;
     uint8_t header[66]; UINT read=0;
-    if (f_read(&file_,header,sizeof header,&read)!=FR_OK) return fail("Image read failed");
+    if (f_read(&file_,header,sizeof header,&read)!=FR_OK) return fail(tr(TextId::MsgImageReadFailed));
     isPng_=png::signature(header,read);
     if (isPng_) {
-        if (arena.busy()&scope::AcquisitionArena::Trial) return fail("Screenshot workspace busy");
-        if (!png_.start(file_,arena)) return fail("Unsupported or damaged PNG");
+        if (arena.busy()&scope::AcquisitionArena::Trial) return fail(tr(TextId::MsgScreenshotWorkspaceBusy));
+        if (!png_.start(file_,arena)) return fail(tr(TextId::MsgUnsupportedOrDamagedPng));
     } else if (!BitmapLayout::parse(header,read,f_size(&file_),layout_))
-        return fail("Unsupported or damaged BMP");
+        return fail(tr(TextId::MsgUnsupportedOrDamagedBmp));
     preview_=preview;
     width_=fullSize ? BitmapLayout::Width : BitmapLayout::PreviewWidth;
     height_=fullSize ? BitmapLayout::Height : BitmapLayout::PreviewHeight;
@@ -32,7 +33,7 @@ bool ImageReader::start(const char *path,uint16_t *preview, scope::AcquisitionAr
 void ImageReader::service() {
     if (!open_) return;
     if (isPng_) {
-        if (!png_.service(file_,rowData_,preview_,width_==BitmapLayout::Width)) fail("Invalid or damaged PNG");
+        if (!png_.service(file_,rowData_,preview_,width_==BitmapLayout::Width)) fail(tr(TextId::MsgInvalidOrDamagedPng));
         else if (png_.complete()) finish();
         return;
     }
@@ -41,7 +42,7 @@ void ImageReader::service() {
         const unsigned sourceRow=row_*BitmapLayout::Height/height_;
         if (f_lseek(&file_,layout_.rowOffset(sourceRow))!=FR_OK ||
             f_read(&file_,rowData_,layout_.stride,&count)!=FR_OK || count!=layout_.stride) {
-            fail("Image read failed"); return;
+            fail(tr(TextId::MsgImageReadFailed)); return;
         }
         layout_.previewRow(rowData_,preview_+row_*width_,width_==BitmapLayout::Width);
     }
@@ -49,7 +50,7 @@ void ImageReader::service() {
 }
 void ImageReader::finish() {
     const auto closed=f_close(&file_); open_=false;
-    if (closed!=FR_OK) { fail("Cannot close image"); return; }
+    if (closed!=FR_OK) { fail(tr(TextId::MsgCannotCloseImage)); return; }
     ready_=true;
 }
 } // namespace openosc::screenshot

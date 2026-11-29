@@ -1,4 +1,5 @@
 #pragma once
+#include "openosc/i18n/text_id.hpp"
 #include <cstdint>
 #include <cstring>
 
@@ -14,20 +15,24 @@ enum class AnalogBlock : uint8_t { Dial, Measurements, Reading, Buttons, Count }
 // waveform and its level line), the soft keys.
 enum class GeneratorBlock : uint8_t { Frequency, Preview, Buttons, Count };
 
-// A block's menu name and its file key (JSON).
-struct ArrangementBlockInfo { const char *name, *key; };
+// A block's menu name (localized) and its file key (JSON).
+struct ArrangementBlockInfo { i18n::TextId name; const char *key; };
 template<class Block> struct ArrangementBlocks;
 template<> struct ArrangementBlocks<ScopeBlock> {
-    static constexpr ArrangementBlockInfo Info[] = {{"Measurements", "measurements"}, {"Waveform", "waveform"}, {"Buttons", "buttons"}};
+    using T = i18n::TextId;
+    static constexpr ArrangementBlockInfo Info[] = {{T::BlockMeasurements, "measurements"}, {T::BlockWaveform, "waveform"}, {T::BlockButtons, "buttons"}};
 };
 template<> struct ArrangementBlocks<DigitalBlock> {
-    static constexpr ArrangementBlockInfo Info[] = {{"Reading", "reading"}, {"Measurements", "measurements"}, {"Buttons", "buttons"}};
+    using T = i18n::TextId;
+    static constexpr ArrangementBlockInfo Info[] = {{T::BlockReading, "reading"}, {T::BlockMeasurements, "measurements"}, {T::BlockButtons, "buttons"}};
 };
 template<> struct ArrangementBlocks<GeneratorBlock> {
-    static constexpr ArrangementBlockInfo Info[] = {{"Frequency", "frequency"}, {"Preview", "preview"}, {"Buttons", "buttons"}};
+    using T = i18n::TextId;
+    static constexpr ArrangementBlockInfo Info[] = {{T::BlockFrequency, "frequency"}, {T::BlockPreview, "preview"}, {T::BlockButtons, "buttons"}};
 };
 template<> struct ArrangementBlocks<AnalogBlock> {
-    static constexpr ArrangementBlockInfo Info[] = {{"Dial", "dial"}, {"Measurements", "measurements"}, {"Reading", "reading"}, {"Buttons", "buttons"}};
+    using T = i18n::TextId;
+    static constexpr ArrangementBlockInfo Info[] = {{T::BlockDial, "dial"}, {T::BlockMeasurements, "measurements"}, {T::BlockReading, "reading"}, {T::BlockButtons, "buttons"}};
 };
 
 // A fixed-size permutation of Block, no heap. Slots and block indices are both 0..Size-1. Every
@@ -83,7 +88,7 @@ public:
         return true;
     }
 
-    static constexpr const char *name(Block block) { return ArrangementBlocks<Block>::Info[unsigned(block)].name; }
+    static constexpr i18n::TextId name(Block block) { return ArrangementBlocks<Block>::Info[unsigned(block)].name; }
     static constexpr const char *key(Block block) { return ArrangementBlocks<Block>::Info[unsigned(block)].key; }
     static unsigned find(const char *key) { // A file key's block index; Size if none.
         for (unsigned i = 0; key && i < Size; ++i) if (!std::strcmp(key, ArrangementBlocks<Block>::Info[i].key)) return i;

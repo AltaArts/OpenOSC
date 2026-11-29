@@ -20,6 +20,6 @@ public:
     unsigned defaultRow() const; // The step's main action.
 private:
     const calibration::GainCalibration &gain_;
-    char notice_[48];
+    char notice_[96];
 };
 } // namespace openosc::ui

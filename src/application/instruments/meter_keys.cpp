@@ -1,4 +1,5 @@
 #include "openosc/application/controller.hpp"
+#include "openosc/i18n/text.hpp"
 #include "openosc/platform/input.hpp"
 #include "openosc/ui/editors/meter_properties.hpp"
 
@@ -14,7 +15,7 @@ void ApplicationController::meterKeys(uint32_t keys, uint32_t now) {
     const bool ranged = data_.dmmRanged();
     if (ranged && (keys & (Keypad::Up | Keypad::Down)) && data_.meter().latest().range == dmm::RangeMode::Manual &&
         !meterCommand(data_.stepDmmRange(keys & Keypad::Up ? 1 : -1)))
-        view_.notify(Tooltip::Unavailable, "Range command busy", now);
+        view_.notify(Tooltip::Unavailable, tr(TextId::MsgRangeCommandBusy), now);
     if (keys & (Keypad::Left | Keypad::Right)) {
         constexpr uint32_t n = MeterPreferences::Displays;
         prefs_.meter.display = (prefs_.meter.display + (keys & Keypad::Right ? 1 : n - 1)) % n;
@@ -22,7 +23,7 @@ void ApplicationController::meterKeys(uint32_t keys, uint32_t now) {
     }
     if (keys & Keypad::Relative) {
         const bool enabled = !(data_.meter().relative().active() || data_.meter().latest().peerRelative);
-        if (!data_.relativeMeter(enabled)) view_.notify(Tooltip::Unavailable, "REL needs a valid current reading", now);
+        if (!data_.relativeMeter(enabled)) view_.notify(Tooltip::Unavailable, tr(TextId::MsgRelNeedsAValidCurrentReading), now);
         dataRefresh_ = true;
     }
     if (keys & Keypad::Menu) {
@@ -34,7 +35,7 @@ void ApplicationController::meterKeys(uint32_t keys, uint32_t now) {
     if (!functionKey) return;
     // A function press in the same key batch as HOLD still belongs to the held display.
     if (wasHeld || meter.functionLockedByHold()) {
-        view_.notify(Tooltip::Unavailable, "Release HOLD to change function", now);
+        view_.notify(Tooltip::Unavailable, tr(TextId::MsgReleaseHoldToChangeFunction), now);
         return;
     }
     if ((keys & Keypad::F4) && meter.latest().sequence && !meter.latest().currentInput) {
@@ -44,8 +45,8 @@ void ApplicationController::meterKeys(uint32_t keys, uint32_t now) {
         auto next = F::MillivoltsDc;
         if (current == F::MillivoltsDc) next = F::MillivoltsAc;
         if (current == F::MillivoltsAc && !needsJunction) next = F::Temperature;
-        if (!meterCommand(data_.selectDmmFunction(next))) view_.notify(Tooltip::Unavailable, "Measurement command busy", now);
-        else if (needsJunction) view_.notify(Tooltip::Usage, "Type K: set Manual junction in MENU", now);
+        if (!meterCommand(data_.selectDmmFunction(next))) view_.notify(Tooltip::Unavailable, tr(TextId::MsgMeasurementCommandBusy), now);
+        else if (needsJunction) view_.notify(Tooltip::Usage, tr(TextId::MsgTypeKSetManualJunctionInMenu), now);
         return;
     }
     dmm::CommandGroup group = dmm::CommandGroup::Voltage;
@@ -54,7 +55,7 @@ void ApplicationController::meterKeys(uint32_t keys, uint32_t now) {
     if (keys & Keypad::F4)
         group = meter.latest().currentInput ? dmm::CommandGroup::Milliamps : dmm::CommandGroup::Millivolts;
     if (!meterCommand(data_.sendDmmGroup(group)))
-        view_.notify(Tooltip::Unavailable, "Measurement command busy", now);
+        view_.notify(Tooltip::Unavailable, tr(TextId::MsgMeasurementCommandBusy), now);
 }
 // AUTO/RANGE qualified press (~50 ms): the factory's 20 20 (703S 08044274, 706S 08044BE4) opens the
 // stroke; busy: said once here, its release and hold then do nothing. Not on another screen or panel,
@@ -64,7 +65,7 @@ bool ApplicationController::meterRangeContext() const {
 }
 void ApplicationController::meterRangePress(uint32_t now) {
     if (!meterRangeContext() || !data_.dmmRanged()) return;
-    if (!meterCommand(data_.pressDmmRange())) view_.notify(Tooltip::Unavailable, "Range command busy", now);
+    if (!meterCommand(data_.pressDmmRange())) view_.notify(Tooltip::Unavailable, tr(TextId::MsgRangeCommandBusy), now);
 }
 // The physical AUTO/RANGE in the DMM as the factory's KEY5 (KeyGestures' own events, 703S 080459F4 /
 // 706S 08046390): the qualified press its 20; the release within 500 ms its 21 (slot0 080442B8 /
@@ -171,23 +172,23 @@ void ApplicationController::meterChanged(unsigned row, uint32_t now) {
     case Row::Range: // Already so: nothing (not even the hold mode's window restarts).
         if (meterEditor_.automatic() != (meter.latest().range == dmm::RangeMode::Auto) &&
             !meterCommand(data_.setDmmAuto(meterEditor_.automatic())))
-            return refused(Tooltip::Unavailable, "Range command busy");
+            return refused(Tooltip::Unavailable, tr(TextId::MsgRangeCommandBusy));
         return;
     case Row::Relative: // A REL command restarts the statistics: only when it changes REL.
         if (meterEditor_.relative() != (meter.relative().active() || meter.latest().peerRelative) &&
             !data_.relativeMeter(meterEditor_.relative()))
-            return refused(Tooltip::Unavailable, "REL needs a valid current reading");
+            return refused(Tooltip::Unavailable, tr(TextId::MsgRelNeedsAValidCurrentReading));
         return;
     case Row::Logging: {
         auto &logger=data_.meterLogger();
         if (meterEditor_.logging() == logger.active()) return;
         if (logger.active()) logger.finish();
-        else if (!logger.begin(1024*1024)) return refused(Tooltip::Critical, "Cannot start CSV logging");
+        else if (!logger.begin(1024*1024)) return refused(Tooltip::Critical, tr(TextId::MsgCannotStartCsvLogging));
         return;
     }
     case Row::SerialOutput:
         if (meterEditor_.serial() == data_.meterSerial().enabled()) return;
-        if (!data_.serialMeter(meterEditor_.serial())) return refused(Tooltip::Unavailable, "Serial output busy; turn GEN off");
+        if (!data_.serialMeter(meterEditor_.serial())) return refused(Tooltip::Unavailable, tr(TextId::MsgSerialOutputBusyTurnGenOff));
         serialWatched_=data_.meterSerial().enabled();
         return;
     case Row::Display: prefs_.meter.display=meterEditor_.display(); break;

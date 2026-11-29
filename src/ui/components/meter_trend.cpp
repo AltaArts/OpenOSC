@@ -1,4 +1,5 @@
 #include "openosc/ui/components/meter_trend.hpp"
+#include "openosc/i18n/text.hpp"
 #include "openosc/ui/scope/format.hpp"
 #include "openosc/ui/format/meter.hpp"
 #include "openosc/data/decimal.hpp"
@@ -75,7 +76,7 @@ void MeterTrend::update(const dmm::History *history, Quantity quantity, double r
         lv_chart_refresh(chart_);
     };
     if (!count) {
-        Elements::setText(range_, "No valid samples yet"); Elements::setText(reference_, "");
+        Elements::setText(range_, tr(TextId::TrendNoSamples)); Elements::setText(reference_, "");
         commit(); return;
     }
     double first; history->value(0, first);
@@ -104,12 +105,13 @@ void MeterTrend::update(const dmm::History *history, Quantity quantity, double r
     };
     format(minimum - (relative ? reference : 0), relative || peerRelative, low);
     format(maximum - (relative ? reference : 0), relative || peerRelative, high);
-    std::snprintf(text, sizeof text, "%s .. %s / AUTO SCALE", low, high); Elements::setText(range_, text);
+    i18n::format<TextId::TrendAutoScale>(text, sizeof text, low, high); Elements::setText(range_, text);
     if (relative) {
         format(reference, false, low);
-        std::snprintf(text, sizeof text, "REL reference %s", low);
-    } else if (peerRelative) std::snprintf(text, sizeof text, "REL reference: controller");
-    else std::snprintf(text, sizeof text, "%u sample%s / session history", count, count == 1 ? "" : "s");
+        i18n::format<TextId::TrendRelativeReference>(text, sizeof text, low);
+    } else if (peerRelative) i18n::copy(text, sizeof text, TextId::TrendRelativeController);
+    else if (count == 1) i18n::copy(text, sizeof text, TextId::TrendOneSample);
+    else i18n::format<TextId::TrendSamples>(text, sizeof text, i18n::Integer(long(count)));
     Elements::setText(reference_, text);
     commit();
 }

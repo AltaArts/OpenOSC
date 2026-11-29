@@ -1,4 +1,5 @@
 #include "openosc/application/controller.hpp"
+#include "openosc/i18n/text.hpp"
 #include "openosc/platform/input.hpp"
 #include <algorithm>
 #include <cmath>
@@ -28,39 +29,41 @@ void ApplicationController::baudAction(uint32_t now) {
         settings.uart.baud = search.hint.baud;
         const unsigned valid = search.hint.valid, invalid = search.hint.invalid;
         applyDecoder(settings, now); // A new hash: the hint is stale now (never applied twice).
-        char text[64];
+        char text[128];
         const char *mode = decoding::Protocols::name(settings.protocol);
-        std::snprintf(text, sizeof text, "%s %lu bd applied (%u ok, %u bad)", mode, static_cast<unsigned long>(settings.uart.baud), valid, invalid);
+        i18n::format<TextId::DecodeBaudApplied>(text, sizeof text, mode, i18n::Integer(long(settings.uart.baud)), i18n::Integer(long(valid)),
+                                                i18n::Integer(long(invalid)));
         view_.notify(Tooltip::Done, text, now);
         return;
     }
-    if (decoder_.running()) { view_.notify(Tooltip::Unavailable, "Detect baud: decoder busy", now); return; }
+    if (decoder_.running()) { view_.notify(Tooltip::Unavailable, tr(TextId::MsgDetectBaudDecoderBusy), now); return; }
     scope::FrameLease held;
-    if (!data_.scopeHeld() || !data_.acquireScope(held)) { view_.notify(Tooltip::Unavailable, "Detect baud needs HOLD (the record to measure)", now); return; }
-    if (!decoder_.searchBaud(held)) view_.notify(Tooltip::Unavailable, "Detect baud: check the source and scale", now);
+    if (!data_.scopeHeld() || !data_.acquireScope(held)) { view_.notify(Tooltip::Unavailable, tr(TextId::MsgDetectBaudNeedsHoldTheRecordTo), now); return; }
+    if (!decoder_.searchBaud(held)) view_.notify(Tooltip::Unavailable, tr(TextId::MsgDetectBaudCheckTheSourceAndScale), now);
 }
 void ApplicationController::baudHintText(char *out, size_t capacity) const {
     using State = decoding::DecodeJob::BaudSearch::State;
     const auto &search = decoder_.baudSearch();
     switch (search.state) {
-    case State::Running: std::snprintf(out, capacity, "measuring %u%%", decoder_.searchPercent()); return;
-    case State::Cancelled: std::snprintf(out, capacity, "cancelled"); return;
+    case State::Running: i18n::format<TextId::DecodeMeasuringPercent>(out, capacity, i18n::Integer(long(decoder_.searchPercent()))); return;
+    case State::Cancelled: i18n::copy(out, capacity, TextId::DecodeCancelled); return;
     case State::Done:
         if (baudHintReady()) { std::snprintf(out, capacity, "%lu? MENU", static_cast<unsigned long>(search.hint.baud)); return; }
-        if (search.settingsHash == decoder_.settings().hash()) { std::snprintf(out, capacity, "no sure rate"); return; }
+        if (search.settingsHash == decoder_.settings().hash()) { i18n::copy(out, capacity, TextId::DecodeNoSureRate); return; }
         break;
     case State::Idle: break;
     }
-    std::snprintf(out, capacity, data_.scopeHeld() ? "MENU: measure" : "HOLD first");
+    i18n::copy(out, capacity, data_.scopeHeld() ? TextId::DecodeMenuMeasure : TextId::DecodeHoldFirst);
 }
 // Save CSV's value: the published result it would save, else why there is none (its state's word).
 void ApplicationController::decoderSummary() {
     const auto *shown = prefs_.scope.decoder.enabled ? decoder_.results().published() : nullptr;
-    char text[24] = "no result";
+    char text[48];
+    i18n::copy(text, sizeof text, TextId::DecodeNoResult);
     if (shown && shown->status == decoding::DecodeStatus::Done)
-        std::snprintf(text, sizeof text, "%u ev #%lu", shown->count(), static_cast<unsigned long>(shown->key().sequence));
-    else if (shown) std::snprintf(text, sizeof text, "none: %s", decoding::TableText::statusWord(shown->status, false));
-    else if (prefs_.scope.decoder.enabled && decoder_.running()) std::snprintf(text, sizeof text, "decoding");
+        i18n::format<TextId::DecodeEventsRecord>(text, sizeof text, i18n::Integer(long(shown->count())), i18n::Integer(long(shown->key().sequence)));
+    else if (shown) i18n::format<TextId::DecodeNoneStatus>(text, sizeof text, decoding::TableText::statusWord(shown->status, false));
+    else if (prefs_.scope.decoder.enabled && decoder_.running()) i18n::copy(text, sizeof text, TextId::DecodeDecoding);
     decoderEditor_.result(text);
     baudHintText(text, sizeof text);
     decoderEditor_.baudHint(text);
@@ -145,7 +148,7 @@ void ApplicationController::jumpToEvent(uint32_t now) {
     if (!shown || decoderRow_ >= shown->count()) return;
     scope::FrameLease held;
     if (!data_.scopeHeld() || !data_.acquireScope(held) || !decoder_.shows(held.view().metadata())) {
-        view_.notify(Tooltip::Unavailable, "RAW UNAVAILABLE: Jump needs the decoded record held", now);
+        view_.notify(Tooltip::Unavailable, tr(TextId::MsgRawUnavailableJumpNeedsTheDecodedRecord), now);
         return;
     }
     const auto &m = held.view().metadata();
@@ -239,7 +242,7 @@ void ApplicationController::showDecoder(uint32_t now) {
     decoding::TableText::info(decoder_.settings(), shown, decoder_.decoding(), counters, info);
     ui::DecodeTable::Content table;
     table.set = shown; table.sets = &results; table.revision = results.revision(); table.selected = decoderRow_;
-    table.empty = decoding::TableText::empty(shown, decoder_.running());
+    table.empty = tr(decoding::TableText::empty(shown, decoder_.running()));
     table.settings = &decoder_.settings(); table.detail = decoderDetail_; table.detailLine = decoderLine_;
     view_.decoderResults(table, info, view_.traceDrawn() ? shown : nullptr);
 }

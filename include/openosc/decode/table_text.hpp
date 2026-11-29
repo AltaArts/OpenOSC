@@ -1,5 +1,6 @@
 #pragma once
 #include "openosc/decode/result.hpp"
+#include "openosc/i18n/text_id.hpp"
 
 namespace openosc::decoding {
 // The decoder's texts (plan §4.2, §4.3), all fixed width in openosc_mono_12 (every glyph the same
@@ -59,7 +60,7 @@ public:
     static void info(const Settings &settings, const ResultSet *shown, const ResultSet *building, const Counters &counters,
                      Line &out);
     // The empty table's line: why there is no event (no record yet, its status, or none in it).
-    static const char *empty(const ResultSet *shown, bool decoding);
+    static i18n::TextId empty(const ResultSet *shown, bool decoding); // Why the table has no event (the UI says it, localized).
     // A published result's state in the info line's word ("SOURCE OFF", brief "SRC OFF"; WAIT for one
     // not decoded yet or cancelled), "" for Done: also Save CSV's value when there is nothing to save.
     static const char *statusWord(DecodeStatus status, bool brief);

@@ -58,6 +58,7 @@ public:
     unsigned index(unsigned row) const;
     void open(unsigned row); // The group holding `row`.
     const char *section() const;
+    static TextId groupId(unsigned group);
     static const char *groupName(unsigned group);
     Options options;
     int32_t savedPanPpb = 0; // An edit's exact pan (DisplayProperties: the list is rebuilt per key).
@@ -66,6 +67,7 @@ public:
     ChannelView view; // Swap CH1/CH2: rows and choices name each input by its on-screen number.
     // One row (Row) as a property: what it is, its name and value, its options, its steps.
     ui::PropertyKind kind(unsigned row) const;
+    TextId nameId(unsigned row) const; // Count: a channel's row, or MATH (name()).
     void name(unsigned row, char *output, size_t capacity) const;
     void value(unsigned row, char *output, size_t capacity) const;
     unsigned choices(unsigned row) const;

@@ -1,4 +1,5 @@
 #include "openosc/application/shutdown_sequence.hpp"
+#include "openosc/i18n/text.hpp"
 
 namespace openosc {
 namespace {
@@ -47,7 +48,7 @@ void ShutdownSequence::save(uint32_t now, Steps &steps) {
     if (!steps.savePreferences()) problems_ |= SettingsNotSaved;
     if (action_ == ShutdownAction::Restart && (problems_ & RestartBlocking)) { refuse(steps, false); return; }
     steps.stopInstruments();
-    steps.notice("Finishing files...");
+    steps.notice(tr(TextId::MsgFinishingFiles));
     phase_ = Phase::Finishing; deadline_ = now + FinishMs;
 }
 void ShutdownSequence::store(uint32_t now, Steps &steps) {
@@ -65,20 +66,20 @@ void ShutdownSequence::store(uint32_t now, Steps &steps) {
 void ShutdownSequence::refuse(Steps &steps, bool stopped) {
     phase_ = Phase::Idle;
     const bool resumed = !stopped || steps.resume();
-    steps.notice(!resumed ? "Hardware stop failed; restart required" : summary(action_, problems_));
+    steps.notice(!resumed ? tr(TextId::MsgHardwareStopFailedRestartRequired) : summary(action_, problems_));
 }
 const char *ShutdownSequence::summary(ShutdownAction action, uint32_t problems) {
     if (!problems) return nullptr;
     if (action == ShutdownAction::Restart) {
-        if (problems & (ThemeNotSaved | SettingsNotSaved)) return "Restart refused: settings not saved; power off or Recovery";
-        return "Restart refused: storage not finished; power off or Recovery";
+        if (problems & (ThemeNotSaved | SettingsNotSaved)) return tr(TextId::MsgRestartRefusedSettingsNotSavedPowerOff);
+        return tr(TextId::MsgRestartRefusedStorageNotFinishedPowerOff);
     }
     const bool recovery = action == ShutdownAction::Recovery;
     if (problems & (ThemeNotSaved | SettingsNotSaved))
-        return recovery ? "Settings not saved; opening Recovery" : "Settings not saved; powering off";
+        return recovery ? tr(TextId::MsgSettingsNotSavedOpeningRecovery) : tr(TextId::MsgSettingsNotSavedPoweringOff);
     if (problems & (StorageNotFinished | AddressingNotRestored))
-        return recovery ? "Storage not finished; opening Recovery" : "Storage not finished; powering off";
-    if (problems & FilesCancelled) return recovery ? "Recording cancelled; opening Recovery" : "Recording cancelled; powering off";
-    return recovery ? "Screenshot not finished; opening Recovery" : "Screenshot not finished; powering off";
+        return recovery ? tr(TextId::MsgStorageNotFinishedOpeningRecovery) : tr(TextId::MsgStorageNotFinishedPoweringOff);
+    if (problems & FilesCancelled) return recovery ? tr(TextId::MsgRecordingCancelledOpeningRecovery) : tr(TextId::MsgRecordingCancelledPoweringOff);
+    return recovery ? tr(TextId::MsgScreenshotNotFinishedOpeningRecovery) : tr(TextId::MsgScreenshotNotFinishedPoweringOff);
 }
 } // namespace openosc

@@ -1,4 +1,7 @@
 #include "openosc/ui/components/bode_view.hpp"
+#include "openosc/ui/components/text_fit.hpp"
+#include "openosc/i18n/utf8.hpp"
+#include "openosc/i18n/text.hpp"
 #include "openosc/generator/capabilities.hpp"
 #include "openosc/acquisition/ranges.hpp"
 #include "openosc/ui/components/elements.hpp"
@@ -35,10 +38,18 @@ void text(lv_layer_t *layer, const char *s, int x, int y, int width, uint32_t co
     d.font = Elements::font(12);
     d.color = lv_color_hex(color);
     d.text = s; d.text_local = 1; d.align = align;
+    TextDiagnostics::drawn("BodeView", s, d.font, width);
     lv_area_t a{lv_coord_t(x), lv_coord_t(y), lv_coord_t(x + width - 1), lv_coord_t(y + 13)};
     lv_draw_label(layer, &d, &a);
 }
 int width(const char *s) { return Elements::textWidth(s, 12); }
+// The longest version of a localized label (Full, Short, Compact) that fits `room` in ui_12.
+const char *fitting(TextId id, int room) {
+    const auto candidates = TextCandidates::of(id);
+    for (unsigned i = 0; i < candidates.count; ++i)
+        if (width(candidates.text[i]) <= room) return candidates.text[i];
+    return candidates.text[candidates.count - 1];
+}
 void line(lv_layer_t *layer, int x1, int y1, int x2, int y2, uint32_t color, int width = 1) {
     lv_draw_line_dsc_t d;
     lv_draw_line_dsc_init(&d);
@@ -76,19 +87,18 @@ void perDivision(unsigned range, char *out, size_t capacity) { // Exact: the tab
 }
 } // namespace
 
-const char *BodeView::reason(uint16_t f) {
-    return f & Point::ClipCh1 ? "CH1 clipped" : f & Point::ClipCh2 ? "CH2 clipped" : f & Point::WeakCh1 ? "no CH1 reference"
-        : f & Point::Alias ? "above Nyquist" : f & Point::FewCycles ? "too few cycles" : f & Point::Uncalibrated ? "uncalibrated"
-        : f & Point::NoFrame ? "no capture" : f & Point::NoTone ? "no tone" : "incomplete record";
+// Why a point is invalid: in the readout (Full) and, shorter, in the table's note column (Compact).
+TextId BodeView::reasonId(uint16_t f) {
+    using T = TextId;
+    return f & Point::ClipCh1 ? T::BodeClipCh1 : f & Point::ClipCh2 ? T::BodeClipCh2 : f & Point::WeakCh1 ? T::BodeNoReference
+        : f & Point::Alias ? T::BodeAboveNyquist : f & Point::FewCycles ? T::BodeFewCycles : f & Point::Uncalibrated ? T::BodeUncalibrated
+        : f & Point::NoFrame ? T::BodeNoCapture : f & Point::NoTone ? T::BodeNoTone : T::BodeIncomplete;
 }
-const char *BodeView::note(uint16_t f) {
-    return f & Point::ClipCh1 ? "CH1 clip" : f & Point::ClipCh2 ? "CH2 clip" : f & Point::WeakCh1 ? "no ref"
-        : f & Point::Alias ? "alias" : f & Point::FewCycles ? "few cyc" : f & Point::Uncalibrated ? "no cal"
-        : f & Point::NoFrame ? "no rec" : f & Point::NoTone ? "no tone" : "short rec";
-}
+const char *BodeView::reason(uint16_t f) { return tr(reasonId(f)); }
+const char *BodeView::note(uint16_t f) { return tr(reasonId(f), i18n::Variant::Compact); }
 const char *BodeView::driveName(BodeDrive drive) {
-    static constexpr const char *Names[] = {"From GEN", "Dedicated", "Low", "High", "Custom"};
-    return unsigned(drive) < 5 ? Names[unsigned(drive)] : "";
+    static constexpr TextId Names[] = {TextId::BodeFromGenerator, TextId::LevelDedicated, TextId::LevelLow, TextId::LevelHigh, TextId::LevelCustom};
+    return unsigned(drive) < 5 ? tr(Names[unsigned(drive)]) : "";
 }
 int BodeView::x(double hz, double startHz, double stopHz) {
     if (!(hz > 0) || !(stopHz > startHz) || !(startHz > 0)) return Left;
@@ -141,8 +151,8 @@ void BodeView::header(lv_layer_t *layer) const {
     int x = Margin;
     text(layer, "CH2/CH1", x, y, 60, muted_); x += width("CH2/CH1") + 8;
     const bool plot = !d.results && !d.cursor.table; // The plot names only the graphs it shows.
-    if (!plot || showsGain(d.graphs)) { text(layer, "gain dB", x, y, 60, gain_); x += width("gain dB") + 8; }
-    char phase[16]; std::snprintf(phase, sizeof phase, "phase %s", Degree);
+    if (!plot || showsGain(d.graphs)) { text(layer, tr(TextId::BodeHeaderGain), x, y, 60, gain_); x += width(tr(TextId::BodeHeaderGain)) + 8; }
+    char phase[32]; i18n::format<TextId::BodeHeaderPhase>(phase, sizeof phase, Degree);
     if (!plot || showsPhase(d.graphs)) text(layer, phase, x, y, 60, phase_);
     text(layer, d.status, Width - Margin - 130, y, 130, accent_, LV_TEXT_ALIGN_RIGHT);
     if (d.running && d.count) {
@@ -159,33 +169,35 @@ void BodeView::readout(lv_layer_t *layer, int y) const {
     text(layer, letter, Margin, y, 10, accent_);
     const int x = Margin + 12, room = Width - Margin - x;
     if (!d.points || d.cursor.point >= d.measured) {
-        text(layer, d.running ? "Measuring the first point" : "No points: F1 Run", x, y, room, muted_);
+        text(layer, tr(d.running ? TextId::BodeMeasuringFirst : TextId::BodeNoPoints), x, y, room, muted_);
         return;
     }
     const auto &p = d.points[d.cursor.point];
-    char f[16], g[12], ph[12], s[72];
+    char f[16], g[12], ph[12], s[128];
     frequency(p.frequencyHz, f, sizeof f);
-    if (!p.valid()) std::snprintf(s, sizeof s, "#%u  %s  invalid: %s", d.cursor.point + 1, f, reason(p.flags));
+    const i18n::Integer index{long(d.cursor.point + 1)};
+    if (!p.valid()) i18n::format<TextId::BodePointInvalid>(s, sizeof s, index, f, reason(p.flags));
     else {
         Decimal::fixed(p.gainDb, 2, g, sizeof g);
         if (p.phased()) {
             Decimal::fixed(p.phaseDeg, 1, ph, sizeof ph);
             std::snprintf(s, sizeof s, "#%u  %s  %s dB  %s%s", d.cursor.point + 1, f, g, ph, Degree);
-        } else std::snprintf(s, sizeof s, "#%u  %s  %s dB  phase %s  low CH2", d.cursor.point + 1, f, g, NoValue);
+        } else i18n::format<TextId::BodePointWeak>(s, sizeof s, index, f, g, NoValue);
     }
     text(layer, s, x, y, room, foreground_);
     static constexpr const char *Phases[] = {"0\xc2\xb0", "\xc2\xb1" "180\xc2\xb0"};
-    char right[24] = "";
+    char right[48] = "";
     uint32_t color = phase_;
     if (d.cursor.marker != Markers::None) {
         const unsigned k = d.cursor.marker % (Markers::Named + 1);
         const auto names = BodeNames::of(d.points, d.measured, d.markers); // The plot's and the table's names (#137).
-        if (k == Markers::Peak) std::snprintf(right, sizeof right, "%s%s", names.centre, !names.twoSided ? "" : d.markers.notch ? " notch" : " peak");
+        if (k == Markers::Peak && names.twoSided) i18n::format<TextId::BodeCentreKind>(right, sizeof right, names.centre, tr(d.markers.notch ? TextId::BodeNotchWord : TextId::BodePeakWord));
+        else if (k == Markers::Peak) std::snprintf(right, sizeof right, "%s", names.centre);
         else if (k == Markers::Lower || k == Markers::Upper) std::snprintf(right, sizeof right, "-3 dB %s", k == Markers::Lower ? names.lower : names.upper);
         else if (k >= Markers::Phase0) std::snprintf(right, sizeof right, "%s", Phases[k - Markers::Phase0]);
         color = accent_;
     }
-    else if (p.valid() && (p.flags & Point::Partial)) { std::snprintf(right, sizeof right, "fewer averages"); color = muted_; }
+    else if (p.valid() && (p.flags & Point::Partial)) { i18n::copy(right, sizeof right, TextId::BodeFewerAverages); color = muted_; }
     else if (p.valid() && p.ch1Vpp > 0) {
         char v[16]; plot::Format::quantity(p.ch1Vpp, "Vpp", v, sizeof v, 3);
         std::snprintf(right, sizeof right, "CH1 %s", v);
@@ -425,7 +437,7 @@ const char *BodeView::rowNote(const scope::BodePoint &p, unsigned i, const scope
                             : Phases[k - Markers::Phase0];
             std::snprintf(b + used, size - used, "%s%s", used ? " " : "", tag);
         }
-    const char *state = !p.phased() ? "low CH2" : (p.flags & Point::Partial) ? "part avg" : "";
+    const char *state = !p.phased() ? tr(TextId::BodeLowCh2) : (p.flags & Point::Partial) ? tr(TextId::BodePartialAverage) : "";
     if (!b[0]) return state;
     // A notch's f0 is often a weak CH2 (GitHub #136): both, where they fit the column ("f0 low CH2").
     const size_t used = std::strlen(b);
@@ -437,7 +449,7 @@ const char *BodeView::rowNote(const scope::BodePoint &p, unsigned i, const scope
 }
 BodeNames BodeNames::of(const scope::BodePoint *points, unsigned measured, const scope::BodeMarkers &m) {
     BodeNames n;
-    n.centre = m.notch ? "Notch" : "Peak";
+    n.centre = tr(m.notch ? TextId::BodeNotch : TextId::BodePeak);
     const unsigned c = m.peak;
     if (!points || c >= measured || !points[c].valid()) return n;
     const bool lower = m.lower < measured, upper = m.upper < measured;
@@ -477,15 +489,15 @@ void BodeView::table(lv_layer_t *layer) const {
     const auto cell = [&](const Column &c, const char *s, int y, uint32_t color) { text(layer, s, c.x, y, c.width, color, c.align); };
     char a[24], b[32];
     const int head = y0 + RowB;
-    cell(Index, "#", head, muted_); cell(Frequency, "Frequency", head, muted_); cell(Gain, "Gain dB", head, muted_);
-    std::snprintf(a, sizeof a, "Phase %s", Degree); cell(Phase, a, head, muted_);
+    cell(Index, "#", head, muted_); cell(Frequency, tr(TextId::Frequency), head, muted_); cell(Gain, tr(TextId::BodeTableGain), head, muted_);
+    i18n::format<TextId::BodeTablePhase>(a, sizeof a, Degree); cell(Phase, a, head, muted_);
     const unsigned pages = (d.measured + PageRows - 1) / PageRows, first = d.cursor.firstRow();
     if (pages > 1) {
         std::snprintf(a, sizeof a, "%u/%u", first / PageRows + 1, pages);
         text(layer, a, Note.x, head, Note.width, muted_, LV_TEXT_ALIGN_RIGHT);
     }
     if (!d.points || !d.measured)
-        text(layer, d.running ? "Measuring the first point" : "No points: F1 Run", Margin, y0 + TableTop, Width - 2 * Margin, muted_);
+        text(layer, tr(d.running ? TextId::BodeMeasuringFirst : TextId::BodeNoPoints), Margin, y0 + TableTop, Width - 2 * Margin, muted_);
     for (unsigned r = 0; r < PageRows && d.points && first + r < d.measured; ++r) {
         const unsigned i = first + r;
         const auto &p = d.points[i];
@@ -509,85 +521,90 @@ void BodeView::results(lv_layer_t *layer) const {
     const auto &d = data_;
     const auto *r = d.analysis;
     int y = Top + RowB;
-    char value[24], where[24], f[16];
+    char value[24], where[48], f[16];
+    constexpr int LabelWidth = 100;
     const auto row = [&](const char *label, const char *v, const char *at) {
-        text(layer, label, Margin, y, 100, muted_);
+        text(layer, label, Margin, y, LabelWidth, muted_);
         text(layer, v, 108, y, 96, foreground_);
         if (at[0]) text(layer, at, 206, y, Width - Margin - 206, muted_);
         y += Line;
     };
     const bool any = r && r->peak;
-    if (any) { Decimal::fixed(r->peakDb, 2, f, sizeof f); std::snprintf(value, sizeof value, "%s dB", f); frequency(r->peakHz, f, sizeof f); std::snprintf(where, sizeof where, "at %s", f); }
+    if (any) { Decimal::fixed(r->peakDb, 2, f, sizeof f); std::snprintf(value, sizeof value, "%s dB", f); frequency(r->peakHz, f, sizeof f); i18n::format<TextId::BodeAt>(where, sizeof where, f); }
     else { std::snprintf(value, sizeof value, "%s", NoValue); where[0] = 0; }
     const bool notch = any && r->notch;
     // The markers' names as the plot and the table give them (BodeNames, GitHub #137).
     const auto names = BodeNames::of(d.points, d.measured, d.markers);
-    char label[24];
-    std::snprintf(label, sizeof label, "%s%s gain", names.twoSided ? "f0 " : "", notch ? "Notch" : "Peak");
+    char label[48];
+    if (names.twoSided) i18n::format<TextId::BodeCentreGainF0>(label, sizeof label, tr(notch ? TextId::BodeNotch : TextId::BodePeak));
+    else i18n::format<TextId::BodeCentreGain>(label, sizeof label, tr(notch ? TextId::BodeNotch : TextId::BodePeak));
     row(label, value, where);
-    const auto cutoff = [&](const scope::BodeCrossing *crossing, const char *tag, const char *missing) {
+    const auto cutoff = [&](const scope::BodeCrossing *crossing, const char *tag, TextId missing) {
         if (crossing && crossing->found) {
             std::snprintf(label, sizeof label, "-3 dB %s", tag);
             frequency(crossing->hz, value, sizeof value);
             row(label, value, "");
-        } else row(missing, NoValue, "");
+        } else row(fitting(missing, LabelWidth), NoValue, "");
     };
-    cutoff(any ? &r->lower : nullptr, names.lower, "-3 dB low");
-    cutoff(any ? &r->upper : nullptr, names.upper, "-3 dB high");
+    cutoff(any ? &r->lower : nullptr, names.lower, TextId::BodeCutoffLow);
+    cutoff(any ? &r->upper : nullptr, names.upper, TextId::BodeCutoffHigh);
     if (any && r->bandwidth) frequency(r->bandwidthHz, value, sizeof value); else std::snprintf(value, sizeof value, "%s", NoValue);
-    row(notch ? "Notch width" : "Bandwidth", value, "");
+    row(fitting(notch ? TextId::BodeNotchWidth : TextId::BodeBandwidth, LabelWidth), value, "");
     const auto margin = [&](const char *label, const scope::BodeCrossing *c, const char *unit, unsigned decimals) {
         if (c && c->found) {
             signedFixed(c->value, decimals, f, sizeof f); std::snprintf(value, sizeof value, "%s%s", f, unit);
-            frequency(c->hz, f, sizeof f); std::snprintf(where, sizeof where, "at %s", f);
+            frequency(c->hz, f, sizeof f); i18n::format<TextId::BodeAt>(where, sizeof where, f);
         } else { std::snprintf(value, sizeof value, "%s", NoValue); where[0] = 0; }
         row(label, value, where);
     };
-    margin("Gain margin", r ? &r->gainMargin : nullptr, " dB", 2);
-    margin("Phase margin", r ? &r->phaseMargin : nullptr, Degree, 1);
+    margin(fitting(TextId::BodeGainMargin, LabelWidth), r ? &r->gainMargin : nullptr, " dB", 2);
+    margin(fitting(TextId::BodePhaseMargin, LabelWidth), r ? &r->phaseMargin : nullptr, Degree, 1);
     line(layer, 0, y + 1, Width - 1, y + 1, grid_);
     runLines(layer, y + 4);
 }
 // The run as it ran (its range, density, settle, averages and drive) and the rules of the results.
 void BodeView::runLines(lv_layer_t *layer, int y) const {
     const auto &d = data_;
-    char s[72], a[16], b[16];
+    char s[128], a[16], b[16];
     if (d.run && d.count) {
         frequency(d.startHz, a, sizeof a); frequency(d.stopHz, b, sizeof b);
-        std::snprintf(s, sizeof s, "Run %s-%s, %u/dec, settle %u ms, avg %u", a, b, unsigned(d.run->pointsPerDecade),
-                      unsigned(d.run->settleMs), unsigned(d.run->averages));
-    } else std::snprintf(s, sizeof s, "No run yet: F1 Run");
+        i18n::format<TextId::BodeRunLine>(s, sizeof s, a, b, i18n::Integer(long(d.run->pointsPerDecade)), i18n::Integer(long(d.run->settleMs)));
+        size_t used = std::strlen(s);
+        char averages[32];
+        i18n::format<TextId::BodeRunAverages>(averages, sizeof averages, i18n::Integer(long(d.run->averages)));
+        utf8::append(s, sizeof s, used, averages, std::strlen(averages));
+    } else i18n::copy(s, sizeof s, TextId::BodeNoRun);
     text(layer, s, Margin, y, Width - 2 * Margin, muted_);
     if (d.excitation && d.count && !generator::Capabilities::Levels) { // ZT706S: the module's amplitude, no codes.
         char amplitude[16];
         generator::LevelText::name(*d.excitation, amplitude, sizeof amplitude);
-        std::snprintf(s, sizeof s, "Drive from GEN: sine, %s (module nominal)", amplitude);
+        i18n::format<TextId::BodeDriveModule>(s, sizeof s, amplitude);
         text(layer, s, Margin, y + Line, Width - 2 * Margin, muted_);
     } else if (d.excitation && d.count) {
         const auto &e = *d.excitation;
-        const char *level = generator::Levels::Names[unsigned(e.level) % 4];
-        if (e.level == generator::Level::Custom) std::snprintf(s, sizeof s, "Drive %s: sine, DAC codes %u-%u", driveName(d.drive), e.minimumCode, e.maximumCode);
-        else if (d.drive == BodeDrive::FromGen) std::snprintf(s, sizeof s, "Drive from GEN: sine, %s level", level);
-        else std::snprintf(s, sizeof s, "Drive: sine, %s level", level);
+        const char *level = tr(generator::Levels::Texts[unsigned(e.level) % 4]);
+        if (e.level == generator::Level::Custom)
+            i18n::format<TextId::BodeDriveCustom>(s, sizeof s, driveName(d.drive), i18n::Integer(long(e.minimumCode)), i18n::Integer(long(e.maximumCode)));
+        else if (d.drive == BodeDrive::FromGen) i18n::format<TextId::BodeDriveGeneratorLevel>(s, sizeof s, level);
+        else i18n::format<TextId::BodeDriveLevel>(s, sizeof s, level);
         text(layer, s, Margin, y + Line, Width - 2 * Margin, muted_);
     }
     const bool notch = d.analysis && d.analysis->peak && d.analysis->notch;
-    text(layer, notch ? "-3 dB: each side's passband, from the notch" : "-3 dB: nearest each side of the peak", Margin,
-         y + 2 * Line, Width - 2 * Margin, muted_);
-    text(layer, "Margins: the smallest; -- none qualifies", Margin, y + 3 * Line, Width - 2 * Margin, muted_);
+    text(layer, tr(notch ? TextId::BodeRuleNotch : TextId::BodeRulePeak), Margin, y + 2 * Line, Width - 2 * Margin, muted_);
+    text(layer, tr(TextId::BodeRuleMargins), Margin, y + 3 * Line, Width - 2 * Margin, muted_);
 }
 // The selected point's stimulus and output (Vpp), or why it has none; its V/div on the right.
 void BodeView::footer(lv_layer_t *layer, int y) const {
     const auto &d = data_;
     if (!d.points || d.cursor.point >= d.measured) return;
     const auto &p = d.points[d.cursor.point];
-    char s[56], ranges[32], one[12], two[12];
+    char s[96], ranges[32], one[12], two[12];
     if (p.valid() && p.ch1Vpp > 0) {
         plot::Format::quantity(p.ch1Vpp, "Vpp", one, sizeof one, 3);
         plot::Format::quantity(p.ch1Vpp * std::pow(10.0, p.gainDb / 20), "Vpp", two, sizeof two, 3);
         std::snprintf(s, sizeof s, "CH1 %s  CH2 %s", one, two);
     } else if (p.valid()) std::snprintf(s, sizeof s, "#%u", d.cursor.point + 1);
-    else std::snprintf(s, sizeof s, "#%u invalid: %s", d.cursor.point + 1, reason(p.flags));
+    else i18n::format<TextId::BodeIndexInvalid>(s, sizeof s, i18n::Integer(long(d.cursor.point + 1)), reason(p.flags));
     text(layer, s, Margin, y, Width - 2 * Margin, foreground_);
     perDivision(p.range[0], one, sizeof one); perDivision(p.range[1], two, sizeof two);
     std::snprintf(ranges, sizeof ranges, "%s | %s /div", one, two);

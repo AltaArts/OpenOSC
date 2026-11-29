@@ -27,7 +27,9 @@ private:
     void cards();  // The screen's own four cards (Main).
     generator::Snapshot snapshot_;
     SoftKeys keys_;
-    char shape_[16] = "--", frequency_[32] = "--", params_[24] = "Fixed", unit_[8] = "";
+    TextRef shape() const { return shown_ ? TextRef(shape_) : TextRef("--"); } // The card's shape: its short name.
+    TextId shape_ = TextId::Count;
+    char frequency_[32] = "--", params_[48] = "", unit_[8] = "";
     bool shown_ = false; // snapshot_ holds an update: activate() shows it rather than placeholders.
 };
 } // namespace openosc::ui

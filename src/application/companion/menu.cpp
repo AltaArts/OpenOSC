@@ -1,4 +1,6 @@
 #include "openosc/companion/link.hpp"
+#include "openosc/i18n/utf8.hpp"
+#include "openosc/i18n/text.hpp"
 #include "openosc/companion/wifi_power.hpp"
 #if defined(__arm__)
 #include "openosc/application/controller.hpp"
@@ -28,13 +30,13 @@ public:
     enum PasswordRow { Character, AddCharacter, DeleteCharacter, Connect, PasswordCount };
 
     const char *title() const override {
-        return page == Page::Main ? "WIRELESS MODULE" : page == Page::Scan ? "WI-FI NETWORKS" : "WI-FI PASSWORD";
+        return page == Page::Main ? tr(TextId::MsgWirelessModule) : page == Page::Scan ? tr(TextId::MsgWiFiNetworks) : tr(TextId::MsgWiFiPassword);
     }
     const char *notice() const override {
-        if (page == Page::Password) return "Choose and add each character";
-        if (page == Page::Scan) return link().scanning() ? "Scanning..." : "Select a network";
+        if (page == Page::Password) return tr(TextId::MsgChooseAndAddEachCharacter);
+        if (page == Page::Scan) return link().scanning() ? tr(TextId::MsgScanning) : tr(TextId::MsgSelectANetwork);
         if (link().notice()) return link().notice();
-        return link().state() == Link::State::On ? nullptr : "Disconnect SWD debugger before enabling";
+        return link().state() == Link::State::On ? nullptr : tr(TextId::MsgDisconnectSwdDebuggerBeforeEnabling);
     }
     unsigned count() const override {
         if (page == Page::Main) return unsigned(MainCount) - (showDevelopment_ ? 0U : 2U);
@@ -61,58 +63,60 @@ public:
         default: return PropertyKind::Info;
         }
     }
+    TextId nameId(unsigned row) const override {
+        using T = TextId;
+        static constexpr T names[] = {T::CompanionPower, T::CompanionWirelessSwd, T::CompanionWifiMode, T::CompanionTxPower,
+            T::CompanionFindNetworks, T::CompanionWifiScpi, T::CompanionBluetooth, T::CompanionSleepIdle, T::CompanionSyncTime,
+            T::CompanionUtc, T::CompanionNetwork, T::CompanionAddress, T::CompanionApPassword, T::CompanionBlePin, T::CompanionDevelopment};
+        static constexpr T actions[] = {T::CompanionCharacter, T::CompanionAddCharacter, T::CompanionDeleteLast, T::CompanionConnect};
+        if (page == Page::Main) return row < count() ? names[mainRow(row)] : T::Count;
+        if (page == Page::Scan) return row ? T::Count : T::MsgScanAgain; // A network's own name: name().
+        return row < PasswordCount ? actions[row] : T::Count;
+    }
     void name(unsigned row, char *out, size_t size) const override {
-        static constexpr const char *names[] = {"Power", "Wireless SWD", "Wi-Fi mode", "Wi-Fi TX power",
-            "Find Wi-Fi networks", "Wi-Fi SCPI", "Bluetooth LE", "Sleep when idle", "Sync time", "UTC", "Network",
-            "IPv4 address", "AP password", "BLE PIN", "Development Mode"};
-        const char *name = "";
-        if (page == Page::Main) name = row < count() ? names[mainRow(row)] : "";
-        else if (page == Page::Scan) {
-            if (!row) name = "Scan again";
-            else if (const auto *n = link().network(row - 1)) name = n->ssid;
-        } else {
-            static constexpr const char *actions[] = {"Character", "Add character", "Delete last", "Connect"};
-            name = row < PasswordCount ? actions[row] : "";
-        }
-        std::snprintf(out, size, "%s", name);
+        const auto *n = page == Page::Scan && row ? link().network(row - 1) : nullptr;
+        if (n) utf8::copy(out, size, n->ssid);
+        else PropertyList::name(row, out, size);
     }
     void value(unsigned row, char *out, size_t size) const override {
         if (size) out[0] = '\0';
         if (page == Page::Scan) {
             if (const auto *n = row ? link().network(row - 1) : nullptr)
-                std::snprintf(out, size, "%s %d dBm", n->secure ? "Secured" : "Open", int(n->signal));
+                i18n::format<TextId::CompanionNetworkSignal>(out, size, tr(n->secure ? TextId::CompanionSecured : TextId::CompanionOpen),
+                                                             i18n::Integer(n->signal));
             return;
         }
         if (page == Page::Password) {
             if (row == Character) std::snprintf(out, size, "%c", char(character));
-            if (row == AddCharacter) std::snprintf(out, size, "%u chars", unsigned(length));
+            if (row == AddCharacter) i18n::format<TextId::CompanionCharacters>(out, size, i18n::Integer(long(length)));
             return;
         }
         const auto &status = link().status();
         const auto item = mainRow(row);
         if (item == Power) {
-            static constexpr const char *states[] = {"Off", "Starting", "On", "Stopping", "No reply", "SWD"};
-            std::snprintf(out, size, "%s", link().waitingForCapture() ? "Waiting for capture" : states[unsigned(link().state())]);
+            static constexpr TextId states[] = {TextId::Off, TextId::CompanionStarting, TextId::On, TextId::CompanionStopping,
+                                                TextId::CompanionNoReply, TextId::CompanionSwd};
+            i18n::copy(out, size, link().waitingForCapture() ? TextId::CompanionWaitingCapture : states[unsigned(link().state()) % 6]);
         } else if (item == Utc) {
             const uint32_t utc = link().time(now);
             if (utc) std::snprintf(out, size, "%02lu:%02lu:%02lu", (unsigned long)(utc / 3600 % 24),
                                   (unsigned long)(utc / 60 % 60), (unsigned long)(utc % 60));
-            else std::snprintf(out, size, "Unsynced");
+            else i18n::copy(out, size, TextId::CompanionUnsynced);
         } else if (link().state() == Link::State::On || link().state() == Link::State::Debug) {
             switch (item) {
             case Network: std::snprintf(out, size, "%s", status.ssid); break;
             case Address:
                 if (status.ip) std::snprintf(out, size, "%u.%u.%u.%u", unsigned(status.ip >> 24),
                     unsigned(status.ip >> 16 & 255), unsigned(status.ip >> 8 & 255), unsigned(status.ip & 255));
-                else std::snprintf(out, size, "%s", status.flags & Flag::Joining ? "Connecting" : "Offline");
+                else i18n::copy(out, size, status.flags & Flag::Joining ? TextId::CompanionConnecting : TextId::CompanionOffline);
                 break;
             case ApPassword: std::snprintf(out, size, "%s", status.apPassword); break;
             case TxPower:
-                if (!(status.flags & Flag::WifiSettings)) std::snprintf(out, size, "Update ESP");
+                if (!(status.flags & Flag::WifiSettings)) i18n::copy(out, size, TextId::CompanionUpdateEsp);
                 else PropertyList::value(row, out, size);
                 break;
             case Development:
-                if (!status.developmentAvailable) std::snprintf(out, size, "Update ESP");
+                if (!status.developmentAvailable) i18n::copy(out, size, TextId::CompanionUpdateEsp);
                 else PropertyList::value(row, out, size);
                 break;
             case Pin:
@@ -143,14 +147,14 @@ public:
     void optionName(unsigned row, unsigned index, char *out, size_t size) const override {
         const auto item = mainRow(row);
         if (item == Wifi) {
-            static constexpr const char *modes[] = {"Off", "Station", "Access point"};
-            std::snprintf(out, size, "%s", index < std::size(WifiModes) ? modes[unsigned(WifiModes[index])] : "");
+            static constexpr TextId modes[] = {TextId::Off, TextId::CompanionStation, TextId::CompanionAccessPoint};
+            i18n::copy(out, size, index < std::size(WifiModes) ? modes[unsigned(WifiModes[index]) % 3] : TextId::Count);
         } else if (item == TxPower && index < companion::WifiPowerCount) {
             std::snprintf(out, size, "%s dBm", companion::WifiPowerLevels[index].dbm);
         } else if (item == Idle && index < options(row)) {
-            if (!index) std::snprintf(out, size, "Never");
+            if (!index) i18n::copy(out, size, TextId::CompanionNever);
             else std::snprintf(out, size, "%u min", unsigned(companion::IdleMinutes[index]));
-        } else std::snprintf(out, size, "%s", index ? "On" : "Off");
+        } else i18n::copy(out, size, index ? TextId::On : TextId::Off);
     }
     bool choose(unsigned row, unsigned index) override {
         if (index >= options(row)) return false;
@@ -224,7 +228,7 @@ void ApplicationController::companionKeys(uint32_t keys, uint32_t now) {
             const auto item = menu.mainRow(row);
             if (item == Menu::Power) {
                 if (link.active() && link.status().developmentEnabled) {
-                    view_.notify(Tooltip::Unavailable, "Development Mode keeps power on", now);
+                    view_.notify(Tooltip::Unavailable, tr(TextId::MsgDevelopmentModeKeepsPowerOn), now);
                     return;
                 }
                 accepted = link.active() ? link.stop() : link.start();
@@ -258,12 +262,12 @@ void ApplicationController::companionKeys(uint32_t keys, uint32_t now) {
             if (accepted) {
                 menu.clearPassword(); menu.page = Page::Main; navigator_.reset(menu.mainIndex(Menu::Networks));
             } else if (menu.length < 8) {
-                view_.notify(Tooltip::Unavailable, "Use at least 8 characters", now);
+                view_.notify(Tooltip::Unavailable, tr(TextId::MsgUseAtLeast8Characters), now);
                 return;
             }
         }
-        if (!accepted) view_.notify(Tooltip::Unavailable, "Companion command unavailable", now);
-    } else if (result == Outcome::Refused) view_.notify(Tooltip::Unavailable, "Companion command unavailable", now);
+        if (!accepted) view_.notify(Tooltip::Unavailable, tr(TextId::MsgCompanionCommandUnavailable), now);
+    } else if (result == Outcome::Refused) view_.notify(Tooltip::Unavailable, tr(TextId::MsgCompanionCommandUnavailable), now);
     view_.properties(menu, navigator_);
 }
 void ApplicationController::serviceCompanion(uint32_t now, scpi::Engine &engine) {

@@ -1,4 +1,5 @@
 #pragma once
+#include "openosc/i18n/text.hpp"
 #include "openosc/calibration/zero_calibration.hpp"
 #include "openosc/storage/layout.hpp"
 #include "openosc/storage/filesystem.hpp"
@@ -12,7 +13,7 @@ public:
     bool load(uint16_t factoryCrc);
     bool save(const ZeroProfile &values) override;
     const ZeroProfile &values() const { return values_; }
-    const char *error() const { return error_; }
+    const char *error() const { return error_ == TextId::Count ? nullptr : tr(error_); } // In the language in force.
     bool repaired() const { return repaired_; }
     // values() are what the disk holds: the last load or a save succeeded (never after a failed read).
     bool loaded() const { return loaded_; }
@@ -22,7 +23,7 @@ private:
     Filesystem &fs_;
     ZeroProfile values_;
     uint16_t factoryCrc_=0;
-    const char *error_=nullptr;
+    TextId error_=TextId::Count;
     bool repaired_=false,loaded_=false;
 };
 } // namespace openosc::calibration

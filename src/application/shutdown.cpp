@@ -1,4 +1,5 @@
 #include "openosc/application/controller.hpp"
+#include "openosc/i18n/text.hpp"
 #include "openosc/application/decode_csv_file.hpp"
 #include "openosc/application/bode_csv_file.hpp"
 #include "openosc/platform/board.hpp"
@@ -27,8 +28,7 @@ void ApplicationController::shutdownNotice(const char *text, uint32_t now) {
 // The controller's side of ShutdownSequence: what each step does on this instrument.
 class ApplicationController::ShutdownSteps final : public ShutdownSequence::Steps {
 public:
-    static constexpr const char *DecodeCsvShutdown = "DECODE CSV CANCELLED: SHUTDOWN";
-    static constexpr const char *BodeCsvShutdown = "FRA CSV CANCELLED: SHUTDOWN";
+    static constexpr TextId DecodeCsvShutdown = TextId::DecodeCsvCancelledShutdown, BodeCsvShutdown = TextId::BodeCsvCancelledShutdown;
     explicit ShutdownSteps(ApplicationController &a) : a_(a) {}
     // Every background file user ends before the saves and the unmount: an unfinished decoded or FRA CSV
     // is closed and its .TMP removed now (its export ended), so nothing writes the volume after it.
@@ -111,8 +111,8 @@ bool ApplicationController::ShutdownSteps::resume() {
     switch (result.guard) {
     case RefusedRestart::Guard::Untouched: break;
     case RefusedRestart::Guard::Armed: a_.guardConfirmation_.armed(Board::milliseconds()); break;
-    case RefusedRestart::Guard::Safe: a_.guardNotice_ = "Restart refused; 360 MHz guard unavailable: 200 MHz active"; break;
-    case RefusedRestart::Guard::SafeFailed: a_.guardNotice_ = "Restart refused; clock failure: running on HSI, restart"; break;
+    case RefusedRestart::Guard::Safe: a_.guardNotice_ = tr(TextId::MsgRestartRefused360MhzGuardUnavailable200); break;
+    case RefusedRestart::Guard::SafeFailed: a_.guardNotice_ = tr(TextId::MsgRestartRefusedClockFailureRunningOnHsi); break;
     }
     a_.panel_ = Panel::None;
     if (a_.uiReady_) a_.view_.measurement(a_.state_);

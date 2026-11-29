@@ -1,16 +1,17 @@
 #include "openosc/ui/components/meter_style.hpp"
+#include "openosc/i18n/text.hpp"
 #include "openosc/ui/components/elements.hpp"
 #include "openosc/ui/fonts.hpp"
 #include <cstring>
 
 namespace openosc::ui {
-const char *MeterStyles::faceName(unsigned face) {
-    static constexpr const char *names[] = {"IBM", "Mono", "Segment"};
-    return names[face < Faces ? face : unsigned(Ibm)];
+const char *MeterStyles::faceName(unsigned face) { // The typefaces' own names, and the segment display's.
+    static constexpr TextId names[] = {TextId::FaceIbm, TextId::FaceMono, TextId::FaceSegment};
+    return tr(names[face < Faces ? face : unsigned(Ibm)]);
 }
 const char *MeterStyles::paletteName(unsigned scheme) {
-    static constexpr const char *names[] = {"Dark", "Amber", "Paper"};
-    return names[scheme < Schemes ? scheme : unsigned(Dark)];
+    static constexpr TextId names[] = {TextId::PaletteDark, TextId::PaletteAmber, TextId::PalettePaper};
+    return tr(names[scheme < Schemes ? scheme : unsigned(Dark)]);
 }
 MeterPalette MeterStyles::palette(unsigned scheme, const Theme &theme) {
     switch (scheme) {

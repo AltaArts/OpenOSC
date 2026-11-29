@@ -1,22 +1,30 @@
 #include "openosc/ui/editors/meter_hold_properties.hpp"
+#include "openosc/i18n/utf8.hpp"
+#include "openosc/i18n/text.hpp"
 #include <cstdio>
 
 namespace openosc::ui {
 using Settings = dmm::HoldSettings;
 const char *MeterHoldProperties::notice() const {
     switch (settings_.mode) {
-    case dmm::HoldMode::Delayed: return "HOLD: countdown, then one reading";
-    case dmm::HoldMode::Stable: return "HOLD: waits for one stable reading";
-    case dmm::HoldMode::Auto: return "Auto HOLD skips near-zero V/A/F";
-    default: return "HOLD: the reading at the key";
+    case dmm::HoldMode::Delayed: return tr(TextId::HoldNoticeDelayed);
+    case dmm::HoldMode::Stable: return tr(TextId::HoldNoticeStable);
+    case dmm::HoldMode::Auto: return tr(TextId::HoldNoticeAuto);
+    default: return tr(TextId::HoldNoticeInstant);
     }
 }
-void MeterHoldProperties::name(unsigned row, char *output, size_t capacity) const {
-    static constexpr const char *names[] = {"Mode", "Delay", "Stable time", "Stable band", "Rearm threshold", "Min readings", "Zero threshold"};
-    std::snprintf(output, capacity, "%s", row < Count ? names[row] : "");
+const char *MeterHoldProperties::modeName(dmm::HoldMode mode) {
+    static constexpr TextId names[] = {TextId::Manual, TextId::HoldDelayed, TextId::HoldStable, TextId::Auto};
+    static_assert(sizeof names / sizeof *names == unsigned(dmm::HoldMode::Count));
+    return tr(names[unsigned(mode) < unsigned(dmm::HoldMode::Count) ? unsigned(mode) : 0]);
+}
+TextId MeterHoldProperties::nameId(unsigned row) const {
+    static constexpr TextId names[] = {TextId::Mode, TextId::HoldDelay, TextId::HoldStableTime, TextId::HoldStableBand, TextId::HoldRearm,
+                                       TextId::HoldMinimumReadings, TextId::HoldZeroThreshold};
+    return row < Count ? names[row] : TextId::Count;
 }
 void MeterHoldProperties::optionName(unsigned row, unsigned index, char *output, size_t capacity) const {
-    std::snprintf(output, capacity, "%s", row == Mode ? Settings::name(dmm::HoldMode(index)) : "");
+    utf8::copy(output, capacity, row == Mode ? modeName(dmm::HoldMode(index)) : "");
 }
 void MeterHoldProperties::value(unsigned row, char *output, size_t capacity) const {
     const auto &s = settings_;
@@ -24,10 +32,10 @@ void MeterHoldProperties::value(unsigned row, char *output, size_t capacity) con
     case Mode: PropertyList::value(row, output, capacity); break;
     case Delay: std::snprintf(output, capacity, "%lu s", (unsigned long)(s.delayMs / 1000)); break;
     case StableTime: std::snprintf(output, capacity, "%lu ms", (unsigned long)s.stableMs); break;
-    case Band: std::snprintf(output, capacity, "%lu digits", (unsigned long)s.bandDigits); break;
-    case Rearm: std::snprintf(output, capacity, "%lu digits", (unsigned long)s.rearmDigits); break;
+    case Band: i18n::format<TextId::HoldDigits>(output, capacity, i18n::Integer(long(s.bandDigits))); break;
+    case Rearm: i18n::format<TextId::HoldDigits>(output, capacity, i18n::Integer(long(s.rearmDigits))); break;
     case Readings: std::snprintf(output, capacity, "%lu", (unsigned long)s.minReadings); break;
-    case Zero: std::snprintf(output, capacity, "%lu digits", (unsigned long)s.zeroDigits); break;
+    case Zero: i18n::format<TextId::HoldDigits>(output, capacity, i18n::Integer(long(s.zeroDigits))); break;
     default: if (capacity) output[0] = 0; break;
     }
 }

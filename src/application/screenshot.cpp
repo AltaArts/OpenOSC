@@ -1,12 +1,13 @@
 #include "openosc/application/controller.hpp"
+#include "openosc/i18n/text.hpp"
 #include <cstdio>
 #include <cstring>
 
 namespace openosc {
 void ApplicationController::startScreenshot(uint32_t now) {
-    if (screenLease_.busy(now)) { view_.notify(Tooltip::Unavailable, "Screenshot: USB screen transfer in progress",now); return; }
+    if (screenLease_.busy(now)) { view_.notify(Tooltip::Unavailable, tr(TextId::MsgScreenshotUsbScreenTransferInProgress),now); return; }
     if (data_.scopeArena().busy()&scope::AcquisitionArena::Trial) {
-        view_.notify(Tooltip::Unavailable, "Screenshot: acquisition busy",now);
+        view_.notify(Tooltip::Unavailable, tr(TextId::MsgScreenshotAcquisitionBusy),now);
         return;
     }
     screenLease_.revoke(); // An idle stream's buffer is taken: its late reads are refused.
@@ -21,9 +22,16 @@ void ApplicationController::startScreenshot(uint32_t now) {
     }
     if (imageShowing_) showImages();
     shotProgress_=0;
-    view_.notify(Tooltip::Progress, "Saving screenshot: 0%",now);
+    screenshotProgress(now);
 }
-void ApplicationController::finishScreenshot(uint32_t now) {
+// "Saving screenshot: N%" for shotProgress_. Its own frame (as finishScreenshot's): the text is not
+// on the stack of the caller's refresh and file work.
+[[gnu::noinline]] void ApplicationController::screenshotProgress(uint32_t now) {
+    char progress[64];
+    i18n::format<TextId::ScreenshotSaving>(progress, sizeof progress, i18n::Integer(long(shotProgress_)));
+    view_.notify(Tooltip::Progress, progress, now);
+}
+[[gnu::noinline]] void ApplicationController::finishScreenshot(uint32_t now) {
     if (imageShowing_) loadImage(now);
     if (!shots_.succeeded()) {
         view_.notify(Tooltip::Critical, shots_.error(), now);
@@ -31,8 +39,8 @@ void ApplicationController::finishScreenshot(uint32_t now) {
     }
     const char *path = shots_.path();
     const char *separator = std::strrchr(path, '/');
-    char message[40];
-    std::snprintf(message, sizeof message, "Image saved as %s", separator ? separator + 1 : path);
+    char message[96];
+    i18n::format<TextId::ScreenshotSaved>(message, sizeof message, separator ? separator + 1 : path);
     view_.notify(Tooltip::Done, message, now, ApplicationView::Notice::ScreenshotSaved);
 }
 }

@@ -1,4 +1,5 @@
 #include "openosc/ui/components/scope_footer.hpp"
+#include "openosc/i18n/text.hpp"
 #include "openosc/ui/scope/counter_estimate.hpp"
 #include "openosc/ui/scope/display_scale.hpp"
 #include "openosc/ui/scope/format.hpp"
@@ -136,7 +137,7 @@ void ScopeFooter::readoutPanel(unsigned p) {
     const uint32_t color = channelColor(c);
     look(p, &color);
     if (pages_.cell(p * PerChannel).slot == FooterPages::ChannelOff) {
-        if (model_) { char text[16]; std::snprintf(text, sizeof text, "CH%u Off", view_.number(c)); panels_[p].add(0, text, theme_->muted); }
+        if (model_) { char text[40]; i18n::format<TextId::ChannelOff>(text, sizeof text, i18n::Integer(long(view_.number(c)))); panels_[p].add(0, text, theme_->muted); }
         return;
     }
     ReadoutRow::Item items[ReadoutRow::Items];
@@ -209,7 +210,7 @@ void ScopeFooter::scalesPage() {
         const uint32_t color = channelColor(c);
         look(p, &color);
         char text[48], probe[24];
-        if (!channel.enabled) std::snprintf(text, sizeof text, "CH%u Off", view_.number(c));
+        if (!channel.enabled) i18n::format<TextId::ChannelOff>(text, sizeof text, i18n::Integer(long(view_.number(c))));
         else {
             const auto scale = plot::DisplayScale::channel(channel, model_->options().channels[c]);
             plot::DisplayScale::probe(channel, probe, sizeof probe);

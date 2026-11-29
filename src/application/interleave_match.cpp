@@ -1,4 +1,5 @@
 #include "openosc/application/controller.hpp"
+#include "openosc/i18n/text.hpp"
 #if OPENOSC_BOARD == 703
 #include "openosc/data/decimal.hpp"
 #include "openosc/platform/input.hpp"
@@ -17,30 +18,30 @@ uint32_t coreHz() {
 }
 const char *error(Issue issue) {
     switch (issue) {
-    case Issue::NoFrame: return "No fresh capture. Retry.";
-    case Issue::WrongFrequency: return "Check generator frequency.";
-    case Issue::Level: return "Check sine level and frequency.";
-    case Issue::Impure: return "Need a clean sine. Check signal.";
-    case Issue::Fit: return "Fit exceeds calibration limits.";
-    case Issue::Validation: return "Profile failed the tone checks.";
+    case Issue::NoFrame: return tr(TextId::MsgNoFreshCaptureRetry);
+    case Issue::WrongFrequency: return tr(TextId::MsgCheckGeneratorFrequency);
+    case Issue::Level: return tr(TextId::MsgCheckSineLevelAndFrequency);
+    case Issue::Impure: return tr(TextId::MsgNeedACleanSineCheckSignal);
+    case Issue::Fit: return tr(TextId::MsgFitExceedsCalibrationLimits);
+    case Issue::Validation: return tr(TextId::MsgProfileFailedTheToneChecks);
     default: return nullptr;
     }
 }
 const char *readiness(DataStatus status) {
-    if (status == DataStatus::Uncalibrated) return "Calibrate Interleave offset first";
-    if (status == DataStatus::InvalidArgument) return "Use CH1 Interleave, Auto and 10/25 ns";
-    if (status == DataStatus::Overload) return "Reduce sine level or change CH1 scale";
-    return "Enable RUN and stop GEN / other operations";
+    if (status == DataStatus::Uncalibrated) return tr(TextId::MsgCalibrateInterleaveOffsetFirst);
+    if (status == DataStatus::InvalidArgument) return tr(TextId::MsgUseCh1InterleaveAutoAnd1025);
+    if (status == DataStatus::Overload) return tr(TextId::MsgReduceSineLevelOrChangeCh1Scale);
+    return tr(TextId::MsgEnableRunAndStopGenOtherOperations);
 }
 class MatchRows final : public ui::PropertyList {
 public:
     static constexpr unsigned Primary = 3, Cancel = 4;
     explicit MatchRows(const Wizard &wizard) : wizard_(wizard) {}
-    const char *title() const override { return "Interleave gain & timing"; }
+    const char *title() const override { return tr(TextId::SettingsInterleaveGainAndTiming); }
     const char *notice() const override {
         if (const auto *reason = error(wizard_.issue())) return reason;
-        if (wizard_.step() == Step::Reference) return "Apply the requested sine to CH1";
-        if (wizard_.step() == Step::Review) return "Restart after saving to apply";
+        if (wizard_.step() == Step::Reference) return tr(TextId::MsgApplyTheRequestedSineToCh1);
+        if (wizard_.step() == Step::Review) return tr(TextId::MsgRestartAfterSavingToApply);
         return nullptr;
     }
     unsigned count() const override { return 5; }
@@ -51,18 +52,18 @@ public:
     void name(unsigned row, char *out, size_t capacity) const override {
         const char *name = "";
         switch (row) {
-        case 0: name = "Capture rate"; break;
-        case 1: name = wizard_.step() == Step::Review ? "Check tones" : "Progress"; break;
-        case 2: name = wizard_.step() == Step::Review ? "Median improvement" : "Reference"; break;
+        case 0: name = tr(TextId::MsgCaptureRate); break;
+        case 1: name = tr(wizard_.step() == Step::Review ? TextId::MatchCheckTones : TextId::SettingsProgress); break;
+        case 2: name = tr(wizard_.step() == Step::Review ? TextId::MatchMedianImprovement : TextId::MatchReference); break;
         case Primary:
             switch (wizard_.step()) {
-            case Step::Reference: name = "Measure tone"; break;
-            case Step::Measuring: name = "Measuring..."; break;
-            case Step::Review: name = "Save profile"; break;
-            case Step::Failed: name = "Calibration failed"; break;
+            case Step::Reference: name = tr(TextId::MsgMeasureTone); break;
+            case Step::Measuring: name = tr(TextId::Measuring); break;
+            case Step::Review: name = tr(TextId::MsgSaveProfile); break;
+            case Step::Failed: name = tr(TextId::MsgCalibrationFailed); break;
             }
             break;
-        case Cancel: name = "Cancel"; break;
+        case Cancel: name = tr(TextId::Cancel); break;
         }
         std::snprintf(out, capacity, "%s", name);
     }
@@ -70,11 +71,14 @@ public:
         if (capacity) out[0] = 0;
         if (row == 0) std::snprintf(out, capacity, "%u MS/s", unsigned(wizard_.rate().value() / 1e6));
         else if (row == 1) {
-            if (wizard_.step() == Step::Review) std::snprintf(out, capacity, "%u passed", Wizard::Verification);
-            else if (wizard_.frequencyMHz())
-                std::snprintf(out, capacity, "%s %u/%u", wizard_.index() < Wizard::Training ? "Fit" : "Check",
-                    wizard_.index() < Wizard::Training ? wizard_.index() + 1 : wizard_.index() - Wizard::Training + 1,
-                    wizard_.index() < Wizard::Training ? Wizard::Training : Wizard::Verification);
+            if (wizard_.step() == Step::Review) i18n::format<TextId::MatchPassed>(out, capacity, i18n::Integer(long(Wizard::Verification)));
+            else if (wizard_.frequencyMHz()) {
+                const bool fit = wizard_.index() < Wizard::Training;
+                const i18n::Integer step{long(fit ? wizard_.index() + 1 : wizard_.index() - Wizard::Training + 1)},
+                                    steps(long(fit ? Wizard::Training : Wizard::Verification));
+                if (fit) i18n::format<TextId::MatchFitStep>(out, capacity, step, steps);
+                else i18n::format<TextId::MatchCheckStep>(out, capacity, step, steps);
+            }
         } else if (row == 2) {
             if (wizard_.step() == Step::Review) {
                 char db[16];
@@ -91,12 +95,12 @@ private:
 
 void ApplicationController::openInterleaveMatch(uint32_t now) {
     if (autoBusy() || state_.mode != MeasurementMode::Oscilloscope) {
-        view_.notify(Tooltip::Unavailable, "Select Scope before calibration", now); return;
+        view_.notify(Tooltip::Unavailable, tr(TextId::MsgSelectScopeBeforeCalibration), now); return;
     }
     const auto ready = data_.interleaveMatchReady();
     if (ready != DataStatus::Ok) {
         view_.notify(ready == DataStatus::Uncalibrated || ready == DataStatus::IoError ? Tooltip::Critical : Tooltip::Unavailable,
-                     ready == DataStatus::Uncalibrated && data_.scopeNominal() ? "Factory calibration required" : readiness(ready), now);
+                     ready == DataStatus::Uncalibrated && data_.scopeNominal() ? tr(TextId::MsgFactoryCalibrationRequired) : readiness(ready), now);
         return;
     }
     data_.interleaveMatchCalibrating(true);
@@ -125,7 +129,7 @@ void ApplicationController::interleaveMatchKeys(uint32_t keys, uint32_t now) {
     using Outcome = ui::PropertyNavigator::Outcome;
     const auto action = (keys & Keypad::Mode) ? Outcome::Back : navigator_.keys(keys, rows);
     if (action == Outcome::Back || (action == Outcome::Activate && navigator_.row() == MatchRows::Cancel)) {
-        finishInterleaveMatch(now, Tooltip::Done, "Interleave calibration cancelled"); return;
+        finishInterleaveMatch(now, Tooltip::Done, tr(TextId::MsgInterleaveCalibrationCancelled)); return;
     }
     if (action == Outcome::Activate && navigator_.row() == MatchRows::Primary) {
         if (interleaveMatch_.step() == Step::Reference) {
@@ -136,11 +140,11 @@ void ApplicationController::interleaveMatchKeys(uint32_t keys, uint32_t now) {
         if (interleaveMatch_.step() == Step::Review) {
             const auto status = data_.saveInterleaveMatch(interleaveMatch_.clockHz(), interleaveMatch_.rate(),
                                                           interleaveMatch_.channel(), interleaveMatch_.filter());
-            if (status == DataStatus::Ok) finishInterleaveMatch(now, Tooltip::Done, "Profile saved. Restart to apply.");
+            if (status == DataStatus::Ok) finishInterleaveMatch(now, Tooltip::Done, tr(TextId::MsgProfileSavedRestartToApply));
             else view_.notify(status == DataStatus::NoSpace ? Tooltip::Unavailable : Tooltip::Critical,
-                              status == DataStatus::NoSpace ? "All four profile slots are used" :
-                              status == DataStatus::InvalidPacket ? "Profile file invalid" :
-                              "Cannot save profile. Retry.", now);
+                              status == DataStatus::NoSpace ? tr(TextId::MsgAllFourProfileSlotsAreUsed) :
+                              status == DataStatus::InvalidPacket ? tr(TextId::MsgProfileFileInvalid) :
+                              tr(TextId::MsgCannotSaveProfileRetry), now);
             return;
         }
     }
@@ -151,7 +155,7 @@ void ApplicationController::serviceInterleaveMatchUi(uint32_t now) {
     if (shutdown_ != Shutdown::None || recoveryPending_) { finishInterleaveMatch(now, Tooltip::Done, nullptr, false); return; }
     if (data_.interleaveMatchReady() != DataStatus::Ok ||
         !interleaveMatch_.sameSetup(coreHz(), data_.scopeMetadata())) {
-        finishInterleaveMatch(now, Tooltip::Advisory, "Capture settings changed. Start again."); return;
+        finishInterleaveMatch(now, Tooltip::Advisory, tr(TextId::MsgCaptureSettingsChangedStartAgain)); return;
     }
     if (interleaveMatch_.step() != Step::Measuring || !interleaveMatch_.settled(now)) return;
     {

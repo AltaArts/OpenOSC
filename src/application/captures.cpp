@@ -1,4 +1,5 @@
 #include "openosc/application/controller.hpp"
+#include "openosc/i18n/text.hpp"
 #include "openosc/platform/input.hpp"
 #include <cstdio>
 #include <new>
@@ -14,7 +15,7 @@ namespace openosc {
 bool ApplicationController::ensureCaptures(uint32_t now) {
     if (captures_) return true;
     void *memory = lv_malloc(sizeof(CaptureFiles));
-    if (!memory) { view_.notify(Tooltip::Critical, "Not enough memory for the waveform list", now); return false; }
+    if (!memory) { view_.notify(Tooltip::Critical, tr(TextId::MsgNotEnoughMemoryForTheWaveformList), now); return false; }
     captures_ = new (memory) CaptureFiles(fs_);
     return true;
 }
@@ -40,15 +41,15 @@ void ApplicationController::showCaptures() {
     ui::ImageList page;
     const auto &files = *captures_;
     page.visible = files.visible(); page.selected = files.selected(); page.first = files.first(); page.total = files.count();
-    page.empty = files.listed() ? "No waveforms" : files.error() ? files.error() : "Storage not available";
+    page.empty = files.listed() ? tr(TextId::MsgNoWaveforms) : files.error() ? files.error() : tr(TextId::MsgStorageNotAvailable);
     page.location = CaptureFiles::Directory;
     for (unsigned i = 0; i < page.visible; ++i) { page.names[i] = files.entry(i).name; page.values[i] = files.size(i); }
     view_.captures(page);
 }
 void ApplicationController::leaveCaptures(uint32_t now) {
     if (captures_ && captures_->clearing()) {
-        char text[64];
-        std::snprintf(text, sizeof text, "Waveform cleanup stopped: %u/%u deleted", captures_->erased(), captures_->count());
+        char text[128];
+        i18n::format<TextId::WaveformsCleanupStopped>(text, sizeof text, i18n::Integer(long(captures_->erased())), i18n::Integer(long(captures_->count())));
         view_.notify(Tooltip::Advisory, text, now);
     }
     closeCaptures();
@@ -63,8 +64,8 @@ void ApplicationController::captureKeys(uint32_t keys, uint32_t now) {
     if (!captures_ || captures_->clearing()) return;
     if (keys & Keypad::F3) {
         if (!captures_->count()) return;
-        if (data_.scopeRecording()) { view_.notify(Tooltip::Unavailable, "Finish waveform save first", now); return; }
-        confirmOperation(ui::Confirmation("DELETE THIS WAVEFORM?", "Delete selected waveform", captures_->name()),
+        if (data_.scopeRecording()) { view_.notify(Tooltip::Unavailable, tr(TextId::MsgFinishWaveformSaveFirst), now); return; }
+        confirmOperation(ui::Confirmation(tr(TextId::MsgDeleteThisWaveform), tr(TextId::MsgDeleteSelectedWaveform), captures_->name()),
                          &ApplicationController::deleteCapture);
         return;
     }
@@ -78,17 +79,17 @@ void ApplicationController::deleteCapture(uint32_t now) {
     confirmationHandler_ = nullptr; confirmationCaptures_ = false;
     if (!captures_) { leaveCaptures(now); return; }
     panel_ = Panel::Captures;
-    if (data_.scopeRecording()) view_.notify(Tooltip::Unavailable, "Finish waveform save first", now);
-    else if (captures_->eraseSelected()) view_.notify(Tooltip::Done, "Waveform deleted", now);
+    if (data_.scopeRecording()) view_.notify(Tooltip::Unavailable, tr(TextId::MsgFinishWaveformSaveFirst), now);
+    else if (captures_->eraseSelected()) view_.notify(Tooltip::Done, tr(TextId::MsgWaveformDeleted), now);
     else view_.notify(captures_->error() ? Tooltip::Critical : Tooltip::Unavailable,
-                      captures_->error() ? captures_->error() : "No waveform selected", now);
+                      captures_->error() ? captures_->error() : tr(TextId::MsgNoWaveformSelected), now);
     showCaptures();
     refreshSoftKeys();
 }
 // Clear waveforms, confirmed from Settings: the list opens on the clear (serviceCaptures).
 void ApplicationController::clearCaptures(uint32_t now) {
     confirmationHandler_ = nullptr;
-    if (data_.scopeRecording()) { view_.notify(Tooltip::Unavailable, "Finish waveform save first", now); leaveConfirmation(now); return; }
+    if (data_.scopeRecording()) { view_.notify(Tooltip::Unavailable, tr(TextId::MsgFinishWaveformSaveFirst), now); leaveConfirmation(now); return; }
     if (!ensureCaptures(now)) { leaveConfirmation(now); return; }
     panel_ = Panel::Captures; state_.settingsOpen = false;
     if (!captures_->beginClear()) view_.notify(Tooltip::Critical, captures_->error(), now);
@@ -112,16 +113,18 @@ void ApplicationController::serviceCaptures(uint32_t now) {
     const bool complete = !captures_->clearing();
     if (complete) { showCaptures(); refreshSoftKeys(); }
     captureProgress_ = captures_->erased();
-    char progress[48];
-    std::snprintf(progress, sizeof progress, "%s: %u/%u", complete ? "Waveforms cleared" : "Deleting waveforms", captureProgress_, total);
+    char progress[96];
+    const i18n::Integer done{long(captureProgress_)}, all{long(total)};
+    if (complete) i18n::format<TextId::WaveformsCleared>(progress, sizeof progress, done, all);
+    else i18n::format<TextId::WaveformsDeleting>(progress, sizeof progress, done, all);
     view_.notify(complete ? Tooltip::Done : Tooltip::Progress, progress, now);
 }
 // F3 with a file, not during a clear; F4 Back, or Stop during a clear.
 ui::SoftKeys ApplicationController::captureSoftKeys() const {
     ui::SoftKeys keys;
     const bool clearing = captures_ && captures_->clearing();
-    if (captures_ && captures_->count() && !clearing) keys.keys[2] = {"Delete", "", true};
-    keys.keys[3] = {clearing ? "Stop" : "Back", "", true};
+    if (captures_ && captures_->count() && !clearing) keys.keys[2] = {TextId::MsgDelete, "", true};
+    keys.keys[3] = {clearing ? TextId::MsgStop : TextId::Back, "", true};
     return keys;
 }
 } // namespace openosc

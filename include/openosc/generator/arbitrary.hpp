@@ -1,5 +1,6 @@
 #pragma once
 #include "openosc/generator/waveform.hpp"
+#include "openosc/i18n/text_id.hpp"
 #include <cstddef>
 #include <cstdint>
 
@@ -103,7 +104,7 @@ public:
     unsigned points() const { return points_; }
     Error error() const { return error_; }
     uint32_t line() const { return line_; }
-    static const char *text(Error error);
+    static i18n::TextId text(Error error); // Why a file was refused, for the AWG list's notice.
 private:
     bool fail(Error error) { error_ = error; return false; }
     bool endLine(CodeSink &sink);

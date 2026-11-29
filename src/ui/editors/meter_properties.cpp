@@ -1,4 +1,7 @@
 #include "openosc/ui/editors/meter_properties.hpp"
+#include "openosc/ui/editors/meter_hold_properties.hpp"
+#include "openosc/i18n/utf8.hpp"
+#include "openosc/i18n/text.hpp"
 #include "openosc/measurement/dmm/ranges.hpp"
 #include <cstdio>
 #include "openosc/ui/format/meter.hpp"
@@ -18,11 +21,13 @@ PropertyKind MeterProperties::kind(unsigned row) const {
     default: return PropertyKind::Toggle;
     }
 }
-void MeterProperties::name(unsigned row, char *output, size_t capacity) const {
-    static constexpr const char *names[] = {"Range", "Display", "Base colors", "Base digits", "Appearance", "Layout", "Statistics", "Bar graph",
-                                            "Bar scale unit", "Relative",
-                                            "Hold", "Reset statistics", "CSV logging", "Session log", "Junction source", "Manual junction", "Temp units", "Serial 115200"};
-    std::snprintf(output, capacity, "%s", row < Count ? names[row] : "");
+TextId MeterProperties::nameId(unsigned row) const {
+    using T = TextId;
+    static constexpr T names[] = {T::MeterRangeRow, T::AnalyzeDisplay, T::MeterBaseColors, T::MeterBaseDigits, T::PageAppearance, T::AnalyzeLayout,
+                                  T::MeterStatistics, T::MeterBarGraph, T::MeterBarUnit, T::MeterRelative, T::HoldRow, T::MeterResetStatistics,
+                                  T::MeterCsvLogging, T::MeterSessionLog, T::MeterJunctionSource, T::MeterManualJunction, T::MeterTemperatureUnits,
+                                  T::MeterSerial};
+    return row < Count ? names[row] : T::Count;
 }
 unsigned MeterProperties::options(unsigned row) const {
     switch (row) {
@@ -52,15 +57,15 @@ unsigned MeterProperties::option(unsigned row) const {
     }
 }
 void MeterProperties::optionName(unsigned row, unsigned index, char *output, size_t capacity) const {
-    static constexpr const char *displays[] = {"Primary", "Statistics", "Trend", "Analog"};
+    static constexpr TextId displays[] = {TextId::MeterPrimary, TextId::MeterStatistics, TextId::MeterTrend, TextId::MeterAnalog};
     switch (row) {
-    case Range: std::snprintf(output, capacity, "%s", index ? "Manual" : "Auto"); break;
-    case Display: std::snprintf(output, capacity, "%s", displays[index < MeterPreferences::Displays ? index : 0]); break;
+    case Range: i18n::copy(output, capacity, index ? TextId::Manual : TextId::Auto); break;
+    case Display: i18n::copy(output, capacity, displays[index < MeterPreferences::Displays ? index : 0]); break;
     case Colors: std::snprintf(output, capacity, "%s", MeterStyles::paletteName(index)); break;
     case Digits: std::snprintf(output, capacity, "%s", MeterStyles::faceName(index)); break;
     case JunctionSource: {
-        static constexpr const char *sources[] = {"Manual", "MCU at startup", "MCU live"};
-        std::snprintf(output, capacity, "%s", index < options(row) ? sources[index] : "");
+        static constexpr TextId sources[] = {TextId::Manual, TextId::JunctionMcuStartup, TextId::JunctionMcuLive};
+        i18n::copy(output, capacity, index < options(row) ? sources[index] : TextId::Count);
         break;
     }
     case TemperatureUnit: std::snprintf(output, capacity, "%s", index ? "°F" : "°C"); break;
@@ -68,23 +73,23 @@ void MeterProperties::optionName(unsigned row, unsigned index, char *output, siz
     }
 }
 void MeterProperties::value(unsigned row, char *output, size_t capacity) const {
-    if (row == Range && !ranged()) std::snprintf(output, capacity, "None");
-    else if (row == Range && result_.range == dmm::RangeMode::Unknown) std::snprintf(output, capacity, "Unknown");
-    else if (row == SerialOutput && jackBusy_) std::snprintf(output, capacity, "GEN on");
-    else if (row == Hold) std::snprintf(output, capacity, "%s", dmm::HoldSettings::name(hold_));
-    else if (row == SessionLog) std::snprintf(output, capacity, "%s", session_ ? "REC" : "");
+    if (row == Range && !ranged()) i18n::copy(output, capacity, TextId::NoneValue);
+    else if (row == Range && result_.range == dmm::RangeMode::Unknown) i18n::copy(output, capacity, TextId::Unknown);
+    else if (row == SerialOutput && jackBusy_) i18n::copy(output, capacity, TextId::GeneratorOn);
+    else if (row == Hold) utf8::copy(output, capacity, MeterHoldProperties::modeName(hold_));
+    else if (row == SessionLog) utf8::copy(output, capacity, session_ ? "REC" : ""); // The recording mark, as on the status bar.
     else if (row == JunctionSource && temperature_.source != dmm::JunctionSource::Manual) {
-        const char *source = temperature_.source == dmm::JunctionSource::McuStartup ? "Startup" : "Live";
+        const char *source = tr(temperature_.source == dmm::JunctionSource::McuStartup ? TextId::JunctionStartup : TextId::JunctionLive);
         char value[16];
         if (mcuJunction_ && Decimal::fixed(*mcuJunction_ / 10.0, 1, value, sizeof value))
-            std::snprintf(output, capacity, "%s %s °C", source, value);
-        else std::snprintf(output, capacity, "%s --", source);
+            i18n::format<TextId::JunctionValue>(output, capacity, source, value);
+        else i18n::format<TextId::JunctionUnknown>(output, capacity, source);
     }
     else if (row == ColdJunction) {
         char value[16]{};
         if (temperature_.manualConfigured() && Decimal::fixed(temperature_.junctionCelsius(), 1, value, sizeof value))
             std::snprintf(output, capacity, "%s °C", value);
-        else std::snprintf(output, capacity, "Set °C");
+        else i18n::copy(output, capacity, TextId::JunctionSet);
     }
     else PropertyList::value(row, output, capacity);
 }

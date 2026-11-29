@@ -1,24 +1,27 @@
 #include "openosc/settings/theme_store.hpp"
+#include "openosc/i18n/text.hpp"
 
 namespace openosc {
 bool ThemeStore::savePlot(const plot::Options &options) {
     if (!options.valid()) {
-        error_ = "INVALID DISPLAY OPTIONS";
+        error_ = TextId::MsgInvalidDisplayOptions;
         return false;
     }
     if (!fs_.mounted()) {
-        error_ = "STORAGE NOT AVAILABLE";
+        error_ = TextId::CsvStorageNotAvailable;
         return false;
     }
-    auto candidate = theme_;
-    candidate.plot = options;
-    candidate.plot.centerHeldTrigger = false;
-    if (!write(candidate)) {
-        error_ = "CANNOT SAVE DISPLAY JSON";
+    // The options are written in place, the earlier ones kept to restore on failure: no copy of the
+    // whole theme on the stack under the shutdown's saves (no instrument command runs during a write).
+    const auto previous = theme_.plot;
+    theme_.plot = options;
+    theme_.plot.centerHeldTrigger = false;
+    if (!write(theme_)) {
+        theme_.plot = previous;
+        error_ = TextId::MsgCannotSaveDisplayJson;
         return false;
     }
-    theme_ = candidate;
-    error_ = nullptr;
+    error_ = TextId::Count;
     return true;
 }
 } // namespace openosc

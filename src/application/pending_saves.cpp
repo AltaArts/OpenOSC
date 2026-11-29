@@ -1,4 +1,5 @@
 #include "openosc/application/pending_saves.hpp"
+#include "openosc/i18n/text.hpp"
 #include "openosc/settings/theme_store.hpp"
 
 namespace openosc {
@@ -11,7 +12,7 @@ bool PendingSaves::flushSettings(Store &store) {
     return !settings_;
 }
 const char *ThemeNotice::text(const ThemeStore &themes) {
-    if (themes.repaired()) return themes.restored() ? "Bad theme archived; previous copy restored" : "Bad theme archived; defaults restored";
-    return themes.restored() ? "Theme restored from previous copy" : nullptr;
+    if (themes.repaired()) return themes.restored() ? tr(TextId::MsgBadThemeArchivedPreviousCopyRestored) : tr(TextId::MsgBadThemeArchivedDefaultsRestored);
+    return themes.restored() ? tr(TextId::MsgThemeRestoredFromPreviousCopy) : nullptr;
 }
 } // namespace openosc

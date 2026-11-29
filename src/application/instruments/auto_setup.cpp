@@ -1,15 +1,16 @@
 #include "openosc/application/controller.hpp"
+#include "openosc/i18n/text.hpp"
 
 namespace openosc {
 void ApplicationController::startAuto(uint32_t now) {
     if (data_.scopeRecording()) {
-        if (uiReady_) view_.notify(Tooltip::Unavailable, "Finish waveform save first", now);
+        if (uiReady_) view_.notify(Tooltip::Unavailable, tr(TextId::MsgFinishWaveformSaveFirst), now);
         return;
     }
     autoWasHeld_ = data_.scopeHeld();
     // The frame on show stays where it is (no copy) for HOLD to return to; trials use their own area.
     if (!data_.retainScope()) {
-        if (uiReady_) view_.notify(Tooltip::Unavailable, "Cannot retain HOLD frame: release USB waveform",now);
+        if (uiReady_) view_.notify(Tooltip::Unavailable, tr(TextId::MsgCannotRetainHoldFrameReleaseUsbWaveform),now);
         return;
     }
     autoCancelled_=false; autoStep_ = 0;
@@ -17,7 +18,7 @@ void ApplicationController::startAuto(uint32_t now) {
     data_.holdScope(false);
     autoSetup_.begin(data_.scopeRequest(), selectedChannel_, now);
     if (!data_.configureScope(autoSetup_.request())) autoSetup_.fail();
-    if (uiReady_) view_.notify(Tooltip::Progress, "Auto setup...", now);
+    if (uiReady_) view_.notify(Tooltip::Progress, tr(TextId::MsgAutoSetup), now);
 }
 bool ApplicationController::restoreAuto() {
     if (autoWasHeld_) {
@@ -34,11 +35,11 @@ bool ApplicationController::cancelAuto(uint32_t now,bool hold) {
     if (hold) autoWasHeld_=true;
     autoCancelled_=true; autoSetup_.fail();
     if (!restoreAuto()) {
-        if (uiReady_) view_.notify(Tooltip::Critical, "Release USB waveform to restore",now);
+        if (uiReady_) view_.notify(Tooltip::Critical, tr(TextId::MsgReleaseUsbWaveformToRestore),now);
         return false; // Keep the original request/record until its reader releases.
     }
     data_.releaseRetained(); autoSetup_.reset(); dataRefresh_ = true;
-    if (uiReady_) view_.notify(Tooltip::Done, "Auto cancelled", now);
+    if (uiReady_) view_.notify(Tooltip::Done, tr(TextId::MsgAutoCancelled), now);
     finishAutoStep(now); // A Scale arrow that cancelled it: its step, now that the restore succeeded.
     return true;
 }
@@ -65,9 +66,9 @@ void ApplicationController::serviceAuto(uint32_t now) {
     if (result != State::Complete) {
         if (!restoreAuto()) return;
     }
-    const char *message = autoCancelled_ ? "Auto cancelled" : result == State::Complete ? "Auto setup complete" : result == State::NoSignal ? "Auto: no signal" :
-        result == State::Clipped ? "Auto: signal outside range" : result == State::Timeout ? "Auto: no stable capture / timeout" :
-        result == State::Uncalibrated ? "Auto needs factory calibration" : "Auto: cannot apply acquisition";
+    const char *message = autoCancelled_ ? tr(TextId::MsgAutoCancelled) : result == State::Complete ? tr(TextId::MsgAutoSetupComplete) : result == State::NoSignal ? tr(TextId::MsgAutoNoSignal) :
+        result == State::Clipped ? tr(TextId::MsgAutoSignalOutsideRange) : result == State::Timeout ? tr(TextId::MsgAutoNoStableCaptureTimeout) :
+        result == State::Uncalibrated ? tr(TextId::MsgAutoNeedsFactoryCalibration) : tr(TextId::MsgAutoCannotApplyAcquisition);
     // Done or cancelled; a signal Auto could not set up for; no calibration, or a setup not applied.
     const Tooltip kind = autoCancelled_ || result == State::Complete ? Tooltip::Done
         : result == State::NoSignal || result == State::Clipped || result == State::Timeout ? Tooltip::Advisory : Tooltip::Critical;

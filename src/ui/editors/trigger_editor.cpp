@@ -1,4 +1,6 @@
 #include "openosc/ui/editors/trigger_editor.hpp"
+#include "openosc/i18n/utf8.hpp"
+#include "openosc/i18n/text.hpp"
 #include "openosc/ui/scope/format.hpp"
 #include <algorithm>
 #include <cstdio>
@@ -58,15 +60,23 @@ PropertyKind TriggerEditor::kind(unsigned row) const {
     default: return PropertyKind::Choice;
     }
 }
-void TriggerEditor::name(unsigned row, char *output, size_t capacity) const {
-    static constexpr const char *names[] = {"Type", "Source", "Edge", "Level", "Mode", "Pretrigger", "Center trigger",
-                                            "Noise reject", "Set level to 50%", "Low level", "Time", "Lower limit", "Upper limit"};
+TextId TriggerEditor::label(unsigned row) const {
+    static constexpr TextId names[] = {TextId::TriggerType, TextId::TriggerSource, TextId::TriggerEdge, TextId::Level, TextId::Mode,
+                                       TextId::TriggerPretrigger, TextId::TriggerCenter, TextId::TriggerNoiseReject, TextId::AnalyzeTriggerMidpoint,
+                                       TextId::TriggerLowLevel, TextId::TriggerTime, TextId::TriggerLowerLimit, TextId::TriggerUpperLimit};
     const Field f = field(row);
-    const char *text = f < Fields ? names[f] : "";
-    if (f == Slope && settings_.qualified()) text = settings_.type == TriggerType::Transition ? "Slope" : "Polarity";
-    if (f == Level && settings_.twoLevels()) text = "High level";
-    const bool raw = (f == Level || f == Level2) && !calibration_[unsigned(settings_.channel)].calibrated;
-    std::snprintf(output, capacity, raw ? "%s (raw)" : "%s", text);
+    if (f == Slope && settings_.qualified()) return settings_.type == TriggerType::Transition ? TextId::TriggerSlope : TextId::TriggerPolarity;
+    if (f == Level && settings_.twoLevels()) return TextId::TriggerHighLevel;
+    return f < Fields ? names[f] : TextId::Count;
+}
+bool TriggerEditor::raw(unsigned row) const {
+    const Field f = field(row);
+    return (f == Level || f == Level2) && !calibration_[unsigned(settings_.channel)].calibrated;
+}
+TextId TriggerEditor::nameId(unsigned row) const { return raw(row) ? TextId::Count : label(row); } // A raw level: name().
+void TriggerEditor::name(unsigned row, char *output, size_t capacity) const {
+    if (raw(row)) i18n::format<TextId::TriggerRawLevel>(output, capacity, tr(label(row)));
+    else PropertyList::name(row, output, capacity);
 }
 unsigned TriggerEditor::options(unsigned row) const {
     switch (field(row)) {
@@ -92,18 +102,19 @@ unsigned TriggerEditor::option(unsigned row) const {
     }
 }
 void TriggerEditor::optionName(unsigned row, unsigned index, char *output, size_t capacity) const {
-    static constexpr const char *modes[] = {"Auto", "Normal", "Single"};
-    static constexpr const char *types[] = {"Edge", "Pulse width", "Runt", "Rise/fall time"};
-    static constexpr const char *conditions[] = {"Less than", "More than", "Between", "Outside", "Any"};
+    static constexpr TextId modes[] = {TextId::Auto, TextId::TriggerNormal, TextId::TriggerSingle};
+    static constexpr TextId types[] = {TextId::TriggerEdge, TextId::TriggerPulseWidth, TextId::TriggerRunt, TextId::TriggerTransition};
+    static constexpr TextId conditions[] = {TextId::TriggerLessThan, TextId::TriggerMoreThan, TextId::TriggerBetween, TextId::TriggerOutside,
+                                            TextId::TriggerAny};
     const Field f = field(row);
     const bool positive = !index;
     if (f == Source) std::snprintf(output, capacity, "%s", view_.inputLabel(index));
-    else if (f == Slope) std::snprintf(output, capacity, "%s", !settings_.qualified() ? (positive ? "Rising" : "Falling")
-                                                       : settings_.type == TriggerType::Transition ? (positive ? "Rise" : "Fall")
-                                                       : positive ? "Positive" : "Negative");
-    else if (f == Mode && index < 3) std::snprintf(output, capacity, "%s", modes[index]);
-    else if (f == Type && index < 4) std::snprintf(output, capacity, "%s", types[index]);
-    else if (f == Condition && index < 5) std::snprintf(output, capacity, "%s", conditions[index]);
+    else if (f == Slope) i18n::copy(output, capacity, !settings_.qualified() ? (positive ? TextId::TriggerRising : TextId::TriggerFalling)
+                                                     : settings_.type == TriggerType::Transition ? (positive ? TextId::TriggerRise : TextId::TriggerFall)
+                                                     : positive ? TextId::TriggerPositive : TextId::TriggerNegative);
+    else if (f == Mode && index < 3) i18n::copy(output, capacity, modes[index]);
+    else if (f == Type && index < 4) i18n::copy(output, capacity, types[index]);
+    else if (f == Condition && index < 5) i18n::copy(output, capacity, conditions[index]);
     else PropertyList::optionName(row, index, output, capacity); // Noise reject: Off/On.
 }
 void TriggerEditor::value(unsigned row, char *output, size_t capacity) const {
@@ -111,13 +122,14 @@ void TriggerEditor::value(unsigned row, char *output, size_t capacity) const {
     if (f == Level || f == Level2) {
         const int level = levelValue(f);
         const auto &cal = calibration_[unsigned(settings_.channel)];
+        char shown[32];
         if (cal.calibrated)
-            plot::Format::quantity(scope::TriggerLevel::shownVolts(level, cal),"V",output,capacity);
-        else std::snprintf(output,capacity,"%d cnt",level);
-        if (const int at = end(level)) { // At either end of the plot's range: no further step that way.
-            const size_t used = std::strlen(output);
-            if (used < capacity) std::snprintf(output + used, capacity - used, at > 0 ? " (max)" : " (min)");
-        }
+            plot::Format::quantity(scope::TriggerLevel::shownVolts(level, cal),"V",shown,sizeof shown);
+        else i18n::format<TextId::TriggerCounts>(shown, sizeof shown, i18n::Integer(level));
+        const int at = end(level); // At either end of the plot's range: no further step that way.
+        if (at > 0) i18n::format<TextId::TriggerAtMaximum>(output, capacity, shown);
+        else if (at < 0) i18n::format<TextId::TriggerAtMinimum>(output, capacity, shown);
+        else utf8::copy(output, capacity, shown);
     } else if (f == Lower || f == Upper) {
         const uint32_t ns = f == Lower ? settings_.minimumNs : settings_.maximumNs;
         if (!plot::Format::quantity(ns * 1e-9, "s", output, capacity, 3)) std::snprintf(output, capacity, "%lu ns", (unsigned long)ns);

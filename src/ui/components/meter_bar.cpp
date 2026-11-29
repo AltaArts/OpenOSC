@@ -1,4 +1,5 @@
 #include "openosc/ui/components/meter_bar.hpp"
+#include "openosc/i18n/text.hpp"
 #include "openosc/ui/format/meter.hpp"
 #include <algorithm>
 #include <cstdio>
@@ -53,7 +54,7 @@ void MeterBar::create(lv_obj_t *parent) {
         label = Elements::label(parent, "", 0, 75);
         lv_obj_set_size(label, 1, 13); // Its width and place: scale().
     }
-    state_ = Elements::label(parent, "NO DATA", StateX, 75);
+    state_ = Elements::label(parent, tr(TextId::NoData), StateX, 75);
     lv_obj_set_size(state_, StateWidth, 13);
     visible_ = true; status_ = DataStatus::NoData;
     decimals_ = 255; unit_[0] = 0;

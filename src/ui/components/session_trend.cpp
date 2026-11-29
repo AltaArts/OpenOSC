@@ -1,4 +1,9 @@
 #include "openosc/ui/components/session_trend.hpp"
+#include "openosc/ui/components/text_fit.hpp"
+#include <initializer_list>
+#include <cstring>
+#include "openosc/i18n/utf8.hpp"
+#include "openosc/i18n/text.hpp"
 #include "openosc/data/decimal.hpp"
 #include "openosc/measurement/meter_function.hpp"
 #include "openosc/ui/components/elements.hpp"
@@ -16,6 +21,7 @@ void text(lv_layer_t *layer, const char *s, int x, int y, int width, uint32_t co
     d.font = Elements::font(12);
     d.color = lv_color_hex(color);
     d.text = s; d.text_local = 1; d.align = align;
+    TextDiagnostics::drawn("SessionTrend", s, d.font, width);
     lv_area_t a{lv_coord_t(x), lv_coord_t(y), lv_coord_t(x + width - 1), lv_coord_t(y + 13)};
     lv_draw_label(layer, &d, &a);
 }
@@ -104,17 +110,21 @@ void SessionTrendView::summary(lv_layer_t *layer, int x0, int y0) const {
     char line[160], span[24], interval[16]; // Room for every part: the label cuts what does not fit.
     const auto *info = data_.info;
     if (!info) return;
-    const char *function = unsigned(info->context.function) < MeterFunctionCount ? MeterFunctions[unsigned(info->context.function)].name : "?";
+    const char *function = unsigned(info->context.function) < MeterFunctionCount ? tr(MeterFunctions[unsigned(info->context.function)].name) : "?";
     MeterLogProperties::clock(data_.lastUs > data_.firstUs ? data_.lastUs - data_.firstUs : 0, span, sizeof span);
     MeterLogProperties::span(info->settings.intervalS(), interval, sizeof interval);
     char band[16];
     MeterLogProperties::percent(info->settings.thresholdPermille(), band, sizeof band);
-    const char *end = info->ended ? dmm::logEndKey(info->summary.end) : "unfinished";
-    char skipped[20] = "";
-    if (data_.invalid) std::snprintf(skipped, sizeof skipped, "  %lu bad", static_cast<unsigned long>(data_.invalid));
-    std::snprintf(line, sizeof line, "%s %s  %s  %s  %lu rec  %s%s", info->settings.mode() == dmm::LogMode::Event ? "Event" : "Interval",
-                  info->settings.mode() == dmm::LogMode::Event ? band : interval, function, span,
-                  static_cast<unsigned long>(data_.records), end, skipped);
+    const char *end = info->ended ? MeterLogProperties::endName(info->summary.end) : tr(TextId::LogUnfinished);
+    char skipped[48] = "", records[48];
+    if (data_.invalid) i18n::format<TextId::LogBadRecords>(skipped, sizeof skipped, i18n::Integer(long(data_.invalid)));
+    i18n::format<TextId::LogRecords>(records, sizeof records, i18n::Integer(long(data_.records)));
+    const bool event = info->settings.mode() == dmm::LogMode::Event;
+    i18n::format<TextId::LogSummary>(line, sizeof line, MeterLogProperties::modeName(info->settings.mode()), event ? band : interval,
+                                     function, span);
+    size_t used = std::strlen(line);
+    for (const char *part : std::initializer_list<const char *>{"  ", records, "  ", end, skipped[0] ? "  " : "", skipped})
+        utf8::append(line, sizeof line, used, part, std::strlen(part));
     text(layer, line, x0 + 6, y0, Width - 12, palette_.secondary);
 }
 // Column by column: a stroke from min to max, widened to meet the column before (a ramp stays one
@@ -191,7 +201,7 @@ void SessionTrendView::readout(lv_layer_t *layer, int x0, int y0) const {
     time(trend.columnStart(c), trend.endUs() - trend.startUs() < 600000000ULL, at, sizeof at);
     const int ry = y0 + PlotBottom + 33;
     if (!column.value()) {
-        const char *why = column.flags & dmm::TrendColumn::Overload ? "OL" : column.flags & dmm::TrendColumn::Gap ? "no value" : "no data";
+        const char *why = column.flags & dmm::TrendColumn::Overload ? "OL" : tr(column.flags & dmm::TrendColumn::Gap ? TextId::TrendNoValue : TextId::TrendNoData);
         std::snprintf(line1, sizeof line1, "%s  %s", at, why);
         text(layer, line1, x0 + 6, ry, Width - 12, palette_.text);
         return;
@@ -199,10 +209,10 @@ void SessionTrendView::readout(lv_layer_t *layer, int x0, int y0) const {
     value(column.minimum, quantity, low, sizeof low);
     value(column.maximum, quantity, high, sizeof high);
     value(column.average(), quantity, average, sizeof average);
-    std::snprintf(line1, sizeof line1, "%s  avg %s%s", at, average[0] ? average : NoValue,
-                  column.flags & dmm::TrendColumn::Overload ? "  OL" : "");
+    if (column.flags & dmm::TrendColumn::Overload) i18n::format<TextId::TrendAverageAtOverload>(line1, sizeof line1, at, average[0] ? average : NoValue);
+    else i18n::format<TextId::TrendAverageAt>(line1, sizeof line1, at, average[0] ? average : NoValue);
     text(layer, line1, x0 + 6, ry, Width - 12, palette_.accent);
-    std::snprintf(line1, sizeof line1, "min %s  max %s", low, high);
+    i18n::format<TextId::TrendMinimumMaximum>(line1, sizeof line1, low, high);
     text(layer, line1, x0 + 6, ry + 13, Width - 12, palette_.text);
 }
 } // namespace openosc::ui

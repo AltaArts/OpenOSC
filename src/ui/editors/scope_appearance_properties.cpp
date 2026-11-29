@@ -1,4 +1,5 @@
 #include "openosc/ui/editors/scope_appearance_properties.hpp"
+#include "openosc/i18n/text.hpp"
 #include "openosc/ui/components/scope_styles.hpp"
 #include <cstdio>
 
@@ -42,9 +43,10 @@ PropertyKind ScopeAppearanceProperties::kind(unsigned index) const {
     return channelRow(row) ? PropertyKind::Number : PropertyKind::Choice;
 }
 void ScopeAppearanceProperties::name(unsigned index, char *output, size_t capacity) const {
-    static constexpr const char *names[] = {"Scheme", "Element", "", "", "", "", "Reset element", "Reset all"};
+    static constexpr TextId names[] = {TextId::AppearanceScheme, TextId::AppearanceElement, TextId::Count, TextId::Count, TextId::Count,
+                                       TextId::Count, TextId::AppearanceResetElement, TextId::AppearanceResetAll};
     const auto row = at(index);
-    const char *text = row >= Source && row <= Blue ? ColorRows::name(colorRow(row)) : row < Rows ? names[row] : "";
+    const char *text = row >= Source && row <= Blue ? ColorRows::name(colorRow(row)) : row < Rows ? tr(names[row]) : "";
     std::snprintf(output, capacity, "%s", text);
 }
 void ScopeAppearanceProperties::value(unsigned index, char *output, size_t capacity) const {
@@ -71,10 +73,11 @@ unsigned ScopeAppearanceProperties::option(unsigned index) const {
 void ScopeAppearanceProperties::optionName(unsigned index, unsigned option, char *output, size_t capacity) const {
     const char *text = "";
     switch (at(index)) {
-    case Scheme: text = ScopeAppearanceCatalog::schemeName(ScopeScheme(option < Schemes ? option : 0)); break;
-    case Element: text = ScopeAppearanceCatalog::role(ScopeRole(option < ScopeAppearance::Roles ? option : 0)).name; break;
+    case Scheme: text = tr(ScopeAppearanceCatalog::schemeName(ScopeScheme(option < Schemes ? option : 0))); break;
+    case Element: text = tr(ScopeAppearanceCatalog::role(ScopeRole(option < ScopeAppearance::Roles ? option : 0)).name); break;
     case Source:
-        text = ColorRows::optionName(option, element_ == ScopeRole::Trigger ? "Source" : element_ == ScopeRole::TagText ? "Auto" : "Default");
+        text = ColorRows::optionName(option, tr(element_ == ScopeRole::Trigger ? TextId::TriggerSource : element_ == ScopeRole::TagText
+                                               ? TextId::Auto : TextId::AppearanceDefault));
         break;
     default: break;
     }

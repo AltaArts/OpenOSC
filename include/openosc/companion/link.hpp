@@ -2,6 +2,7 @@
 #include "openosc/companion/capture_window.hpp"
 #include "openosc/companion/protocol.hpp"
 #include "openosc/companion/uart.hpp"
+#include "openosc/i18n/text_id.hpp"
 
 namespace openosc {
 class InstrumentUsb;
@@ -33,7 +34,8 @@ public:
     bool scanning() const { return loadingNetworks_ || (status_.flags & Flag::Scanning); }
     uint32_t time(uint32_t now) const;
     unsigned revision() const { return revision_; }
-    const char *notice() const { return notice_; }
+    // The notice in the language in force when it is read (a language change applies to it); null: none.
+    const char *notice() const;
     bool waitingForCapture() const { return waitingForCapture_; }
     bool active() const { return state_ == State::On || state_ == State::Starting; }
     bool engaged() const { return state_ != State::Off && state_ != State::Unavailable; }
@@ -45,7 +47,7 @@ private:
     void pollWire(uint32_t now, bool busWindow, InstrumentUsb &usb, scpi::Engine &engine);
     bool clockDue(uint32_t now) const { return utc_ && uint32_t(now - utcAt_) >= 3600000u; }
     void launch(Command command, const uint8_t *data, unsigned size, uint32_t now);
-    void finish(InstrumentUsb &usb, State next, const char *notice);
+    void finish(InstrumentUsb &usb, State next, i18n::TextId notice = i18n::TextId::Count);
     void accept(const Frame &frame, uint32_t now, InstrumentUsb &usb);
     void exchange(const Frame &frame, InstrumentUsb &usb);
     void serviceStream(uint32_t now, InstrumentUsb &usb, scpi::Engine &engine);
@@ -60,7 +62,7 @@ private:
     uint8_t output_[Wire::Bytes]{}, input_[Stream]{};
     State state_ = State::Off;
     Command pending_{}, stopCommand_ = Command::Sleep;
-    const char *notice_ = nullptr;
+    i18n::TextId notice_ = i18n::TextId::Count; // Count: no notice.
     uint32_t deadline_ = 0, nextTransfer_ = 0, blockedAt_ = 0, statusAt_ = 0, exchangeAt_ = 0, utc_ = 0, utcAt_ = 0;
     unsigned revision_ = 0, outputSize_ = 0, networkCount_ = 0;
     uint8_t sequence_ = 0, tries_ = 0, session_ = 0, credit_ = 0, inputSize_ = 0, inputAt_ = 0;

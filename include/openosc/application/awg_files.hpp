@@ -44,7 +44,7 @@ private:
     bool open_ = false;
     generator::ArbitraryCsv csv_;
     char chunk_[512];
-    char message_[64]{}; // "Line 12: code above 4095".
+    char message_[128]{}; // "Line 12: code above 4095".
     const char *error_ = nullptr;
 };
 } // namespace openosc

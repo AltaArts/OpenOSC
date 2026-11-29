@@ -25,4 +25,10 @@ LV_FONT_DECLARE(openosc_segment_52);
 LV_FONT_DECLARE(openosc_segment_64);
 LV_FONT_DECLARE(openosc_segment_72);
 LV_FONT_DECLARE(openosc_segment_80);
+// The localized faces' fallbacks (scripts/build_fonts.py): the ideographs of locales/*.json at each
+// text size, and the menus' down arrow before them at 12 px.
+LV_FONT_DECLARE(openosc_arrows_12);
+LV_FONT_DECLARE(openosc_cjk_12);
+LV_FONT_DECLARE(openosc_cjk_14);
+LV_FONT_DECLARE(openosc_cjk_24);
 }

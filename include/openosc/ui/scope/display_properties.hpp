@@ -8,7 +8,7 @@ namespace openosc::ui {
 class DisplayProperties final : public PropertyList {
 public:
     explicit DisplayProperties(plot::Controls &controls, bool fine = true) : controls_(controls), fine_(fine) {}
-    const char *title() const override { return controls_.listing ? "DISPLAY" : controls_.section(); }
+    const char *title() const override { return controls_.listing ? tr(TextId::PageDisplay) : controls_.section(); }
     bool listing() const { return controls_.listing; }
     // The control row (plot::Controls::Row) of an index; Section in the list.
     unsigned row(unsigned index) const { return controls_.listing ? unsigned(plot::Controls::Section) : controls_.row(index); }
@@ -35,8 +35,11 @@ public:
     }
     unsigned count() const override { return controls_.listing ? unsigned(plot::Controls::Group::Count) : controls_.count(); }
     PropertyKind kind(unsigned index) const override { return controls_.listing ? PropertyKind::Page : controls_.kind(row(index)); }
+    TextId nameId(unsigned index) const override {
+        return controls_.listing ? plot::Controls::groupId(index) : controls_.nameId(row(index));
+    }
     void name(unsigned index, char *output, size_t capacity) const override {
-        if (controls_.listing) std::snprintf(output, capacity, "%s", plot::Controls::groupName(index));
+        if (controls_.listing) i18n::copy(output, capacity, plot::Controls::groupId(index));
         else controls_.name(row(index), output, capacity);
     }
 private:

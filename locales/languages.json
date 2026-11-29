@@ -1,0 +1,9 @@
+{
+    "schema": 1,
+    "languages": [
+        {"code": "en", "complete": true},
+        {"code": "zh-CN", "complete": true},
+        {"code": "ru", "complete": true},
+        {"code": "es", "complete": true}
+    ]
+}

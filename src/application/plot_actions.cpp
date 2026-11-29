@@ -1,4 +1,5 @@
 #include "openosc/application/controller.hpp"
+#include "openosc/i18n/text.hpp"
 #include "openosc/platform/input.hpp"
 #include "openosc/ui/scope/trace_move.hpp"
 
@@ -54,20 +55,20 @@ bool ApplicationController::applyDisplay(unsigned row, uint32_t now) {
     if (row == plot::Controls::Clear) {
         widget.clearHistory();
         widget.clearReference();
-        view_.notify(Tooltip::Done, "History and reference cleared", now);
+        view_.notify(Tooltip::Done, tr(TextId::MsgHistoryAndReferenceCleared), now);
         return true;
     }
     if (row == plot::Controls::Reference) {
         const auto &options = widget.options();
         const unsigned channel = plotControls_.channel;
-        constexpr auto VisibleTrace = "Reference needs a visible Y-T channel";
+        const char *VisibleTrace = tr(TextId::MsgReferenceNeedsAVisibleYTChannel);
         if ((options.mode != plot::Mode::Time && options.mode != plot::Mode::SpectrumOverlay) ||
             !options.channels[channel].visible) return refuse(VisibleTrace);
         scope::FrameLease frame;
-        if (!data_.acquireScopeWait(frame)) return refuse("Reference needs a completed frame");
+        if (!data_.acquireScopeWait(frame)) return refuse(tr(TextId::MsgReferenceNeedsACompletedFrame));
         widget.setFrame(frame.view());
         if (!widget.captureReference(channel)) return refuse(VisibleTrace);
-        view_.notify(Tooltip::Done, view_.channelView().slot(channel) ? "CH2 reference captured" : "CH1 reference captured", now);
+        view_.notify(Tooltip::Done, view_.channelView().slot(channel) ? tr(TextId::MsgCh2ReferenceCaptured) : tr(TextId::MsgCh1ReferenceCaptured), now);
         return true;
     }
     const auto &frontend=data_.scopeRequest().frontend;
@@ -76,11 +77,11 @@ bool ApplicationController::applyDisplay(unsigned row, uint32_t now) {
     const bool ch2 = heldXy ? channelShown(1) : frontend.enabled[1];
     if (plotControls_.options.mode==plot::Mode::XY &&
         (!ch1 || !ch2 || !plotControls_.options.channels[0].visible || !plotControls_.options.channels[1].visible)) {
-        return refuse("XY needs CH1 + CH2 enabled and visible");
+        return refuse(tr(TextId::MsgXyNeedsCh1Ch2EnabledAndVisible));
     }
     if (!plotControls_.enabled[plotControls_.options.spectrum.channel])
         plotControls_.options.spectrum.channel ^= 1;
-    if (!changePlotMode(plotControls_.options,view_.waveform().options().mode,now)) return refuse("Finish data transfer first");
+    if (!changePlotMode(plotControls_.options,view_.waveform().options().mode,now)) return refuse(tr(TextId::MsgFinishDataTransferFirst));
     widget.configure(plotControls_.options);
     selectedChannel_ = plotControls_.channel;
     plotControls_.options = widget.options(); // As the view took it (X-Y adds its own).

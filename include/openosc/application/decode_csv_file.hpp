@@ -1,4 +1,5 @@
 #pragma once
+#include "openosc/i18n/text.hpp"
 #include "openosc/decode/csv_export.hpp"
 #include "openosc/storage/filesystem.hpp"
 
@@ -19,15 +20,17 @@ public:
     static constexpr unsigned Chunk = 512, NamesPerService = 8, MaximumId = 99999;
     bool start(decoding::CsvExport &csv, uint32_t ticket, Filesystem &fs);
     void service();
-    void cancel(const char *why = "DECODE CSV CANCELLED");
+    void cancel(TextId why = TextId::CsvDecodeCsvCancelled);
     bool busy() const { return phase_ != Phase::Idle; }
     bool succeeded() const { return complete_; }
-    const char *error() const { return error_; }
+    // The last failure (nullptr: none): error() in English (DECode:SAVE?, logs), errorText() in the language in force.
+    const char *error() const { return error_ == TextId::Count ? nullptr : tr(i18n::English, error_, i18n::Variant::Full); }
+    const char *errorText() const { return error_ == TextId::Count ? nullptr : tr(error_); }
     const char *path() const { return final_; } // The last file, once succeeded().
     uint32_t written() const { return written_; }
 private:
     enum class Phase : uint8_t { Idle, Directory, Naming, Writing };
-    bool fail(const char *message);
+    bool fail(TextId message);
     void name();
     void write();
     decoding::CsvExport *csv_ = nullptr;
@@ -35,7 +38,7 @@ private:
     uint32_t ticket_ = 0, written_ = 0, id_ = 0;
     Phase phase_ = Phase::Idle;
     bool complete_ = false;
-    const char *error_ = nullptr;
+    TextId error_ = TextId::Count;
     char temporary_[40]{}, final_[40]{};
     uint8_t buffer_[Chunk];
 };

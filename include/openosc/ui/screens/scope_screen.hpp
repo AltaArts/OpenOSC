@@ -52,7 +52,7 @@ private:
     plot::Focus focus_ = plot::Focus::Scale;
     bool panReverse_ = false;
     void zoomNote(); // Zoom & Pan's factor and arrows in the plot's note (the GEN note returns on the next pass).
-    const char *status_ = nullptr;
+    TextRef status_;
     scope::TriggerMode triggerMode_ = scope::TriggerMode::Auto;
     scope::TriggerType triggerType_ = scope::TriggerType::Edge;
     DataStatus health_ = DataStatus::NoData;

@@ -1,5 +1,6 @@
 #pragma once
 #include "openosc/board/current.hpp"
+#include "openosc/i18n/text.hpp"
 #include "openosc/generator/module_wave.hpp"
 #include "openosc/generator/frequency.hpp"
 #include <cstdio>
@@ -25,7 +26,7 @@ struct ModuleCapabilities {
     static bool duty(Shape shape) { return shape == Shape::Square; }
     static uint16_t amplitudeLimitMillivolts(Shape shape, uint64_t millihertz) { return ModuleWave::limitMillivolts(shape, millihertz); }
     // An Arbitrary waveform's level: its codes, each sent as the module's nearest byte (nominal volts).
-    static constexpr const char *ArbitraryLevel = "Codes 8-bit", *ArbitraryLevelDetail = "AWG: codes 0-4095 sent as module bytes 0-255";
+    static constexpr i18n::TextId ArbitraryLevel = i18n::TextId::ArbitraryModuleCodes, ArbitraryLevelDetail = i18n::TextId::ArbitraryModuleCodesDetail;
     // The highest sine the module plays at `amplitudeMillivolts` as set (its limit for that frequency not
     // below it) and represents exactly: ClockHz/n, n samples of one tick each (ModuleWave::timing finds
     // that very n for it); 0 for an amplitude no frequency takes. 10 MHz at 3 V or less, 9.52 MHz at
@@ -78,15 +79,26 @@ struct Tuning {
 // (Levels), ZT706S the module's amplitude as set, nominal (its output has not been measured).
 struct LevelText {
     static void name(const Settings &s, char *output, size_t capacity) { // "Dedicated", "3.0 V".
-        if (s.arbitrary()) std::snprintf(output, capacity, "%s", Capabilities::ArbitraryLevel); // The waveform's own codes.
-        else if (Capabilities::Levels) std::snprintf(output, capacity, "%s", Levels::Names[unsigned(s.level) % 4]);
+        if (s.arbitrary()) i18n::copy(output, capacity, Capabilities::ArbitraryLevel); // The waveform's own codes.
+        else if (Capabilities::Levels) i18n::copy(output, capacity, Levels::Texts[unsigned(s.level) % 4]);
         else std::snprintf(output, capacity, "%u.%u V", s.amplitudeMillivolts / 1000, s.amplitudeMillivolts % 1000 / 100);
     }
+    // ZT703S: the level as it is applied ("DAC 600-3600, factory label 2.5V", "PWM logic level, factory
+    // label 2.5V", "Custom DAC 123-2048"); ZT706S: the module's nominal amplitude.
     static void describe(const Settings &s, char *output, size_t capacity) {
-        if (s.arbitrary()) std::snprintf(output, capacity, "%s", Capabilities::ArbitraryLevelDetail);
-        else if (Capabilities::Levels) Levels::describe(s, output, capacity);
-        else std::snprintf(output, capacity, "Amplitude %u.%u V, module nominal", s.amplitudeMillivolts / 1000,
-                           s.amplitudeMillivolts % 1000 / 100);
+        if (s.arbitrary()) { i18n::copy(output, capacity, Capabilities::ArbitraryLevelDetail); return; }
+        char volts[16];
+        if (!Capabilities::Levels) {
+            std::snprintf(volts, sizeof volts, "%u.%u", s.amplitudeMillivolts / 1000, s.amplitudeMillivolts % 1000 / 100);
+            i18n::format<i18n::TextId::LevelModuleNominal>(output, capacity, volts);
+            return;
+        }
+        const char *caption = Levels::label(s.level);
+        const auto range = Levels::codes(s);
+        const i18n::Integer low{long(range.minimum)}, high{long(range.maximum)};
+        if (!caption) i18n::format<i18n::TextId::LevelCustomRange>(output, capacity, low, high);
+        else if (Levels::pwm(s)) i18n::format<i18n::TextId::LevelPwmLabel>(output, capacity, caption);
+        else i18n::format<i18n::TextId::LevelDacLabel>(output, capacity, low, high, caption);
     }
 };
 } // namespace openosc::generator

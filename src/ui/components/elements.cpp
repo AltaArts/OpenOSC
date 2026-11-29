@@ -1,14 +1,11 @@
 #include "openosc/ui/components/elements.hpp"
+#include "openosc/ui/components/text_fit.hpp"
 #include "openosc/ui/fonts.hpp"
 #include <cstdio>
 #include <cstring>
 
 namespace openosc::ui {
-int Elements::textWidth(const char *text, unsigned size) {
-    int width = 0;
-    for (const char *p = text; *p; ++p) width += lv_font_get_glyph_width(font(size), uint8_t(*p), uint8_t(p[1]));
-    return width;
-}
+int Elements::textWidth(const char *text, unsigned size) { return TextFit::width(text, font(size)); }
 void Elements::textColor(lv_obj_t *object, uint32_t color) {
     const auto value = lv_color_hex(color);
     if (!lv_color_eq(lv_obj_get_style_text_color(object, LV_PART_MAIN), value)) lv_obj_set_style_text_color(object, value, 0);

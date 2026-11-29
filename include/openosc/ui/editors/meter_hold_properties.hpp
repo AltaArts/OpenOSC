@@ -13,11 +13,12 @@ public:
     enum Row { Mode, Delay, StableTime, Band, Rearm, Readings, Zero, Count };
     explicit MeterHoldProperties(const dmm::HoldSettings &settings = {}) : settings_(settings), saved_(settings) {}
     const dmm::HoldSettings &settings() const { return settings_; }
-    const char *title() const override { return "HOLD"; }
+    const char *title() const override { return tr(TextId::HoldTitle); }
     const char *notice() const override;
     unsigned count() const override { return Count; }
     PropertyKind kind(unsigned row) const override { return row == Mode ? PropertyKind::Choice : PropertyKind::Number; }
-    void name(unsigned row, char *output, size_t capacity) const override;
+    TextId nameId(unsigned row) const override;
+    static const char *modeName(dmm::HoldMode mode); // "Manual", "Delayed", "Stable", "Auto" in the language in force.
     void value(unsigned row, char *output, size_t capacity) const override;
     unsigned options(unsigned row) const override { return row == Mode ? unsigned(dmm::HoldMode::Count) : 0; }
     unsigned option(unsigned row) const override { return row == Mode ? unsigned(settings_.mode) : 0; }

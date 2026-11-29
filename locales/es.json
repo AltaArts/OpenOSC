@@ -1,0 +1,2565 @@
+{
+    "schema": 1,
+    "language": {
+        "code": "es",
+        "name": "Español",
+        "english": "Spanish"
+    },
+    "strings": {
+        "back": "Atrás",
+        "on": "Sí",
+        "off": "No",
+        "cancel": "Cancelar",
+        "field": "Campo",
+        "mode": "Modo",
+        "ready": "Listo",
+        "remote": "Remoto",
+        "locked": "Bloqueado",
+        "temperature": "Temperatura",
+        "no_data": "SIN DATOS",
+        "more_below": "Más ↓",
+        "battery_charging": "CAR",
+        "generator_preview": "VISTA PREVIA",
+        "decode_detail_hint": "DETALLE  Up/Down desplazar  MENU/F4 atrás",
+        "function_voltage_dc": {
+            "full": "Tensión CC",
+            "short": "V CC"
+        },
+        "function_voltage_ac": {
+            "full": "Tensión CA",
+            "short": "V CA"
+        },
+        "function_resistance": {
+            "full": "Resistencia",
+            "short": "Resist."
+        },
+        "function_continuity": {
+            "full": "Continuidad",
+            "short": "Contin."
+        },
+        "function_diode": "Diodo",
+        "function_capacitance": {
+            "full": "Capacidad",
+            "short": "Capac."
+        },
+        "function_current_dc": {
+            "full": "Corriente CC",
+            "short": "A CC"
+        },
+        "function_current_ac": {
+            "full": "Corriente CA",
+            "short": "A CA"
+        },
+        "function_millivolts_dc": {
+            "full": "Milivoltios CC",
+            "short": "mV CC"
+        },
+        "function_millivolts_ac": {
+            "full": "Milivoltios CA",
+            "short": "mV CA"
+        },
+        "function_milliamps_dc": {
+            "full": "Miliamperios CC",
+            "short": "mA CC"
+        },
+        "function_milliamps_ac": {
+            "full": "Miliamperios CA",
+            "short": "mA CA"
+        },
+        "function_temperature_k": {
+            "full": "Temperatura (tipo K)",
+            "short": "Temp. (tipo K)"
+        },
+        "dial_thousand_counts": "x1000 cuentas",
+        "face_ibm": "IBM",
+        "face_mono": "Mono",
+        "face_segment": "Segmentos",
+        "palette_dark": "Oscura",
+        "palette_amber": "Ámbar",
+        "palette_paper": "Papel",
+        "statistic_minimum": "MÍN",
+        "statistic_maximum": "MÁX",
+        "statistic_average": "PROM",
+        "meter_range": "Rango {value}",
+        "meter_range_unavailable": "Rango no disponible",
+        "meter_relative_reference": "REL ref. {value}",
+        "meter_relative_controller": "REL ref.: controlador",
+        "range_auto": "AUTO",
+        "range_manual": "MANUAL",
+        "range_unknown": {
+            "full": "DESCONOCIDO",
+            "short": "DESCON."
+        },
+        "channel_off": "CH{channel} desact.",
+        "trend_no_samples": "Aún no hay muestras válidas",
+        "trend_auto_scale": "{low} .. {high} / ESCALA AUTO",
+        "trend_relative_reference": "REL referencia {value}",
+        "trend_relative_controller": {
+            "full": "REL referencia: controlador",
+            "short": "REL ref.: controlador"
+        },
+        "trend_one_sample": {
+            "full": "1 muestra / historial de sesión",
+            "short": "1 muestra / historial"
+        },
+        "trend_samples": "{count} muestras / historial de sesión",
+        "trend_no_value": "sin valor",
+        "trend_no_data": "sin datos",
+        "trend_average_at": "{time}  prom {value}",
+        "trend_minimum_maximum": "mín {low}  máx {high}",
+        "session_log_title": "REGISTRO DE SESIÓN",
+        "log_start": "Iniciar sesión",
+        "log_stop": "Detener sesión",
+        "log_saving": "Guardando sesión",
+        "log_interval_row": "Intervalo",
+        "log_duration": "Duración",
+        "log_event_band": {
+            "full": "Banda de evento",
+            "short": "Banda evento"
+        },
+        "log_estimate": "Estimación",
+        "log_saved_sessions": {
+            "full": "Sesiones guardadas",
+            "short": "Sesiones"
+        },
+        "log_event": "Evento",
+        "log_interval": "Intervalo",
+        "log_notice_recording": "Grabando: los cambios rigen en la próxima sesión",
+        "log_notice_event": {
+            "full": "Un registro cada vez que la lectura sale de su banda",
+            "short": "Registro al salir la lectura de su banda"
+        },
+        "log_notice_interval": {
+            "full": "Una fila por intervalo: mín, máx, prom",
+            "short": "Fila por intervalo: mín, máx, prom"
+        },
+        "log_recording_time": "REC {time}",
+        "log_saving_time": "Guardando {time}",
+        "log_up_to_kilobytes": "Hasta {size} KB",
+        "log_too_long": "Demasiado largo: máx. {rows} filas",
+        "log_rows_kilobytes": "{rows} filas, {size} KB",
+        "log_unfinished": "sin terminar",
+        "log_records": "{count} reg.",
+        "log_bad_records": "{count} err.",
+        "log_summary": "{mode} {setting}  {function}  {span}",
+        "log_end_none": "terminada",
+        "log_end_manual": "manual",
+        "log_end_duration": "duración",
+        "log_end_mode_change": {
+            "full": "cambio de modo",
+            "short": "camb. modo"
+        },
+        "log_end_shutdown": "apagado",
+        "log_end_storage_full": {
+            "full": "memoria llena",
+            "short": "mem. llena"
+        },
+        "log_end_error": "error",
+        "settings_display": "Pantalla",
+        "settings_files_and_usb": "Archivos y USB",
+        "settings_device": "Dispositivo",
+        "settings_wireless_module": {
+            "full": "Módulo inalámbrico",
+            "short": "Mód. inalámbrico"
+        },
+        "settings_brightness": "Brillo",
+        "settings_top_bar_counter": {
+            "full": "Contador en barra superior",
+            "short": "Contador superior"
+        },
+        "settings_battery": "Batería",
+        "settings_clock_indicator": {
+            "full": "Indicador de reloj",
+            "short": "Indicador reloj"
+        },
+        "settings_pan_direction": {
+            "full": "Dirección de desplazamiento",
+            "short": "Dir. desplazamiento"
+        },
+        "settings_left_key_in_menus": {
+            "full": "Tecla izquierda en menús",
+            "short": "Izquierda en menús"
+        },
+        "settings_swap_ch1_ch2": "Intercambiar CH1/CH2",
+        "settings_scope_shortcuts": {
+            "full": "Atajos del osciloscopio",
+            "short": "Atajos osciloscopio"
+        },
+        "settings_generator_layout": {
+            "full": "Disposición del generador",
+            "short": "Disposición gen."
+        },
+        "settings_tooltips": "Ayudas emergentes",
+        "settings_menu_contrast": "Contraste del menú",
+        "settings_appearance": "Apariencia",
+        "settings_reading_digits_size": {
+            "full": "Tamaño de dígitos de lectura",
+            "short": "Tamaño de dígitos"
+        },
+        "settings_auto_key": "Tecla AUTO",
+        "settings_f2_hold": "F2 mantenida",
+        "settings_f4_hold": "F4 mantenida",
+        "settings_usage_tips": "Consejos de uso",
+        "settings_action_unavailable": {
+            "full": "Acción no disponible",
+            "short": "Acción n/d"
+        },
+        "settings_progress": "Progreso",
+        "settings_completions": "Finalizaciones",
+        "settings_advisory_warnings": {
+            "full": "Advertencias informativas",
+            "short": "Advertencias"
+        },
+        "settings_critical_alerts": {
+            "full": "Alertas críticas",
+            "short": "Alertas"
+        },
+        "settings_reload_theme_json": {
+            "full": "Recargar JSON del tema",
+            "short": "Recargar tema JSON"
+        },
+        "settings_use_built_in_theme": {
+            "full": "Usar tema integrado",
+            "short": "Tema integrado"
+        },
+        "settings_reload_settings_json": {
+            "full": "Recargar JSON de ajustes",
+            "short": "Recargar ajustes"
+        },
+        "settings_recovery_usb_files": {
+            "full": "Recovery / archivos USB",
+            "short": "Recovery / USB"
+        },
+        "settings_usb_controller": "Controlador USB",
+        "settings_usb_remote": "USB remoto",
+        "settings_screenshots": {
+            "full": "Capturas de pantalla",
+            "short": "Capturas"
+        },
+        "settings_clear_screenshots": {
+            "full": "Borrar capturas de pantalla",
+            "short": "Borrar capturas"
+        },
+        "settings_waveforms": "Formas de onda",
+        "settings_clear_waveforms": {
+            "full": "Borrar formas de onda",
+            "short": "Borrar ondas"
+        },
+        "settings_about": "Acerca de",
+        "settings_storage": "Almacenamiento",
+        "settings_performance": "Rendimiento",
+        "settings_power": "Energía",
+        "settings_restore_settings": {
+            "full": "Restablecer ajustes",
+            "short": "Restablecer"
+        },
+        "settings_scope_calibration": {
+            "full": "Calibración del osciloscopio",
+            "short": "Calibración"
+        },
+        "settings_run_mode": "Modo de reloj",
+        "settings_record_memory": {
+            "full": "Memoria de registro",
+            "short": "Memoria registro"
+        },
+        "settings_restart_device": {
+            "full": "Reiniciar dispositivo",
+            "short": "Reiniciar"
+        },
+        "settings_interleave_ch1": "Intercalado CH1",
+        "settings_backlight_timeout": {
+            "full": "Tiempo de retroiluminación",
+            "short": "Tiempo retroilum."
+        },
+        "settings_idle_backlight": {
+            "full": "Retroiluminación en reposo",
+            "short": "Retroilum. reposo"
+        },
+        "settings_auto_power_off": {
+            "full": "Apagado automático",
+            "short": "Autoapagado"
+        },
+        "settings_wake_on_measurement": {
+            "full": "Despertar al medir",
+            "short": "Despertar"
+        },
+        "settings_power_off_hold": {
+            "full": "Pulsación para apagar",
+            "short": "Pulsación apagado"
+        },
+        "settings_generator_at_startup": {
+            "full": "Generador al arrancar",
+            "short": "Generador inicio"
+        },
+        "settings_battery_gain": {
+            "full": "Ganancia de batería",
+            "short": "Ganancia bat."
+        },
+        "settings_battery_offset": {
+            "full": "Offset de batería",
+            "short": "Offset bat."
+        },
+        "settings_hardware_zero_pwm": {
+            "full": "Cero por hardware (PWM)",
+            "short": "Cero hardware (PWM)"
+        },
+        "settings_software_zero": {
+            "full": "Cero por software",
+            "short": "Cero software"
+        },
+        "settings_gain": "Ganancia",
+        "settings_interleave_offset": {
+            "full": "Offset de intercalado",
+            "short": "Offset intercal."
+        },
+        "settings_interleave_gain_and_timing": {
+            "full": "Ganancia y tiempo de intercalado",
+            "short": "Intercal.: ganancia y tiempo",
+            "compact": "Intercal.: gan. y tiempo"
+        },
+        "settings_reload_calibration_json": {
+            "full": "Recargar JSON de calibración",
+            "short": "Recargar calibración"
+        },
+        "settings_use_factory_zero": {
+            "full": "Usar cero de fábrica",
+            "short": "Cero de fábrica"
+        },
+        "settings_channel": "Canal",
+        "settings_v_div": "V/div",
+        "settings_reference_at_tip": {
+            "full": "Referencia en la punta",
+            "short": "Ref. en la punta"
+        },
+        "settings_reference_step": {
+            "full": "Paso de referencia",
+            "short": "Paso ref."
+        },
+        "settings_probe": "Sonda",
+        "settings_expected_span": {
+            "full": "Excursión esperada",
+            "short": "Excursión esp."
+        },
+        "settings_gain_in_force": {
+            "full": "Ganancia vigente",
+            "short": "Gan. vigente"
+        },
+        "settings_start_measurement": {
+            "full": "Iniciar medición",
+            "short": "Medir"
+        },
+        "settings_factory_gain": {
+            "full": "Ganancia de fábrica",
+            "short": "Gan. fábrica"
+        },
+        "settings_match_to_other_channel": {
+            "full": "Igualar al otro canal",
+            "short": "Igualar canal"
+        },
+        "settings_use_factory_gain": {
+            "full": "Usar ganancia de fábrica",
+            "short": "Ganancia de fábrica"
+        },
+        "settings_offset": "Offset",
+        "settings_in_force": "Vigente",
+        "settings_saved": "Guardado",
+        "settings_save": "Guardar",
+        "settings_reset_to_factory": {
+            "full": "Restablecer de fábrica",
+            "short": "Valores fábrica"
+        },
+        "page_settings": "AJUSTES",
+        "page_display": "PANTALLA",
+        "page_appearance": "APARIENCIA",
+        "page_files_and_usb": "ARCHIVOS Y USB",
+        "page_device": "DISPOSITIVO",
+        "page_performance": "RENDIMIENTO",
+        "page_power": "ENERGÍA",
+        "page_scope_calibration": {
+            "full": "CALIBRACIÓN DEL OSCILOSCOPIO",
+            "short": "CALIBRACIÓN"
+        },
+        "page_gain": "GANANCIA",
+        "page_interleave_offset": {
+            "full": "OFFSET DE INTERCALADO",
+            "short": "OFFSET INTERCAL."
+        },
+        "page_scope_shortcuts": {
+            "full": "ATAJOS DEL OSCILOSCOPIO",
+            "short": "ATAJOS"
+        },
+        "page_tooltips": {
+            "full": "AYUDAS EMERGENTES",
+            "short": "AYUDAS"
+        },
+        "page_about": "ACERCA DE",
+        "page_storage": "ALMACENAMIENTO",
+        "settings_language": "Idioma / Language",
+        "settings_path": "Ajustes",
+        "contrast_theme": "Tema",
+        "contrast_high": "Alto contraste",
+        "wake_meter": "Multímetro",
+        "wake_scope": "Osciloscopio",
+        "wake_both": "Ambos",
+        "battery_icon": "Icono",
+        "battery_volts": "Voltios",
+        "battery_percent": "Porcentaje",
+        "counter_fps": "FPS",
+        "counter_sample_rate": {
+            "full": "Frecuencia de muestreo",
+            "short": "Frec. muestreo"
+        },
+        "pan_move_waveform": {
+            "full": "Mover forma de onda",
+            "short": "Mover onda"
+        },
+        "pan_move_view": "Mover vista",
+        "reading_large": "Grande",
+        "reading_normal": "Normal",
+        "left_key_step": "Paso",
+        "run_profile_option": "CPU {cpu} MHz  ADC {adc}",
+        "total_points": "{points} puntos en total",
+        "restore_last": "Restaurar último",
+        "interleave_auto_factory": {
+            "full": "Auto: reglas de fábrica",
+            "short": "Auto: fábrica"
+        },
+        "interleave_auto_ch1": "Auto: CH1, 10/25 ns",
+        "interleave_on_alone": "Sí: solo CH1",
+        "auto_key_quick": {
+            "full": "Rápido: pulsar ajusta",
+            "short": "Rápido: pulsar"
+        },
+        "auto_key_classic": {
+            "full": "Clásico: mantener ajusta",
+            "short": "Clásico: mantener"
+        },
+        "reset_home_view": "Vista inicial",
+        "reset_zoom_pan": {
+            "full": "Restablecer zoom y desplaz.",
+            "short": "Restablecer zoom"
+        },
+        "shortcut_cursor_settings": {
+            "full": "Ajustes de cursores",
+            "short": "Cursores"
+        },
+        "shortcut_measurements": "Mediciones",
+        "shortcut_acquisition": "Adquisición",
+        "usb_auto_only": "Auto (solo {mhz} MHz)",
+        "usb_enabled_only": "Activado (solo {mhz} MHz)",
+        "disabled": "Desactivado",
+        "enabled": "Activado",
+        "auto": "Auto",
+        "always_on": "Siempre",
+        "run_profile_hsi_saved": "HSI (guardado {saved})",
+        "run_profile_saved": "{mhz} MHz (guardado {saved})",
+        "minutes_old": "{minutes} min (antiguo)",
+        "restore_last_state": "Restaurar último ({state})",
+        "output_on": "ENCENDIDA",
+        "output_off": "APAGADA",
+        "interleave_active": "{mode}, activo",
+        "interleave_waits": "{mode}, espera: {reason}",
+        "interleave_wait_ch2": "CH2 activo",
+        "interleave_wait_roll": "Roll",
+        "interleave_wait_generator_dac": "DAC gen.",
+        "interleave_wait_trial": "prueba",
+        "interleave_wait_run_mode": "modo de reloj",
+        "measuring": "Midiendo...",
+        "not_measured": "No medido",
+        "adc_codes": "{value} códigos",
+        "usb_off_at": "{mode}, inactivo a {mhz}",
+        "usb_off_on_hsi": "{mode}, inactivo en HSI",
+        "theme_built_in": "Tema: integrado",
+        "theme_custom": "Tema: JSON propio",
+        "header_performance": {
+            "full": "Datos USB solo a 200 MHz, sin reinicio",
+            "short": "USB solo a 200 MHz"
+        },
+        "header_power": {
+            "full": "USB / salida activa impiden autoapagado",
+            "short": "USB/salida impiden autoapagado"
+        },
+        "header_calibration": {
+            "full": "Cero: entradas a masa. Ganancia: ref. CC",
+            "short": "Cero: a masa. Gan.: ref. CC"
+        },
+        "header_gain": {
+            "full": "Voltios en la punta, atenuación una vez",
+            "short": "Voltios en la punta"
+        },
+        "header_interleave": {
+            "full": "Offset ADC HIGH, nuevos registros CH1",
+            "short": "Offset ADC HIGH"
+        },
+        "header_scope_keys": {
+            "full": "AUTO y F2/F4 mantenidas en Osciloscopio",
+            "short": "AUTO y F2/F4 mantenidas"
+        },
+        "storage_nor": "NOR externa: {size} MiB",
+        "storage_fat_mounted": "FAT: montado",
+        "storage_fat_unavailable": "FAT: no disponible",
+        "storage_free": "Libre: {size} KiB",
+        "gain_probe_ratio": "{numerator}:{denominator} (entrada CH{channel})",
+        "gain_no_factory_scale": {
+            "full": "Sin escala de fábrica",
+            "short": "Sin escala fábrica"
+        },
+        "gain_none": "ninguna",
+        "factory": "Fábrica",
+        "uptime": {
+            "full": "Activo {time}",
+            "compact": "{time}"
+        },
+        "interleave_active_uncalibrated": "{mode}, activo sin calibrar",
+        "gain_span_codes_under": "{codes} códigos (menos de 40)",
+        "gain_span_codes_over": "{codes} códigos (más de 110)",
+        "trend_average_at_overload": "{time}  prom {value}  OL",
+        "msg_low_battery_power_off_in_20_seconds": "Batería baja: apagado en 20 segundos",
+        "msg_idle_power_off_in_20_seconds": "Inactividad: apagado en 20 segundos",
+        "msg_screenshot_usb_screen_transfer_in_progress": "Captura de pantalla: transferencia de pantalla USB en curso",
+        "msg_screenshot_acquisition_busy": "Captura de pantalla: adquisición ocupada",
+        "msg_bad_settings_archived_backup_copy_restored": "Ajustes erróneos archivados; copia de respaldo restaurada",
+        "msg_bad_settings_archived_defaults_written": "Ajustes erróneos archivados; valores predeterminados escritos",
+        "msg_settings_restored_from_a_backup_copy": "Ajustes restaurados de una copia de respaldo",
+        "msg_high_unavailable_normal_active": "High no disponible; Normal activo",
+        "msg_input_overflow_press_again": "Desbordamiento de entrada; pulse de nuevo",
+        "msg_cannot_switch_measurement_hardware": "No se puede cambiar el hardware de medición",
+        "msg_select_scope_before_calibration": "Seleccione Osciloscopio antes de calibrar",
+        "msg_factory_calibration_required": "Se requiere calibración de fábrica",
+        "msg_all_four_profile_slots_are_used": "Las cuatro ranuras de perfil están ocupadas",
+        "msg_profile_file_invalid": "Archivo de perfil no válido",
+        "msg_cannot_save_profile_retry": "No se puede guardar el perfil. Reintente.",
+        "msg_history_and_reference_cleared": "Historial y referencia borrados",
+        "msg_ch2_reference_captured": "Referencia CH2 capturada",
+        "msg_ch1_reference_captured": "Referencia CH1 capturada",
+        "msg_hold_needs_a_valid_reading": "HOLD requiere una lectura válida",
+        "msg_hold_needs_the_dmm": "HOLD requiere el multímetro",
+        "msg_select_scope_first": "Seleccione primero Osciloscopio",
+        "msg_factory_gain_selected_saved_cells_would_return": "Ganancia de fábrica elegida: las celdas guardadas volverían",
+        "msg_finish_the_calibration_first": "Termine primero la calibración",
+        "msg_gain_json_not_saved_unchanged": "JSON de ganancia no guardado; sin cambios",
+        "msg_cannot_change_interleave_now": "No se puede cambiar el intercalado ahora",
+        "msg_interleave_on_ch1_alone": "Intercalado activo: solo CH1",
+        "msg_interleave_auto": "Intercalado auto",
+        "msg_interleave_off": "Intercalado desactivado",
+        "msg_dmm_function_selection_failed": "Error al seleccionar la función del multímetro",
+        "msg_finish_data_transfer_first": "Termine primero la transferencia de datos",
+        "msg_usb_controller_auto": "Controlador USB auto",
+        "msg_usb_controller_enabled": "Controlador USB activado",
+        "msg_usb_controller_off": "Controlador USB desactivado",
+        "msg_not_enough_memory_for_the_waveform_list": "Memoria insuficiente para la lista de formas de onda",
+        "msg_finish_waveform_save_first": "Espere a que se guarde la forma de onda",
+        "msg_waveform_deleted": "Forma de onda eliminada",
+        "msg_no_waveform_selected": "Ninguna forma de onda seleccionada",
+        "msg_delete_this_waveform": "¿ELIMINAR ESTA FORMA DE ONDA?",
+        "msg_delete_selected_waveform": "Eliminar la forma de onda seleccionada",
+        "msg_delete": "Eliminar",
+        "msg_stop": "Detener",
+        "msg_finish_screenshot_first": "Espere a terminar la captura de pantalla",
+        "msg_image_usb_screen_transfer_in_progress": "Imagen: transferencia de pantalla USB en curso",
+        "msg_loading_image": "Cargando imagen...",
+        "msg_no_image_selected": "Ninguna imagen seleccionada",
+        "msg_delete_this_image": "¿ELIMINAR ESTA IMAGEN?",
+        "msg_delete_selected_image": "Eliminar la imagen seleccionada",
+        "msg_cursors_need_a_y_t_or_fft": "Los cursores requieren vista Y-T o FFT",
+        "msg_cannot_arm_single_capture": "No se puede armar la captura única",
+        "msg_cannot_start_waveform_save": "No se puede guardar la forma de onda",
+        "msg_saving_waveform": "Guardando forma de onda...",
+        "msg_factory_calibration_unavailable_defaults": "Calibración de fábrica no disponible\nLecturas del osciloscopio aproximadas",
+        "msg_gen_on_dac_scope_max_sample_rate": "GEN en DAC: muestreo máx. del osciloscopio /2 mientras funciona",
+        "msg_xy_needs_ch1_ch2_y_t_active": "XY requiere CH1 + CH2; Y-T activo",
+        "msg_sweep": "Barrido",
+        "msg_run": "Iniciar",
+        "msg_view": "Vista",
+        "msg_table": "Tabla",
+        "msg_fit": "Ajustar",
+        "msg_full": "Completo",
+        "msg_setup": "Config.",
+        "msg_exit": "Salir",
+        "msg_bode": "Bode",
+        "msg_protocol": "Protocolo",
+        "msg_jump": "Saltar",
+        "msg_hold_only": "Solo HOLD",
+        "msg_too_many_rows_longer_interval_or_shorter": "Demasiadas filas: alargue el intervalo o acorte la duración",
+        "msg_saving_session": "Guardando sesión...",
+        "msg_the_last_session_is_still_being_saved": "La última sesión aún se está guardando",
+        "msg_session_needs_a_dmm_reading_first": "La sesión requiere antes una lectura del multímetro",
+        "msg_not_enough_free_space_for_this_session": "Espacio libre insuficiente para esta sesión",
+        "msg_cannot_start_the_session": "No se puede iniciar la sesión",
+        "msg_not_enough_memory_for_the_session_list": "Memoria insuficiente para la lista de sesiones",
+        "msg_cannot_open_session": "No se puede abrir la sesión",
+        "msg_cannot_delete_session": "No se puede eliminar la sesión",
+        "msg_delete_this_session": "¿ELIMINAR ESTA SESIÓN?",
+        "msg_delete_selected_session": "Eliminar la sesión seleccionada",
+        "msg_open": "Abrir",
+        "msg_zoom": "Zoom",
+        "msg_in": "Acercar",
+        "msg_out": "Alejar",
+        "msg_all": "Todo",
+        "msg_list": "Lista",
+        "msg_factory_calibration_unavailable": "Calibración de fábrica no disponible",
+        "msg_calibration_disk_unavailable": "Disco de calibración no disponible",
+        "msg_hardware_zero_in_force_use_factory_zero": "Cero por hardware vigente: use antes el cero de fábrica",
+        "msg_cannot_stop_generator": "No se puede detener el generador",
+        "msg_zero_calibration_unavailable_busy": "Calibración de cero no disponible / ocupada",
+        "msg_factory_zero_applies_to_new_captures": "El cero de fábrica rige en nuevas capturas",
+        "msg_zero_json_unread_reload_zero_json_first": "JSON de cero sin leer: recárguelo primero",
+        "msg_cannot_save_zero_selection_unchanged": "No se puede guardar la selección de cero; sin cambios",
+        "msg_software_zero_off_hardware_zero_kept": "Cero por software desactivado; se mantiene el de hardware",
+        "msg_zero_selection_unavailable_busy": "Selección de cero no disponible / ocupada",
+        "msg_expected_span_must_be_40_110_codes": "El margen esperado debe ser 40..110 códigos",
+        "msg_gain_json_unread_or_disk_unavailable": "JSON de ganancia sin leer o disco no disponible",
+        "msg_gain_calibration_unavailable_busy": "Calibración de ganancia no disponible / ocupada",
+        "msg_factory_gain_applies_to_new_captures": "La ganancia de fábrica rige en nuevas capturas",
+        "msg_gain_json_unread_or_not_saved_unchanged": "JSON de ganancia sin leer o no guardado; sin cambios",
+        "msg_offset_in_force_for_new_records_not": "Offset vigente para nuevos registros (no guardado)",
+        "msg_interleave_offset_saved": "Offset de intercalado guardado",
+        "msg_saved_interleave_offset_in_force": "Offset de intercalado guardado vigente",
+        "msg_factory_interleave_offset_saved": "Offset de intercalado de fábrica guardado",
+        "msg_no_interleaved_capture_on_this_model": "Este modelo no tiene captura intercalada",
+        "msg_offset_outside_16_codes": "Offset fuera de +-16 códigos",
+        "msg_interleave_json_not_saved_unchanged": "JSON de intercalado no guardado; sin cambios",
+        "msg_stop_gen_measure": "Detener GEN / medir",
+        "msg_disconnect_the_tip_from_the_signal": "Desconecte la punta de la señal",
+        "msg_unsupported_sample_rate": "Frecuencia de muestreo no admitida",
+        "msg_unsupported_output_frequency": "Frecuencia de salida no admitida",
+        "msg_range_command_busy": "Comando de rango ocupado",
+        "msg_rel_needs_a_valid_current_reading": "REL requiere una lectura actual válida",
+        "msg_release_hold_to_change_function": "Suelte HOLD para cambiar de función",
+        "msg_measurement_command_busy": "Comando de medición ocupado",
+        "msg_type_k_set_manual_junction_in_menu": "Tipo K: ajuste la unión manual en MENU",
+        "msg_center_trigger_needs_y_t": "Centrar el disparo requiere Y-T",
+        "msg_trigger_centered": "Disparo centrado",
+        "msg_no_record_to_move": "Ningún registro que mover",
+        "msg_pretrigger_not_in_roll": "Predisparo: no en Roll",
+        "msg_cannot_run_the_record_is_in_use": "No se puede iniciar: el registro está en uso",
+        "msg_zoom_and_pan_reset": "Zoom y desplazamiento restablecidos",
+        "msg_zoom_and_pan_not_in_roll": "Zoom y desplazamiento: no en Roll",
+        "msg_zoom_and_pan_needs_a_y_t": "Zoom y desplazamiento requieren un registro Y-T",
+        "msg_no_record_to_zoom": "Ningún registro para ampliar",
+        "msg_maximum_zoom": "Zoom máximo",
+        "msg_minimum_zoom": "Zoom mínimo",
+        "msg_detect_baud_decoder_busy": "Detectar baudios: decodificador ocupado",
+        "msg_detect_baud_needs_hold_the_record_to": "Detectar baudios requiere HOLD (el registro a medir)",
+        "msg_detect_baud_check_the_source_and_scale": "Detectar baudios: revise la fuente y la escala",
+        "msg_raw_unavailable_jump_needs_the_decoded_record": "RAW NO DISPONIBLE: Saltar requiere retener el registro decodificado",
+        "msg_cannot_retain_hold_frame_release_usb_waveform": "No se puede retener la trama HOLD: libere la forma de onda USB",
+        "msg_auto_setup": "Autoajuste...",
+        "msg_release_usb_waveform_to_restore": "Libere la forma de onda USB para restaurar",
+        "msg_auto_cancelled": "Autoajuste cancelado",
+        "msg_dmm_stopped_responding_restarted": "El multímetro dejó de responder: reiniciado",
+        "msg_serial_output_failed": "Error en la salida serie",
+        "msg_meter_did_not_report_a_manual_range": "El multímetro no informó un rango manual",
+        "msg_saved_dmm_range_could_not_be_applied": "No se pudo aplicar el rango guardado del multímetro",
+        "msg_csv_logging_failed": "Error de registro CSV",
+        "msg_development_mode_keeps_power_on": "El modo de desarrollo mantiene el equipo encendido",
+        "msg_use_at_least_8_characters": "Use al menos 8 caracteres",
+        "msg_companion_command_unavailable": "Comando del módulo no disponible",
+        "msg_unit": "Unidad",
+        "msg_main": "Principal",
+        "msg_generator_fault_switch_it_off_and_on": "Fallo del generador: apáguelo y enciéndalo",
+        "msg_generator_busy_try_again_when_gen_is": "Generador ocupado: reintente cuando GEN esté ajustado",
+        "msg_bode_the_last_sweep_s_restore_is": "Bode: restauración del último barrido pendiente",
+        "msg_generator_clock_unknown_switch_gen_on_and": "Reloj del generador desconocido: encienda y apague GEN",
+        "msg_bode_saving_the_csv_the_next_sweep": "Bode: guardando el CSV, el siguiente barrido después",
+        "msg_bode_stop_must_be_above_start": "Bode: Fin debe ser mayor que Inicio",
+        "msg_generator_state_unconfirmed_set_output_in_gen": "Estado del generador sin confirmar: ajuste la salida en GEN",
+        "msg_bode_cannot_start": "Bode: no se puede iniciar",
+        "msg_bode_no_csv_while_shutting_down": "Bode: sin CSV durante el apagado",
+        "msg_bode_a_csv_is_being_saved": "Bode: se está guardando un CSV",
+        "msg_bode_nothing_finished_to_save": "Bode: nada terminado que guardar",
+        "msg_bode_saving_csv": "Bode: guardando CSV...",
+        "msg_no_markers_in_this_sweep_yet": "Aún no hay marcadores en este barrido",
+        "msg_bode_stopped_the_capture_was_taken_over": "Bode detenido: la captura fue tomada por otra función",
+        "msg_turn_interleave_ch1_on_first_performance": "Active antes Intercalado CH1 (Rendimiento)",
+        "msg_needs_ch1_alone_at_10_25_ns": "Requiere solo CH1 a 10/25 ns, sin Roll/GEN",
+        "msg_measuring_interleave_offset": "Midiendo offset de intercalado...",
+        "msg_needs_interleave_active_and_trigger_auto": "Requiere intercalado activo y disparo Auto",
+        "msg_no_interleave_offset_on_this_model": "Este modelo no tiene offset de intercalado",
+        "msg_finish_hold_calibration_or_recording_first": "Termine antes HOLD, calibración o grabación",
+        "msg_ground_ch1": "¿CH1 A MASA?",
+        "msg_measure_interleave_offset": "Medir offset de intercalado",
+        "msg_steady_input_this_clock_only": "Entrada estable; solo este reloj",
+        "msg_no_awg_waveform_loaded": {
+            "full": "Ninguna forma de onda AWG cargada",
+            "short": "Ninguna onda AWG cargada"
+        },
+        "msg_cannot_enable_output": "No se puede activar la salida",
+        "msg_unsupported_output_settings": "Ajustes de salida no admitidos",
+        "msg_unsupported_waveform_frequency_duty": "Forma/frecuencia/ciclo de trabajo no admitidos",
+        "msg_not_applied_unsupported_sample_rate": "No aplicado: frecuencia de muestreo no admitida",
+        "msg_not_applied_unsupported_output_frequency": "No aplicado: frecuencia de salida no admitida",
+        "msg_not_applied": "No aplicado",
+        "msg_not_applied_unsupported_waveform_frequency_duty": "No aplicado: forma/frecuencia/ciclo no admitidos",
+        "msg_theme_loaded_plot_changes_discarded": "Tema cargado; cambios del gráfico descartados",
+        "msg_theme_loaded": "Tema cargado",
+        "msg_enable_usb_controller_first": "Active primero el controlador USB",
+        "msg_usb_auto_no_computer_found": "USB auto: no se encontró ordenador",
+        "msg_finish_active_operations_first": "Termine primero las operaciones activas",
+        "msg_usb_remote_hold_menu_to_exit": "USB remoto: mantenga MENU para salir",
+        "msg_ground_both_scope_inputs": "¿AMBAS ENTRADAS A MASA?",
+        "msg_stop_gen_set_offset_pwm": "Detener GEN / ajustar PWM de offset",
+        "msg_any_dc_on_an_input_is_taken": "Cualquier CC en una entrada se toma como offset",
+        "msg_disconnect_scope_inputs": "¿DESCONECTAR LAS ENTRADAS?",
+        "msg_stop_gen_calibrate": "Detener GEN / calibrar",
+        "msg_checks_ch1_ch2_across_all_ranges": "Comprueba CH1/CH2 en todos los rangos",
+        "msg_use_factory_gain": "¿USAR GANANCIA DE FÁBRICA?",
+        "msg_disable_user_gain": "Desactivar ganancia de usuario",
+        "msg_saved_gain_values_are_kept": "Se conservan las ganancias guardadas",
+        "msg_use_factory_zero": "¿USAR CERO DE FÁBRICA?",
+        "msg_disable_hardware_software": "Desactivar hardware + software",
+        "msg_saved_zero_values_are_kept": "Se conservan los ceros guardados",
+        "msg_restore_settings": "¿RESTABLECER AJUSTES?",
+        "msg_restore_and_restart": "Restablecer y reiniciar",
+        "msg_clear_screenshots": "¿BORRAR CAPTURAS?",
+        "msg_delete_all_screenshots": "Eliminar todas las capturas de pantalla",
+        "msg_clear_waveforms": "¿BORRAR FORMAS DE ONDA?",
+        "msg_delete_all_waveforms": "Eliminar todas las formas de onda",
+        "msg_other_files_in_captures_are_kept": "Se conservan otros archivos en CAPTURES",
+        "msg_not_enough_memory_for_the_file_list": "Memoria insuficiente para la lista de archivos",
+        "msg_generator_in_use": "Generador en uso",
+        "msg_awg_memory_in_use_over_usb": "Memoria AWG en uso por USB",
+        "msg_turn_the_output_off_or_select_awg": "Desactive la salida o seleccione AWG primero",
+        "msg_no_awg_on_this_generator": "Este generador no tiene AWG",
+        "msg_not_loaded_waveform_memory_or_rate_unavailable": "No cargada: memoria de forma de onda o frecuencia no disponible",
+        "msg_waveform": "Forma de onda",
+        "msg_load": "Cargar",
+        "msg_run_mode_applied": "Modo de reloj aplicado",
+        "msg_run_mode_already_active": "Modo de reloj ya activo",
+        "msg_run_mode_busy_finish_the_current_operation": "Modo de reloj ocupado: termine la operación actual",
+        "msg_run_mode_not_changed_acquisition_stopped": "Modo de reloj sin cambios; adquisición detenida",
+        "msg_clock_did_not_lock_previous_mode_restored": "El reloj no se enganchó; modo anterior restaurado",
+        "msg_clock_did_not_lock_200_mhz_fallback": "El reloj no se enganchó; respaldo a 200 MHz",
+        "msg_clock_failure_running_on_hsi_restart": "Fallo de reloj: funcionando con HSI, reinicie",
+        "msg_run_mode_applied_restart_acquisition": "Modo de reloj aplicado; reinicie la adquisición",
+        "msg_360_mhz_not_started_boot_guard_unavailable": "360 MHz no iniciado: protección de arranque no disponible",
+        "msg_hold_to_power_off": "Mantenga pulsado para apagar",
+        "msg_usb_remote_off": "USB remoto desactivado",
+        "msg_no_storage_settings_will_not_save": "Sin almacenamiento: los ajustes no se guardarán",
+        "msg_storage_error_settings_may_not_save": "Error de almacenamiento: los ajustes podrían no guardarse",
+        "msg_storage_full_settings_will_not_save": "Almacenamiento lleno: los ajustes no se guardarán",
+        "msg_saved_at_power_off": "Se guarda al apagar",
+        "msg_reference_needs_a_completed_frame": "La referencia requiere una trama completa",
+        "msg_xy_needs_ch1_ch2_enabled_and_visible": "XY requiere CH1 + CH2 activos y visibles",
+        "msg_reference_needs_a_visible_y_t_channel": "La referencia requiere un canal Y-T visible",
+        "msg_finishing_files": "Finalizando archivos...",
+        "msg_hardware_stop_failed_restart_required": "Fallo al detener el hardware; reinicio necesario",
+        "msg_restart_refused_settings_not_saved_power_off": "Reinicio rechazado: ajustes no guardados; apague o use Recovery",
+        "msg_restart_refused_storage_not_finished_power_off": "Reinicio rechazado: almacenamiento sin terminar; apague o use Recovery",
+        "msg_settings_not_saved_opening_recovery": "Ajustes no guardados; abriendo Recovery",
+        "msg_settings_not_saved_powering_off": "Ajustes no guardados; apagando",
+        "msg_storage_not_finished_opening_recovery": "Almacenamiento sin terminar; abriendo Recovery",
+        "msg_storage_not_finished_powering_off": "Almacenamiento sin terminar; apagando",
+        "msg_recording_cancelled_opening_recovery": "Grabación cancelada; abriendo Recovery",
+        "msg_recording_cancelled_powering_off": "Grabación cancelada; apagando",
+        "msg_screenshot_not_finished_opening_recovery": "Captura de pantalla sin terminar; abriendo Recovery",
+        "msg_screenshot_not_finished_powering_off": "Captura de pantalla sin terminar; apagando",
+        "msg_bad_theme_archived_previous_copy_restored": "Tema erróneo archivado; copia anterior restaurada",
+        "msg_bad_theme_archived_defaults_restored": "Tema erróneo archivado; valores predeterminados restaurados",
+        "msg_theme_restored_from_previous_copy": "Tema restaurado de la copia anterior",
+        "msg_bode_closed_scope_restored": "Bode cerrado, osciloscopio restaurado",
+        "msg_bode_the_drive_s_codes_are_not": "Bode: los códigos de excitación no son válidos",
+        "msg_bode_gen_amplitude_is_0_v": "Bode: la amplitud de GEN es 0 V",
+        "msg_bode_fra": "BODE (FRA)",
+        "msg_ch1_dut_input_ch2_dut_output": "CH1: entrada DUT, CH2: salida DUT",
+        "msg_bode_stopped_generator_refused_the_frequency": "Bode detenido: el generador rechazó la frecuencia",
+        "msg_bode_stopped_repeated_dac_underrun": "Bode detenido: subdesbordamiento repetido del DAC",
+        "msg_bode_stopped_generator_did_not_confirm_the": "Bode detenido: el generador no confirmó la frecuencia",
+        "msg_bode_stopped_capture_refused": "Bode detenido: captura rechazada",
+        "msg_bode_gen_did_not_confirm_its_restore": "Bode: GEN no confirmó su restauración: revise GEN",
+        "msg_bode_restore_refused_check_gen_and_the": "Bode: restauración rechazada: revise GEN y el osciloscopio",
+        "msg_bode_closed_restoring_gen": "Bode cerrado: restaurando GEN",
+        "msg_bode_instrument_busy_restoring": "Bode: instrumento ocupado, restaurando",
+        "msg_interleave_calibration_cancelled": "Calibración de intercalado cancelada",
+        "msg_profile_saved_restart_to_apply": "Perfil guardado. Reinicie para aplicarlo.",
+        "msg_capture_settings_changed_start_again": "Ajustes de captura cambiados. Empiece de nuevo.",
+        "msg_no_fresh_capture_retry": "Sin captura nueva. Reintente.",
+        "msg_check_generator_frequency": "Compruebe la frecuencia del generador.",
+        "msg_check_sine_level_and_frequency": "Compruebe nivel y frecuencia del seno.",
+        "msg_need_a_clean_sine_check_signal": "Se necesita un seno limpio. Revise la señal.",
+        "msg_fit_exceeds_calibration_limits": "El ajuste excede los límites de calibración.",
+        "msg_profile_failed_the_tone_checks": "El perfil no superó las pruebas de tono.",
+        "msg_calibrate_interleave_offset_first": "Calibre primero el offset de intercalado",
+        "msg_use_ch1_interleave_auto_and_10_25": "Use intercalado CH1, Auto y 10/25 ns",
+        "msg_reduce_sine_level_or_change_ch1_scale": "Reduzca el nivel del seno o cambie la escala de CH1",
+        "msg_enable_run_and_stop_gen_other_operations": "Active RUN y detenga GEN / otras operaciones",
+        "msg_apply_the_requested_sine_to_ch1": "Aplique el seno solicitado a CH1",
+        "msg_restart_after_saving_to_apply": "Reinicie tras guardar para aplicar",
+        "msg_capture_rate": "Frecuencia de captura",
+        "msg_measure_tone": "Medir tono",
+        "msg_save_profile": "Guardar perfil",
+        "msg_calibration_failed": "Calibración fallida",
+        "msg_no_dmm_sessions": "Sin sesiones del multímetro",
+        "msg_drawing": "Dibujando...",
+        "msg_no_records": "Sin registros",
+        "msg_restart_refused_360_mhz_guard_unavailable_200": "Reinicio rechazado; protección de 360 MHz no disponible: 200 MHz activo",
+        "msg_restart_refused_clock_failure_running_on_hsi": "Reinicio rechazado; fallo de reloj: funcionando con HSI, reinicie",
+        "msg_storage_not_available": "Almacenamiento no disponible",
+        "msg_cannot_create_openosc_awg": "No se puede crear /openosc/AWG",
+        "msg_cannot_read_openosc_awg": "No se puede leer /openosc/AWG",
+        "msg_no_file_selected": "Ningún archivo seleccionado",
+        "msg_file_larger_than_64_kib": "Archivo mayor de 64 KiB",
+        "msg_cannot_open_file": "No se puede abrir el archivo",
+        "msg_no_file_open": "Ningún archivo abierto",
+        "msg_file_read_failed": "Error al leer el archivo",
+        "msg_no_csv_files": "Sin archivos CSV",
+        "msg_no_waveforms": "Sin formas de onda",
+        "msg_cannot_load_calibration_json": "No se puede cargar el JSON de calibración",
+        "msg_calibration_json_repaired": "JSON de calibración reparado",
+        "msg_calibration_loaded_for_new_captures": "Calibración cargada para nuevas capturas",
+        "msg_wireless_module": "MÓDULO INALÁMBRICO",
+        "msg_wi_fi_networks": "REDES WI-FI",
+        "msg_wi_fi_password": "CONTRASEÑA WI-FI",
+        "msg_choose_and_add_each_character": "Elija y añada cada carácter",
+        "msg_scanning": "Buscando...",
+        "msg_select_a_network": "Seleccione una red",
+        "msg_disconnect_swd_debugger_before_enabling": "Desconecte el depurador SWD antes de activar",
+        "msg_scan_again": {
+            "full": "Buscar de nuevo",
+            "short": "Buscar otra vez"
+        },
+        "msg_gain_match_cancelled": "Igualación de ganancia cancelada",
+        "msg_gain_saved_applies_to_new_captures": "Ganancia guardada; rige en nuevas capturas",
+        "msg_both_channels_on_same_v_div_dc": "Ambos canales activos, mismo V/div, DC",
+        "msg_enable_run_and_finish_other_operations": "Active RUN y termine otras operaciones",
+        "msg_hold_for_zoom_and_pan": "Mantenga para zoom y desplazamiento",
+        "msg_hold_for_auto_setup": "Mantenga para autoajuste",
+        "msg_cannot_start_csv_logging": "No se puede iniciar el registro CSV",
+        "msg_serial_output_busy_turn_gen_off": "Salida serie ocupada; apague GEN",
+        "msg_companion_link_release_unconfirmed": "Liberación del enlace con el módulo sin confirmar",
+        "msg_companion_asleep": "Módulo dormido",
+        "msg_companion_asleep_after_inactivity": "Módulo dormido por inactividad",
+        "msg_companion_dma_error": "Error DMA del módulo",
+        "msg_handing_lines_over_to_swd": "Cediendo las líneas a SWD",
+        "msg_companion_link_timed_out": {
+            "full": "Tiempo agotado del enlace con el módulo",
+            "short": "Enlace del módulo agotado"
+        },
+        "msg_swd_handoff_timed_out": "Tiempo agotado en el traspaso SWD",
+        "msg_companion_off": "Módulo apagado",
+        "msg_companion_pins_or_clock_unavailable": "Pines o reloj del módulo no disponibles",
+        "msg_waking_the_companion": "Despertando el módulo",
+        "msg_utc_synchronized": "UTC sincronizado",
+        "msg_waiting_for_network_or_browser_time": "Esperando la hora de la red o del navegador",
+        "msg_swd_active_on_wi_fi_bluetooth": "SWD activo por Wi-Fi / Bluetooth",
+        "msg_auto_setup_complete": "Autoajuste completado",
+        "msg_auto_no_signal": "Auto: sin señal",
+        "msg_auto_signal_outside_range": "Auto: señal fuera de rango",
+        "msg_auto_no_stable_capture_timeout": "Auto: sin captura estable / tiempo agotado",
+        "msg_auto_needs_factory_calibration": "Auto requiere calibración de fábrica",
+        "msg_auto_cannot_apply_acquisition": "Auto: no se puede aplicar la adquisición",
+        "csv_storage_not_available": {
+            "full": "ALMACENAMIENTO NO DISPONIBLE",
+            "short": "ALMACENAM. NO DISPONIBLE"
+        },
+        "csv_not_enough_free_space": {
+            "full": "ESPACIO LIBRE INSUFICIENTE",
+            "short": "SIN ESPACIO LIBRE"
+        },
+        "csv_cannot_create_decode_directory": {
+            "full": "NO SE PUEDE CREAR EL DIRECTORIO DECODE",
+            "short": "ERROR AL CREAR DIR. DECODE"
+        },
+        "csv_decode_file_name_limit_reached": {
+            "full": "LÍMITE DE NOMBRES DE ARCHIVO DECODE",
+            "short": "LÍMITE NOMBRES DECODE"
+        },
+        "csv_cannot_check_decode_file_name": {
+            "full": "NO SE PUEDE COMPROBAR EL NOMBRE DECODE",
+            "short": "ERROR NOMBRE DECODE"
+        },
+        "csv_decode_csv_disk_full": {
+            "full": "CSV DECODE: DISCO LLENO",
+            "short": "DECODE: DISCO LLENO"
+        },
+        "csv_cannot_create_decode_file": {
+            "full": "NO SE PUEDE CREAR EL ARCHIVO DECODE",
+            "short": "ERROR AL CREAR DECODE"
+        },
+        "csv_decode_csv_cancelled": "CSV DECODE CANCELADO",
+        "csv_decode_csv_sync_failed": {
+            "full": "CSV DECODE: ERROR DE SINCRONIZACIÓN",
+            "short": "CSV DECODE: ERROR SINCR."
+        },
+        "csv_decode_csv_finalize_failed": {
+            "full": "CSV DECODE: ERROR AL FINALIZAR",
+            "short": "CSV DECODE: ERROR CIERRE"
+        },
+        "csv_decode_csv_write_failed": {
+            "full": "CSV DECODE: ERROR DE ESCRITURA",
+            "short": "CSV DECODE: ERROR ESCR."
+        },
+        "csv_decode_csv_busy": "CSV DECODE OCUPADO",
+        "csv_fra_csv_no_points": "CSV FRA: SIN PUNTOS",
+        "csv_fra_csv_invalid_run": {
+            "full": "CSV FRA: EJECUCIÓN NO VÁLIDA",
+            "short": "CSV FRA: BARRIDO NO VÁLIDO"
+        },
+        "csv_cannot_create_fra_directory": {
+            "full": "NO SE PUEDE CREAR EL DIRECTORIO FRA",
+            "short": "ERROR AL CREAR DIR. FRA"
+        },
+        "csv_fra_file_name_limit_reached": {
+            "full": "LÍMITE DE NOMBRES DE ARCHIVO FRA",
+            "short": "LÍMITE NOMBRES FRA"
+        },
+        "csv_cannot_check_fra_file_name": {
+            "full": "NO SE PUEDE COMPROBAR EL NOMBRE FRA",
+            "short": "ERROR NOMBRE FRA"
+        },
+        "csv_fra_csv_disk_full": "CSV FRA: DISCO LLENO",
+        "csv_cannot_create_fra_file": {
+            "full": "NO SE PUEDE CREAR EL ARCHIVO FRA",
+            "short": "ERROR AL CREAR FRA"
+        },
+        "csv_fra_csv_line_too_long": {
+            "full": "CSV FRA: LÍNEA DEMASIADO LARGA",
+            "short": "CSV FRA: LÍNEA LARGA"
+        },
+        "csv_fra_csv_write_failed": {
+            "full": "CSV FRA: ERROR DE ESCRITURA",
+            "short": "CSV FRA: ERROR ESCR."
+        },
+        "csv_fra_csv_sync_failed": {
+            "full": "CSV FRA: ERROR DE SINCRONIZACIÓN",
+            "short": "CSV FRA: ERROR SINCR."
+        },
+        "csv_fra_csv_finalize_failed": {
+            "full": "CSV FRA: ERROR AL FINALIZAR",
+            "short": "CSV FRA: ERROR CIERRE"
+        },
+        "csv_fra_csv_cancelled": "CSV FRA CANCELADO",
+        "msg_invalid_display_options": "OPCIONES DE PANTALLA NO VÁLIDAS",
+        "msg_cannot_save_display_json": "NO SE PUEDE GUARDAR EL JSON DE PANTALLA",
+        "msg_cannot_read_settings_json": "NO SE PUEDE LEER EL JSON DE AJUSTES",
+        "msg_settings_disk_is_not_available": "DISCO DE AJUSTES NO DISPONIBLE",
+        "msg_cannot_preserve_invalid_settings": "NO SE PUEDEN CONSERVAR LOS AJUSTES NO VÁLIDOS",
+        "msg_cannot_save_settings_json": "NO SE PUEDE GUARDAR EL JSON DE AJUSTES",
+        "msg_cannot_read_theme_json": "NO SE PUEDE LEER EL JSON DEL TEMA",
+        "msg_theme_restored_cannot_write_theme_json": "TEMA RESTAURADO; NO SE PUEDE ESCRIBIR EL JSON DEL TEMA",
+        "msg_cannot_read_theme_resources": "NO SE PUEDEN LEER LOS RECURSOS DEL TEMA",
+        "msg_cannot_preserve_invalid_theme": "NO SE PUEDE CONSERVAR EL TEMA NO VÁLIDO",
+        "msg_cannot_create_default_theme_json": "NO SE PUEDE CREAR EL JSON DEL TEMA PREDETERMINADO",
+        "msg_cannot_open_image": "No se puede abrir la imagen",
+        "msg_image_read_failed": "Error al leer la imagen",
+        "msg_screenshot_workspace_busy": "Área de trabajo de capturas ocupada",
+        "msg_unsupported_or_damaged_png": "PNG no admitido o dañado",
+        "msg_unsupported_or_damaged_bmp": "BMP no admitido o dañado",
+        "msg_invalid_or_damaged_png": "PNG no válido o dañado",
+        "msg_cannot_close_image": "No se puede cerrar la imagen",
+        "msg_screenshot_workspace_busy_2": "ÁREA DE TRABAJO DE CAPTURAS OCUPADA",
+        "msg_cannot_create_screenshots_directory": "NO SE PUEDE CREAR EL DIRECTORIO DE CAPTURAS",
+        "msg_cannot_check_screenshot_name": "NO SE PUEDE COMPROBAR EL NOMBRE DE CAPTURA",
+        "msg_cannot_create_screenshot_file": "NO SE PUEDE CREAR EL ARCHIVO DE CAPTURA",
+        "msg_screenshot_name_limit_reached": "LÍMITE DE NOMBRES DE CAPTURA ALCANZADO",
+        "msg_screenshot_cancelled": "CAPTURA CANCELADA",
+        "msg_png_encoding_failed": "ERROR DE CODIFICACIÓN PNG",
+        "msg_screenshot_write_failed": "ERROR DE ESCRITURA DE CAPTURA",
+        "msg_screenshot_sync_failed": "ERROR DE SINCRONIZACIÓN DE CAPTURA",
+        "msg_screenshot_finalize_failed": "ERROR AL FINALIZAR LA CAPTURA",
+        "msg_cannot_open_session_file": "No se puede abrir el archivo de sesión",
+        "msg_session_file_seek_failed": "Error de posicionamiento en el archivo de sesión",
+        "msg_not_a_session_file": "No es un archivo de sesión",
+        "msg_session_file_read_failed": "Error al leer el archivo de sesión",
+        "msg_cannot_read_the_logs_directory": "No se puede leer el directorio LOGS",
+        "msg_logs_directory_read_failed": "Error al leer el directorio LOGS",
+        "msg_a_file_is_open_over_usb": "Hay un archivo abierto por USB",
+        "block_measurements": "Mediciones",
+        "block_waveform": {
+            "full": "Forma de onda",
+            "short": "Onda"
+        },
+        "block_buttons": "Botones",
+        "block_reading": "Lectura",
+        "block_frequency": {
+            "full": "Frecuencia",
+            "short": "Frec."
+        },
+        "block_preview": {
+            "full": "Vista previa",
+            "short": "Vista"
+        },
+        "block_dial": "Escala",
+        "layout_title": "DISPOSICIÓN",
+        "layout_position": "Posición {position}",
+        "scope_layout_title": {
+            "full": "DISPOSICIÓN DEL OSCILOSCOPIO",
+            "short": "DISPOSICIÓN"
+        },
+        "generator_layout_title": {
+            "full": "DISPOSICIÓN DEL GENERADOR",
+            "short": "DISPOSICIÓN"
+        },
+        "analog_layout_title": {
+            "full": "DISPOSICIÓN ANALÓGICA",
+            "short": "DISPOSICIÓN"
+        },
+        "digital_layout_title": {
+            "full": "DISPOSICIÓN DIGITAL",
+            "short": "DISPOSICIÓN"
+        },
+        "color": "Color",
+        "color_channel_red": "Rojo",
+        "color_channel_green": "Verde",
+        "color_channel_blue": "Azul",
+        "custom_rgb": "RGB propio",
+        "color_white": "Blanco",
+        "color_silver": "Plata",
+        "color_gray": "Gris",
+        "color_graphite": "Grafito",
+        "color_black": "Negro",
+        "color_navy": "Azul marino",
+        "color_amber": "Ámbar",
+        "color_orange": "Naranja",
+        "color_yellow": "Amarillo",
+        "color_red": "Rojo",
+        "color_green": "Verde",
+        "color_cyan": "Cian",
+        "color_sky": "Celeste",
+        "color_blue": "Azul",
+        "color_violet": "Violeta",
+        "color_paper": "Papel",
+        "colors_title": "COLORES",
+        "measure_frequency": "Frecuencia",
+        "measure_peak_to_peak": {
+            "full": "Pico a pico",
+            "short": "Pico-pico"
+        },
+        "measure_rms": "RMS",
+        "measure_period": "Periodo",
+        "measure_mean": "Media",
+        "measure_minimum": "Mínimo",
+        "measure_maximum": "Máximo",
+        "measure_ac_rms": "RMS CA",
+        "measure_duty": {
+            "full": "Ciclo de trabajo",
+            "short": "Ciclo trab."
+        },
+        "measure_pulses": {
+            "full": "Pulsos (flancos ascendentes)",
+            "short": "Pulsos (flancos asc.)"
+        },
+        "measure_counter_frequency": {
+            "full": "Frecuencia por hardware / FCNT",
+            "short": "Frec. hardware / FCNT"
+        },
+        "measure_amplitude": {
+            "full": "Amplitud (Alto - Bajo)",
+            "short": "Ampl. (alto-bajo)"
+        },
+        "measure_top": {
+            "full": "Alto (máximo robusto)",
+            "short": "Alto (robusto)"
+        },
+        "measure_bottom": {
+            "full": "Bajo (mínimo robusto)",
+            "short": "Bajo (robusto)"
+        },
+        "measurements_title": "MEDICIONES",
+        "basis_record": {
+            "full": "Registro completo (todos los puntos)",
+            "short": "Registro completo"
+        },
+        "basis_screen": {
+            "full": "Pantalla (ventana visible, rápido)",
+            "short": "Pantalla (rápido)"
+        },
+        "from_counter": "Del contador",
+        "measure_over": {
+            "full": "Medir sobre",
+            "short": "Medir en"
+        },
+        "short_window": {
+            "full": "Ventana corta f/T",
+            "short": "Vent. corta f/T"
+        },
+        "channel_readout": "CH{channel} lectura {index}",
+        "channel_title": "CANAL",
+        "acquisition_title": "ADQUISICIÓN",
+        "channel": "Canal",
+        "coupling": "Acoplamiento",
+        "probe": "Sonda",
+        "scale_per_division": "Escala / div",
+        "analog_zero": "Cero analógico",
+        "invert": "Invertir",
+        "trace_brightness": {
+            "full": "Brillo de traza",
+            "short": "Brillo traza"
+        },
+        "density": "Densidad",
+        "density_color": {
+            "full": "Color de densidad",
+            "short": "Color densidad"
+        },
+        "density_colors": "Colores",
+        "density_mono": "Mono",
+        "channel_on_points": "Act., {points} ptos",
+        "channel_off_other_points": "Desact., CH{channel} {points} ptos",
+        "xy_needs_both": "X-Y requiere CH1 y CH2 activos",
+        "ch1_last_on": {
+            "full": "CH1 es el último canal activo",
+            "short": "CH1: último canal activo"
+        },
+        "ch2_last_on": {
+            "full": "CH2 es el último canal activo",
+            "short": "CH2: último canal activo"
+        },
+        "time_per_division": "Tiempo / div",
+        "captured": "Capturado",
+        "rolling": "Roll",
+        "deep_memory": {
+            "full": "Memoria profunda",
+            "short": "Mem. profunda"
+        },
+        "deep_higher_rate": {
+            "full": "Mayor frecuencia de muestreo",
+            "short": "Mayor muestreo"
+        },
+        "deep_longer_record": {
+            "full": "Registro más largo",
+            "short": "Registro largo"
+        },
+        "no_data_value": "Sin datos",
+        "analyze_title": "ANÁLISIS",
+        "analyze_display": "Pantalla",
+        "analyze_cursors": "Cursores",
+        "analyze_layout": "Disposición",
+        "analyze_colors": "Colores",
+        "analyze_decoder": "Decodificador",
+        "analyze_rearm_single": {
+            "full": "Rearmar único",
+            "short": "Rearmar"
+        },
+        "analyze_save_csv": {
+            "full": "Guardar forma de onda CSV.gz",
+            "short": "Guardar CSV.gz"
+        },
+        "analyze_save_raw": {
+            "full": "Guardar forma de onda RAW.gz",
+            "short": "Guardar RAW.gz"
+        },
+        "analyze_spectrum": "Espectro FFT",
+        "analyze_spectrum_settings": "Ajustes FFT",
+        "analyze_center_channels": {
+            "full": "Centrar canales",
+            "short": "Centrar"
+        },
+        "analyze_reset_pan": {
+            "full": "Restablecer desplazamiento",
+            "short": "Restablecer desplaz."
+        },
+        "analyze_trigger_midpoint": "Disparo 50%",
+        "analyze_bode": "Bode (FRA)",
+        "cursor_time": "Tiempo",
+        "cursor_level": "Nivel",
+        "cursor_time_level": "Tiempo+Nivel",
+        "cursor_frequency": {
+            "full": "Frecuencia",
+            "short": "Frec."
+        },
+        "cursor_frequency_level": {
+            "full": "Frecuencia+Nivel",
+            "short": "Frec.+Nivel"
+        },
+        "trigger_title": "DISPARO",
+        "trigger_type": "Tipo",
+        "trigger_source": "Fuente",
+        "trigger_edge": "Flanco",
+        "level": "Nivel",
+        "trigger_pretrigger": "Predisparo",
+        "trigger_center": {
+            "full": "Centrar disparo",
+            "short": "Centrar"
+        },
+        "trigger_noise_reject": {
+            "full": "Rechazo de ruido",
+            "short": "Rechazo ruido"
+        },
+        "trigger_low_level": "Nivel bajo",
+        "trigger_time": "Tiempo",
+        "trigger_lower_limit": {
+            "full": "Límite inferior",
+            "short": "Lím. inferior"
+        },
+        "trigger_upper_limit": {
+            "full": "Límite superior",
+            "short": "Lím. superior"
+        },
+        "trigger_slope": "Pendiente",
+        "trigger_polarity": "Polaridad",
+        "trigger_high_level": "Nivel alto",
+        "trigger_raw_level": "{name} (bruto)",
+        "trigger_normal": "Normal",
+        "trigger_single": "Único",
+        "trigger_pulse_width": {
+            "full": "Ancho de pulso",
+            "short": "Ancho pulso"
+        },
+        "trigger_runt": {
+            "full": "Pulso runt",
+            "short": "Runt"
+        },
+        "trigger_transition": {
+            "full": "Tiempo de subida/bajada",
+            "short": "T. subida/bajada"
+        },
+        "trigger_less_than": "Menor que",
+        "trigger_more_than": "Mayor que",
+        "trigger_between": "Entre",
+        "trigger_outside": "Fuera",
+        "trigger_any": "Cualquiera",
+        "trigger_rising": {
+            "full": "Ascendente",
+            "short": "Ascend."
+        },
+        "trigger_falling": {
+            "full": "Descendente",
+            "short": "Descend."
+        },
+        "trigger_rise": "Subida",
+        "trigger_fall": "Bajada",
+        "trigger_positive": "Positiva",
+        "trigger_negative": "Negativa",
+        "trigger_counts": "{value} cód.",
+        "trigger_at_maximum": "{value} (máx)",
+        "trigger_at_minimum": "{value} (mín)",
+        "waveform_title": {
+            "full": "FORMA DE ONDA",
+            "short": "ONDA"
+        },
+        "parameters_title": "PARÁMETROS",
+        "wave": "Onda",
+        "duty": {
+            "full": "Ciclo de trabajo",
+            "short": "Ciclo trab."
+        },
+        "amplitude": {
+            "full": "Amplitud",
+            "short": "Ampl."
+        },
+        "dac_minimum": "DAC mín",
+        "dac_maximum": "DAC máx",
+        "preset": "Preajuste",
+        "frequency": {
+            "full": "Frecuencia",
+            "short": "Frec."
+        },
+        "square_out": {
+            "full": "Salida cuadrada",
+            "short": "Sal. cuadrada"
+        },
+        "awg_file": "Archivo AWG",
+        "shape_sine": "Seno",
+        "shape_square": "Cuadrada",
+        "shape_triangle": "Triangular",
+        "shape_half_sine": {
+            "full": "Media senoide",
+            "short": "Medio seno"
+        },
+        "shape_positive_sine": {
+            "full": "Seno positivo",
+            "short": "Seno pos."
+        },
+        "shape_sawtooth": {
+            "full": "Diente de sierra",
+            "short": "Sierra"
+        },
+        "shape_arbitrary": "Arbitraria",
+        "level_dedicated": "Dedicado",
+        "level_low": "Bajo",
+        "level_high": "Alto",
+        "level_custom": {
+            "full": "Personalizado",
+            "short": "Pers."
+        },
+        "drive_pwm": "PWM",
+        "drive_pwm_always": "PWM siempre",
+        "drive_factory": "Fábrica: DAC <1kHz",
+        "drive_now": "{drive}, ahora {path}",
+        "preset_reference": {
+            "full": "Referencia 1kHz",
+            "short": "Ref. 1kHz"
+        },
+        "dac_codes_range": "Códigos DAC 0-4095",
+        "not_available": "No disponible",
+        "codes_as_bytes": {
+            "full": "Códigos 0-4095 como 8 bits",
+            "short": "Cód. 0-4095 a 8 bits"
+        },
+        "amplitude_nominal": "{amplitude} V (máx {maximum}) nom.",
+        "awg_none": {
+            "full": "Ninguno: MENU para cargar",
+            "short": "Ninguno: MENU carga"
+        },
+        "awg_file_points": "{file}, {points} ptos",
+        "awg_usb_points": "Datos USB, {points} ptos",
+        "frequency_maximum": "{frequency} (máx {maximum})",
+        "frequency_clamped": "Frecuencia limitada al máximo de la forma",
+        "amplitude_clamped": "Amplitud limitada al límite de la forma",
+        "arbitrary_dac_codes": "Códigos DAC",
+        "arbitrary_dac_codes_detail": {
+            "full": "AWG: códigos DAC de la forma de onda 0-4095",
+            "short": "AWG: códigos DAC 0-4095"
+        },
+        "arbitrary_module_codes": "Códigos 8 bits",
+        "arbitrary_module_codes_detail": {
+            "full": "AWG: códigos 0-4095 enviados como bytes del módulo 0-255",
+            "short": "AWG: códigos 0-4095 como bytes 0-255"
+        },
+        "level_module_nominal": {
+            "full": "Amplitud {volts} V, nominal del módulo",
+            "short": "Ampl. {volts} V, nominal módulo"
+        },
+        "level_custom_range": "DAC propio {low}-{high}",
+        "level_pwm_label": {
+            "full": "Nivel lógico PWM, etiqueta de fábrica {label}V",
+            "short": "PWM lógico, etiqueta {label}V"
+        },
+        "level_dac_label": {
+            "full": "DAC {low}-{high}, etiqueta de fábrica {label}V",
+            "short": "DAC {low}-{high}, etiqueta {label}V"
+        },
+        "awg_not_text": "no es un archivo de texto",
+        "awg_line_too_long": "línea demasiado larga",
+        "awg_not_code": "no es un código 0-4095",
+        "awg_code_above": "código mayor de 4095",
+        "awg_file_too_large": "archivo mayor de 64 KiB",
+        "awg_memory_taken": {
+            "full": "memoria de forma de onda ocupada",
+            "short": "memoria de onda ocupada"
+        },
+        "awg_fewer_than2": "menos de 2 códigos",
+        "awg_more_than1024": "más de 1024 códigos",
+        "awg_fewer_than20": "menos de 20 códigos",
+        "awg_more_than255": "más de 255 códigos",
+        "awg_not_loaded": "No cargado: {reason}",
+        "awg_line_error": "Línea {line}: {reason}",
+        "awg_loading": "Cargando {file}...",
+        "awg_loaded": "Cargado {file}: {points} puntos",
+        "measurement_title": "MEDICIÓN",
+        "meter_range_row": "Rango",
+        "meter_base_colors": "Colores base",
+        "meter_base_digits": "Dígitos base",
+        "meter_statistics": "Estadísticas",
+        "meter_bar_graph": {
+            "full": "Gráfico de barras",
+            "short": "Barra"
+        },
+        "meter_bar_unit": {
+            "full": "Unidad de la barra",
+            "short": "Unidad barra"
+        },
+        "meter_relative": "Relativo",
+        "hold_row": "Retención",
+        "meter_reset_statistics": {
+            "full": "Restablecer estadísticas",
+            "short": "Borrar estadísticas"
+        },
+        "meter_csv_logging": "Registro CSV",
+        "meter_session_log": {
+            "full": "Registro de sesión",
+            "short": "Registro sesión"
+        },
+        "meter_junction_source": {
+            "full": "Fuente de unión fría",
+            "short": "Unión fría"
+        },
+        "meter_manual_junction": {
+            "full": "Unión manual",
+            "short": "Unión man."
+        },
+        "meter_temperature_units": {
+            "full": "Unidades de temperatura",
+            "short": "Unidades temp."
+        },
+        "meter_serial": "Serie 115200",
+        "meter_primary": "Principal",
+        "meter_trend": "Tendencia",
+        "meter_analog": "Analógico",
+        "manual": "Manual",
+        "junction_mcu_startup": {
+            "full": "MCU al arrancar",
+            "short": "MCU inicio"
+        },
+        "junction_mcu_live": {
+            "full": "MCU en vivo",
+            "short": "MCU vivo"
+        },
+        "junction_startup": "Inicio",
+        "junction_live": "En vivo",
+        "junction_value": "{source} {value} °C",
+        "junction_unknown": "{source} --",
+        "junction_set": "Fijar °C",
+        "none_value": "Ninguno",
+        "unknown": "Desconocido",
+        "generator_on": "GEN activo",
+        "hold_title": "HOLD",
+        "hold_delay": "Retardo",
+        "hold_stable_time": {
+            "full": "Tiempo estable",
+            "short": "T. estable"
+        },
+        "hold_stable_band": {
+            "full": "Banda estable",
+            "short": "Banda est."
+        },
+        "hold_rearm": {
+            "full": "Umbral de rearme",
+            "short": "Umbral rearme"
+        },
+        "hold_minimum_readings": {
+            "full": "Lecturas mín.",
+            "short": "Lect. mín."
+        },
+        "hold_zero_threshold": {
+            "full": "Umbral de cero",
+            "short": "Umbral cero"
+        },
+        "hold_delayed": "Retardado",
+        "hold_stable": "Estable",
+        "hold_digits": "{count} dígitos",
+        "hold_notice_delayed": "HOLD: cuenta atrás y luego una lectura",
+        "hold_notice_stable": "HOLD: espera una lectura estable",
+        "hold_notice_auto": "HOLD auto omite valores casi cero en V/A/F",
+        "hold_notice_instant": "HOLD: la lectura al pulsar la tecla",
+        "dmm_command_function": "función",
+        "dmm_command_key": "tecla",
+        "dmm_command_range": "rango",
+        "dmm_command_group": {
+            "full": "tecla de grupo",
+            "short": "grupo"
+        },
+        "dmm_command_unconfirmed": "El multímetro no confirmó el comando de {command}",
+        "gain_calibration_title": "CALIBRACIÓN DE GANANCIA",
+        "gain_calibration_name": "Calibración de ganancia",
+        "software_zero_title": "CERO POR SOFTWARE",
+        "software_zero_requirement": "Mantenga ambas entradas del osciloscopio desconectadas",
+        "hardware_zero_title": "CERO POR HARDWARE",
+        "hardware_zero_name": "Cero por hardware",
+        "hardware_zero_requirement": "Mantenga ambas entradas del osciloscopio a masa",
+        "gain_keep_ground": "Mantenga la punta de la sonda en GND",
+        "gain_retry_ground": "Desconecte la señal y toque GND con la punta",
+        "gain_apply_reference": "Aplique la referencia a la punta",
+        "gain_keep_reference": "Mantenga la referencia en la punta",
+        "gain_save_or_cancel": "Guarde o cancele el resultado",
+        "gain_step_ground": "CH{channel} masa",
+        "gain_step_wait": {
+            "full": "CH{channel} esperando referencia",
+            "short": "CH{channel} espera ref."
+        },
+        "gain_step_reference": "CH{channel} referencia",
+        "gain_step_review": "CH{channel} revisión",
+        "gain_step_retry": {
+            "full": "CH{channel}: punta a GND otra vez",
+            "short": "CH{channel}: otra vez a GND"
+        },
+        "gain_failed_reference": "fallo: excursión de referencia fuera de 40..110 códigos",
+        "gain_failed_ground": "fallo: nivel de la punta fuera del rango de cero",
+        "gain_failed_span": "fallo: excursión menor de 40 códigos",
+        "gain_failed_saturated": "fallo: entrada en el límite del ADC",
+        "gain_failed_unstable": "fallo: entrada inestable",
+        "gain_failed_sign": "fallo: referencia de signo incorrecto",
+        "gain_failed_implausible": "fallo: corrección fuera de 0,8..1,25",
+        "gain_connect_tip": "CONECTE LA PUNTA CH{channel} A GND",
+        "gain_match_title": "IGUALAR GANANCIA DE CANALES",
+        "outcome_saved": "guardado",
+        "outcome_cancelled": "cancelado",
+        "outcome_save_failed": "error al guardar; se conserva el anterior",
+        "outcome_timed_out": "tiempo agotado",
+        "outcome_failed": "fallo",
+        "zero_failed_input": "fallo: entrada inestable / offset excesivo",
+        "zero_failed_factory": "fallo: calibración de fábrica no disponible",
+        "zero_restore_failed": "hecho; captura no restaurada: RUN o reinicie",
+        "calibration_outcome": "{name}: {outcome}",
+        "calibration_key": "Calibración",
+        "match_check_tones": {
+            "full": "Tonos de prueba",
+            "short": "Tonos"
+        },
+        "match_median_improvement": {
+            "full": "Mejora mediana",
+            "short": "Mejora med."
+        },
+        "match_reference": "Referencia",
+        "match_passed": "{count} superadas",
+        "match_fit_step": "Ajuste {step}/{steps}",
+        "match_check_step": "Prueba {step}/{steps}",
+        "interleave_offset_saved_at": "Offset de intercalado {offset} guardado ({mhz} MHz)",
+        "interleave_not_quiet": "Entrada con ruido ({spread} códigos): conecte CH1 a masa",
+        "interleave_clipped": {
+            "full": "Entrada en el límite del ADC: CH1 a masa, no guardado",
+            "short": "Límite ADC: CH1 a masa"
+        },
+        "interleave_out_of_range": {
+            "full": "Offset de intercalado fuera de rango: no guardado",
+            "short": "Offset fuera de rango"
+        },
+        "interleave_no_records": {
+            "full": "Sin registros: offset de intercalado no guardado",
+            "short": "Sin registros: no guardado"
+        },
+        "interleave_cannot_save": {
+            "full": "No se puede guardar el offset de intercalado",
+            "short": "Error al guardar offset"
+        },
+        "interleave_cancelled": {
+            "full": "Offset de intercalado cancelado",
+            "short": "Offset cancelado"
+        },
+        "interleave_interrupted": {
+            "full": "Offset de intercalado interrumpido: no guardado",
+            "short": "Offset interrumpido"
+        },
+        "archived_zero": "cero",
+        "archived_pwm": "PWM",
+        "archived_gain": "ganancia",
+        "archived_interleave": "intercalado",
+        "calibration_archived": "JSON de calibración archivado (*.bad):{list}",
+        "confirm_recovery_title": {
+            "full": "¿ABRIR RECOVERY?",
+            "compact": "ABRIR RECOVERY?"
+        },
+        "confirm_restart_title": {
+            "full": "¿REINICIAR DISPOSITIVO?",
+            "short": "¿REINICIAR?",
+            "compact": "REINICIAR?"
+        },
+        "confirm_power_off_title": {
+            "full": "¿APAGAR?",
+            "compact": "APAGAR?"
+        },
+        "confirm_recovery": "Abrir Recovery",
+        "confirm_restart": {
+            "full": "Guardar y reiniciar",
+            "short": "Guardar y reinic."
+        },
+        "confirm_power_off": "Apagar",
+        "decoder_title": "DECODIFICADOR",
+        "decode_view_wave": "Onda+Anot.",
+        "decode_view_split": "Dividida",
+        "decode_baud_applied": "{protocol} {baud} bd aplicado ({valid} ok, {invalid} err.)",
+        "decode_measuring_percent": "midiendo {percent}%",
+        "decode_cancelled": "cancelado",
+        "decode_no_sure_rate": {
+            "full": "velocidad incierta",
+            "short": "vel. incierta"
+        },
+        "decode_menu_measure": "MENU: medir",
+        "decode_hold_first": "Primero HOLD",
+        "decode_no_result": "sin resultado",
+        "decode_events_record": "{count} ev. #{record}",
+        "decode_none_status": "ninguno: {status}",
+        "decode_decoding": "decodificando",
+        "decode_csv_busy": {
+            "full": "CSV decodificado ocupado: exportación en curso",
+            "short": "CSV ocupado: exportando"
+        },
+        "decode_result_unreadable": {
+            "full": "Resultado decodificado ilegible: no guardado",
+            "short": "Resultado ilegible"
+        },
+        "decode_off_nothing": {
+            "full": "Decodificador inactivo: nada que guardar",
+            "short": "Decodif. inactivo: nada"
+        },
+        "decode_nothing_complete": "Ninguna decodificación completa que guardar\n{reason}",
+        "decode_saving_csv": "Guardando CSV: {protocol} {count} ev., registro {record}",
+        "decode_csv_cancelled_shutdown": {
+            "full": "CSV DECODE CANCELADO: APAGADO",
+            "short": "CSV CANCELADO: APAGADO"
+        },
+        "bode_start": "Inicio",
+        "bode_stop": "Fin",
+        "bode_points_per_decade": {
+            "full": "Puntos/década",
+            "short": "Ptos/déc."
+        },
+        "bode_settle": "Asentamiento",
+        "bode_averages": "Promedios",
+        "bode_drive": "Excitación",
+        "bode_custom_low": {
+            "full": "Código bajo propio",
+            "short": "Cód. bajo propio"
+        },
+        "bode_custom_high": {
+            "full": "Código alto propio",
+            "short": "Cód. alto propio"
+        },
+        "bode_run_sweep": {
+            "full": "Iniciar barrido",
+            "short": "Barrido"
+        },
+        "bode_show_plot": {
+            "full": "Mostrar gráfico",
+            "short": "Gráfico"
+        },
+        "bode_results": "Resultados",
+        "bode_save_csv": "Guardar CSV",
+        "bode_drive_from_generator": "GEN: {level}",
+        "bode_ended_all": "{word}: {valid}/{measured} válidos",
+        "bode_ended_part": "{word} {measured}/{count}, {valid} válidos",
+        "bode_sweep_progress": "Barrido {measured}/{count}",
+        "bode_stopped": "Detenido",
+        "bode_done": "Hecho",
+        "bode_fail": "Fallo",
+        "bode_plot": "Gráfico",
+        "bode_gain": "Ganancia",
+        "bode_phase": "Fase",
+        "bode_csv_saved": "CSV de Bode guardado: {path}",
+        "bode_csv_not_saved": "CSV de Bode no guardado: {reason}",
+        "bode_csv_cancelled_shutdown": {
+            "full": "CSV FRA CANCELADO: APAGADO",
+            "short": "CSV CANCELADO: APAGADO"
+        },
+        "refused": "rechazado",
+        "msg_bode_needs_scope": {
+            "full": "Bode requiere el osciloscopio (no Remoto)",
+            "short": "Bode: solo osciloscopio"
+        },
+        "msg_bode_needs_run": {
+            "full": "Pulse RUN primero: Bode requiere una captura en marcha",
+            "short": "Pulse RUN primero"
+        },
+        "msg_bode_needs_channels": {
+            "full": "Active CH1 y CH2 para Bode",
+            "short": "Bode: active CH1 y CH2"
+        },
+        "msg_bode_needs_no_interleave": {
+            "full": "Desactive Intercalado CH1 para Bode",
+            "short": "Bode: sin intercalado CH1"
+        },
+        "msg_finish_running_operation": {
+            "full": "Termine primero la operación en curso",
+            "short": "Termine la operación"
+        },
+        "msg_bode_stopped_remote": "Bode detenido: USB remoto",
+        "companion_power": "Energía",
+        "companion_wireless_swd": {
+            "full": "SWD inalámbrico",
+            "short": "SWD inalámb."
+        },
+        "companion_wifi_mode": "Modo Wi-Fi",
+        "companion_tx_power": {
+            "full": "Potencia TX Wi-Fi",
+            "short": "Potencia TX"
+        },
+        "companion_find_networks": {
+            "full": "Buscar redes Wi-Fi",
+            "short": "Buscar redes"
+        },
+        "companion_wifi_scpi": "SCPI por Wi-Fi",
+        "companion_bluetooth": "Bluetooth LE",
+        "companion_sleep_idle": {
+            "full": "Dormir en reposo",
+            "short": "Dormir inactivo"
+        },
+        "companion_sync_time": {
+            "full": "Sincronizar hora",
+            "short": "Sincr. hora"
+        },
+        "companion_utc": "UTC",
+        "companion_network": "Red",
+        "companion_address": "Dirección IPv4",
+        "companion_ap_password": {
+            "full": "Contraseña del AP",
+            "short": "Clave AP"
+        },
+        "companion_ble_pin": "PIN BLE",
+        "companion_development": {
+            "full": "Modo de desarrollo",
+            "short": "Modo desarrollo"
+        },
+        "companion_character": "Carácter",
+        "companion_add_character": {
+            "full": "Añadir carácter",
+            "short": "Añadir"
+        },
+        "companion_delete_last": {
+            "full": "Borrar el último",
+            "short": "Borrar último"
+        },
+        "companion_connect": "Conectar",
+        "companion_secured": "Protegida",
+        "companion_open": "Abierta",
+        "companion_network_signal": "{security} {signal} dBm",
+        "companion_characters": "{count} caract.",
+        "companion_starting": "Iniciando",
+        "companion_stopping": "Deteniendo",
+        "companion_no_reply": "Sin respuesta",
+        "companion_swd": "SWD",
+        "companion_waiting_capture": {
+            "full": "Esperando captura",
+            "short": "Esp. captura"
+        },
+        "companion_unsynced": "Sin sincr.",
+        "companion_connecting": "Conectando",
+        "companion_offline": "Sin conexión",
+        "companion_update_esp": "Actualice ESP",
+        "companion_station": "Estación",
+        "companion_access_point": {
+            "full": "Punto de acceso",
+            "short": "Punto acceso"
+        },
+        "companion_never": "Nunca",
+        "msg_companion_sleep_unconfirmed": {
+            "full": "El módulo inalámbrico no confirmó el reposo",
+            "short": "Reposo del módulo sin confirmar"
+        },
+        "msg_companion_choose_find": "Elija Buscar redes Wi-Fi para configurar Estación",
+        "msg_companion_refused": "El módulo inalámbrico rechazó la solicitud",
+        "session_not_a_session": "No es una sesión",
+        "session_empty": "Vacía",
+        "session_unfinished": "{mode} sin terminar",
+        "session_mode_span": "{mode} {span}",
+        "session_reading_percent": "Leyendo {percent}%",
+        "session_recording": "Grabando {file}",
+        "session_failed": "Error del registro de sesión: {reason}",
+        "session_storage_full": {
+            "full": "memoria llena",
+            "short": "mem. llena"
+        },
+        "session_storage_error": {
+            "full": "error de almacenamiento",
+            "short": "error almacenam."
+        },
+        "session_full_saved": "Sesión llena, guardada {file}",
+        "session_saved": "Sesión guardada: {file}",
+        "screenshot_saving": "Guardando captura: {percent}%",
+        "screenshot_saved": "Imagen guardada como {file}",
+        "screenshots_cleared": "Capturas borradas: {done}/{total}",
+        "screenshots_deleting": "Eliminando imágenes: {done}/{total}",
+        "waveforms_cleared": "Formas de onda borradas: {done}/{total}",
+        "waveforms_deleting": "Eliminando formas de onda: {done}/{total}",
+        "waveforms_cleanup_stopped": "Limpieza detenida: {done}/{total} eliminadas",
+        "waveform_no_space_csv": "Espacio insuficiente para {format}\nPruebe RAW.gz o un registro más corto.",
+        "waveform_no_space_raw": "Espacio insuficiente para {format}\nPruebe un registro más corto.",
+        "waveform_workspace_busy": "Área de trabajo de {format} ocupada",
+        "waveform_needs_csv": "{format} requiere {needed} KiB, libres {free} KiB\nPruebe CSV.gz o RAW.gz.",
+        "waveform_needs_raw": "{format} requiere {needed} KiB, libres {free} KiB\nPruebe un registro más corto.",
+        "waveform_no_space": {
+            "full": "Espacio insuficiente para esta forma de onda",
+            "short": "Sin espacio para la onda"
+        },
+        "waveform_storage_error": {
+            "full": "Error al guardar la onda: fallo de almacenamiento",
+            "short": "Error al guardar: almacenam."
+        },
+        "waveform_save_failed": {
+            "full": "Error al guardar la onda / sin captura completa",
+            "short": "Error al guardar / sin captura"
+        },
+        "settings_saved_to": "Guardado: {file}",
+        "unsaved_discarded": "Cambios no guardados descartados. {result}",
+        "result_ok": "OK",
+        "result_fail": "FALLO",
+        "result_pending": "pendiente",
+        "result_not_applicable": "n/d",
+        "preferences_applied": "Modo {mode}; Osc. {scope}; GEN {generator}; Multímetro {meter}",
+        "run_mode_exceeds_spec": "{mhz} MHz aplicado (excede la especificación)",
+        "run_mode_outcome_mhz": "{outcome}: {mhz} MHz",
+        "boot_guard_unavailable": "360 MHz no iniciado: protección de arranque no disponible; 200 MHz activo",
+        "boot_guard_not_confirmed": "Arranque a 360 MHz sin confirmar; 200 MHz activo",
+        "boot_guard_not_confirmed_saved": "Arranque a 360 MHz sin confirmar; modo de reloj fijado a 200 MHz",
+        "pretrigger_value": "Predisparo {value}",
+        "pretrigger_for_run": "Predisparo {value} para RUN",
+        "pretrigger_at_maximum": "Predisparo al 100%",
+        "pretrigger_at_minimum": "Predisparo al 0%",
+        "midpoint_needs_capture": "50% requiere una captura de canal completa",
+        "midpoint_pretrigger_only": "Predisparo 50%; el nivel requiere una captura",
+        "midpoint_done": "Nivel de disparo y predisparo al 50%",
+        "appearance_scheme": "Esquema",
+        "appearance_element": "Elemento",
+        "appearance_font": "Fuente",
+        "appearance_style": "Estilo",
+        "appearance_reset_element": {
+            "full": "Restablecer elemento",
+            "short": "Restabl. elemento"
+        },
+        "appearance_reset_all": {
+            "full": "Restablecer todo",
+            "short": "Restabl. todo"
+        },
+        "appearance_default": "Predeterminado",
+        "appearance_all_reset": "Todos los elementos restablecidos a la base",
+        "appearance_element_reset": "Elemento restablecido a la base",
+        "preset_hybrid": "Híbrido",
+        "style_thin": "Fino",
+        "style_bold": "Negrita",
+        "scheme_current": "Actual",
+        "scheme_daylight": "Luz de día",
+        "role_background": "Fondo",
+        "role_panels": "Paneles",
+        "role_text": "Texto",
+        "role_secondary_text": {
+            "full": "Texto secundario",
+            "short": "Texto sec."
+        },
+        "role_channel1": "CH1",
+        "role_channel2": "CH2",
+        "role_math": "Matemáticas",
+        "role_selection": "Selección",
+        "role_readouts": "Lecturas",
+        "role_tag_text": {
+            "full": "Texto de etiquetas",
+            "short": "Texto etiquetas"
+        },
+        "role_unit": "Unidad",
+        "role_function_sign": {
+            "full": "Signo de función",
+            "short": "Signo función"
+        },
+        "role_dial_arc": {
+            "full": "Arco de la escala",
+            "short": "Arco escala"
+        },
+        "role_dial_ticks": {
+            "full": "Marcas de la escala",
+            "short": "Marcas escala"
+        },
+        "role_scale_numbers": {
+            "full": "Números de la escala",
+            "short": "Números escala"
+        },
+        "role_needle": "Aguja",
+        "role_stat_names": {
+            "full": "Nombres de estadísticas",
+            "short": "Nombres estad."
+        },
+        "role_minimum_value": "Valor MÍN",
+        "role_maximum_value": "Valor MÁX",
+        "role_average_value": "Valor PROM",
+        "role_range": "Rango / REL",
+        "role_secondary": "Secundario",
+        "role_range_mode": "AUTO / MANUAL",
+        "role_info_line": {
+            "full": "Línea de información",
+            "short": "Línea info"
+        },
+        "role_bar": "Barra / tendencia",
+        "role_card_lit": {
+            "full": "Signo de tarjeta activo",
+            "short": "Signo activo"
+        },
+        "role_card_signs": {
+            "full": "Signos de tarjetas",
+            "short": "Signos tarjetas"
+        },
+        "role_card_text": {
+            "full": "Texto de tarjetas",
+            "short": "Texto tarjetas"
+        },
+        "role_card_frame": {
+            "full": "Marco de tarjeta",
+            "short": "Marco tarjeta"
+        },
+        "screenshots_title": {
+            "full": "CAPTURAS DE PANTALLA",
+            "short": "CAPTURAS"
+        },
+        "image_title": "IMAGEN",
+        "sessions_title": {
+            "full": "SESIONES DEL MULTÍMETRO",
+            "short": "SESIONES DMM"
+        },
+        "awg_files_title": "ARCHIVOS AWG",
+        "waveforms_title": {
+            "full": "FORMAS DE ONDA",
+            "short": "ONDAS"
+        },
+        "no_screenshots": "Sin capturas",
+        "status_waiting_for_data": {
+            "full": "ESPERANDO DATOS",
+            "short": "ESPERANDO"
+        },
+        "status_capture_timeout": {
+            "full": "TIEMPO DE CAPTURA AGOTADO",
+            "short": "CAPTURA AGOTADA"
+        },
+        "status_capture_error": {
+            "full": "ERROR DE CAPTURA",
+            "short": "ERROR CAPTURA"
+        },
+        "status_calibration_error": {
+            "full": "ERROR DE CALIBRACIÓN",
+            "short": "ERROR CALIB."
+        },
+        "status_roll_gap": "ROLL / HUECO",
+        "status_capture_overflow": {
+            "full": "DESBORDAMIENTO DE CAPTURA",
+            "short": "DESBORDAMIENTO"
+        },
+        "status_config_error": {
+            "full": "ERROR DE CONFIG. DE CAPTURA",
+            "short": "ERROR CONFIG."
+        },
+        "status_auto_setup": "AUTOAJUSTE",
+        "status_calibrating": "CALIBRANDO",
+        "no_completed_capture": "Ninguna captura completa",
+        "generator_note": "GEN {frequency}",
+        "generator_note_shape": "GEN {shape} {frequency}",
+        "generator_note_halved": "GEN {shape} {frequency}, ADC máx /2",
+        "zoom_note": "ZOOM {factor}  Up/Dn zoom  L/R {direction}",
+        "zoom_earlier_later": "antes/después",
+        "zoom_later_earlier": "después/antes",
+        "zoom_all": "todo",
+        "scale_of": "Escala {channel}",
+        "next_scale": "Siguiente {scale}",
+        "card_position": "Posición",
+        "card_trigger": "Disparo",
+        "card_rise_fall": "Subida/Bajada",
+        "card_zoom": "Zoom {factor}",
+        "card_cursor": "Cursor",
+        "card_analyze": "Análisis",
+        "cursor_time_a": "Tiempo A",
+        "cursor_time_b": "Tiempo B",
+        "cursor_frequency_a": "Frec. A",
+        "cursor_frequency_b": "Frec. B",
+        "cursor_level_a": "Nivel a",
+        "cursor_level_b": "Nivel b",
+        "channel_swapped_input1": "CH2 (entrada 1)",
+        "channel_swapped_input2": "CH1 (entrada 2)",
+        "counter_no_signal": "sin señal",
+        "plot_xy_needs_both": "XY REQUIERE CH1 + CH2",
+        "plot_math_unavailable": "MATH N/D",
+        "plot_fft_unavailable": "FUENTE FFT NO DISPONIBLE",
+        "record_outside": {
+            "full": "FUERA DEL REGISTRO",
+            "short": "FUERA"
+        },
+        "record_start": {
+            "full": "INICIO DEL REGISTRO",
+            "short": "INICIO"
+        },
+        "record_end": {
+            "full": "FIN DEL REGISTRO",
+            "short": "FIN"
+        },
+        "controls_view": "Vista",
+        "controls_rendering": {
+            "full": "Representación de captura",
+            "short": "Representación"
+        },
+        "controls_history": "Historial",
+        "controls_fft": "FFT",
+        "controls_counter": {
+            "full": "Frecuencímetro",
+            "short": "Frecuenc."
+        },
+        "controls_section": "Sección",
+        "controls_trace": "Traza",
+        "controls_grid": "Retícula",
+        "controls_grid_brightness": {
+            "full": "Brillo de retícula",
+            "short": "Brillo retícula"
+        },
+        "controls_persistence": "Persistencia",
+        "controls_average": "Promedio",
+        "controls_peak_hold": {
+            "full": "Retención de picos",
+            "short": "Retención pico"
+        },
+        "controls_glow": "Resplandor",
+        "controls_zoom": "Zoom",
+        "controls_pan": {
+            "full": "Posición horizontal",
+            "short": "Posición horiz."
+        },
+        "controls_visible": "CH{channel} visible",
+        "controls_invert": "CH{channel} invertir",
+        "controls_digital_gain": "CH{channel} ganancia digital",
+        "controls_digital_offset": "CH{channel} offset digital",
+        "controls_time_cursors": {
+            "full": "Cursores de tiempo",
+            "short": "Cursores tiempo"
+        },
+        "controls_frequency_cursors": {
+            "full": "Cursores de frecuencia",
+            "short": "Cursores frec."
+        },
+        "controls_voltage_cursors": {
+            "full": "Cursores de tensión",
+            "short": "Cursores tensión"
+        },
+        "controls_level_cursors": {
+            "full": "Cursores de nivel",
+            "short": "Cursores nivel"
+        },
+        "controls_cursor_a_time": {
+            "full": "Cursor A tiempo",
+            "short": "Cursor A t"
+        },
+        "controls_cursor_b_time": {
+            "full": "Cursor B tiempo",
+            "short": "Cursor B t"
+        },
+        "controls_cursor_a_frequency": {
+            "full": "Cursor A frec.",
+            "short": "Cursor A f"
+        },
+        "controls_cursor_b_frequency": {
+            "full": "Cursor B frec.",
+            "short": "Cursor B f"
+        },
+        "controls_cursor_a_level": {
+            "full": "Cursor a nivel",
+            "short": "Cursor a niv."
+        },
+        "controls_cursor_b_level": {
+            "full": "Cursor b nivel",
+            "short": "Cursor b niv."
+        },
+        "controls_math_coupling": {
+            "full": "Acoplamiento MATH",
+            "short": "Acopl. MATH"
+        },
+        "controls_capture_reference": "Capturar referencia CH{channel}",
+        "controls_clear": {
+            "full": "Borrar historial y referencia",
+            "short": "Borrar historial"
+        },
+        "controls_samples": "Muestras",
+        "controls_interpolation": {
+            "full": "Interpolación",
+            "short": "Interpol."
+        },
+        "controls_fft_source": "Fuente FFT",
+        "controls_fft_window": "Ventana FFT",
+        "controls_fft_scale": "Escala FFT",
+        "controls_fft_remove_dc": {
+            "full": "FFT sin componente CC",
+            "short": "FFT sin CC"
+        },
+        "controls_fft_full_rate": {
+            "full": "FFT a velocidad completa",
+            "short": "FFT vel. completa"
+        },
+        "controls_counter_source": "Contador",
+        "controls_counter_average": {
+            "full": "Lecturas promediadas",
+            "short": "Lect. promediadas"
+        },
+        "controls_clock_correction": {
+            "full": "Corrección de reloj",
+            "short": "Corr. reloj"
+        },
+        "controls_no_edges": {
+            "full": "Ningún flanco contado",
+            "short": "Sin flancos"
+        },
+        "controls_below5khz": "CH{channel} bajo 5 kHz",
+        "controls_vectors": "Vectores",
+        "controls_points": "Puntos",
+        "controls_envelope": "Envolvente",
+        "controls_grid_full": "Completa",
+        "controls_grid_major": "Principal",
+        "controls_grid_axes": "Ejes",
+        "controls_grid_none": "Ninguna",
+        "controls_peak": "Pico",
+        "controls_hd_mean": "Media HD",
+        "controls_auto_reduction": "Auto (HD/Pico)",
+        "controls_linear": "Lineal",
+        "controls_sinc": "Sinc",
+        "controls_spline": "Spline",
+        "controls_dbfs": "dBFS",
+        "controls_no_signal": "Sin señal",
+        "controls_trace_frequency": "f de traza (~)",
+        "controls_gate": "Puerta",
+        "controls_timed_edges": {
+            "full": "Flancos temporizados",
+            "short": "Flancos temp."
+        },
+        "controls_remove_dc": "Quitar CC",
+        "controls_infinite": "Infinita",
+        "controls_off_density": "Desact. (densidad {seconds} s)",
+        "card_shape_positive_sine": "Seno pos.",
+        "card_shape_arbitrary": "AWG",
+        "card_shape_invalid": "No válida",
+        "card_parameters": "Parám.",
+        "card_output": "Salida",
+        "generator_set_frequency": {
+            "full": "FRECUENCIA AJUSTADA",
+            "short": "FREC. AJUSTADA"
+        },
+        "generator_repetition_rate": {
+            "full": "FRECUENCIA DE REPETICIÓN",
+            "short": "FREC. REPETICIÓN"
+        },
+        "generator_output_error": {
+            "full": "ERROR DE SALIDA",
+            "short": "ERROR SALIDA"
+        },
+        "generator_no_ack": "SIN ACK",
+        "generator_sending": "ENVIANDO",
+        "generator_applied": "Aplicado {frequency}",
+        "generator_applied_points": "Aplicado {frequency}, {points} ptos a {rate}",
+        "generator_fixed": "Fija",
+        "generator_points": "{points} ptos",
+        "meter_stale": "OBSOLETO",
+        "meter_no_value": "SIN VALOR",
+        "meter_invalid": "NO VÁLIDO",
+        "meter_overload": "SOBRECARGA",
+        "meter_live": "EN VIVO",
+        "meter_waiting": "Esperando",
+        "meter_measurement": "Medición",
+        "function_diode_beep": "Diodo + pitido",
+        "bode_clip_ch1": {
+            "full": "CH1 recortado",
+            "compact": "CH1 recort."
+        },
+        "bode_clip_ch2": {
+            "full": "CH2 recortado",
+            "compact": "CH2 recort."
+        },
+        "bode_no_reference": {
+            "full": "sin referencia CH1",
+            "compact": "sin ref."
+        },
+        "bode_above_nyquist": {
+            "full": "sobre Nyquist",
+            "compact": "alias"
+        },
+        "bode_few_cycles": {
+            "full": "pocos ciclos",
+            "compact": "pocos cic."
+        },
+        "bode_uncalibrated": {
+            "full": "sin calibrar",
+            "compact": "sin cal."
+        },
+        "bode_no_capture": {
+            "full": "sin captura",
+            "compact": "sin capt."
+        },
+        "bode_no_tone": "sin tono",
+        "bode_incomplete": {
+            "full": "registro incompleto",
+            "compact": "reg. corto"
+        },
+        "bode_from_generator": "Desde GEN",
+        "bode_header_gain": "gan. dB",
+        "bode_header_phase": "fase {degree}",
+        "bode_measuring_first": {
+            "full": "Midiendo el primer punto",
+            "short": "Midiendo 1.er punto"
+        },
+        "bode_no_points": {
+            "full": "Sin puntos: F1 Iniciar",
+            "short": "Sin puntos: F1"
+        },
+        "bode_point_invalid": "#{index}  {frequency}  no válido: {reason}",
+        "bode_point_weak": "#{index}  {frequency}  {gain} dB  fase {none}  CH2 bajo",
+        "bode_centre_kind": "{name} {kind}",
+        "bode_notch_word": "muesca",
+        "bode_peak_word": "pico",
+        "bode_fewer_averages": {
+            "full": "menos promedios",
+            "short": "menos prom."
+        },
+        "bode_low_ch2": "CH2 bajo",
+        "bode_partial_average": "prom. parc.",
+        "bode_notch": "Muesca",
+        "bode_peak": "Pico",
+        "bode_table_gain": "Gan. dB",
+        "bode_table_phase": "Fase {degree}",
+        "bode_at": "a {frequency}",
+        "bode_centre_gain": "Ganancia {name}",
+        "bode_centre_gain_f0": "f0 ganancia {name}",
+        "bode_cutoff_low": "-3 dB inferior",
+        "bode_cutoff_high": "-3 dB superior",
+        "bode_notch_width": {
+            "full": "Ancho de muesca",
+            "short": "Ancho muesca"
+        },
+        "bode_bandwidth": {
+            "full": "Ancho de banda",
+            "short": "Ancho banda"
+        },
+        "bode_gain_margin": {
+            "full": "Margen de ganancia",
+            "short": "Margen gan."
+        },
+        "bode_phase_margin": {
+            "full": "Margen de fase",
+            "short": "Margen fase"
+        },
+        "bode_run_line": "Barrido {start}-{stop}, {density}/déc, asentam. {settle} ms",
+        "bode_run_averages": ", prom. {count}",
+        "bode_no_run": {
+            "full": "Sin barrido aún: F1 Iniciar",
+            "short": "Sin barrido: F1"
+        },
+        "bode_drive_module": "Excitación desde GEN: seno, {amplitude} (nominal del módulo)",
+        "bode_drive_custom": "Excitación {drive}: seno, códigos DAC {low}-{high}",
+        "bode_drive_generator_level": "Excitación desde GEN: seno, nivel {level}",
+        "bode_drive_level": "Excitación: seno, nivel {level}",
+        "bode_rule_notch": {
+            "full": "-3 dB: banda de paso de cada lado, desde la muesca",
+            "short": "-3 dB: banda de paso a cada lado"
+        },
+        "bode_rule_peak": {
+            "full": "-3 dB: el más cercano a cada lado del pico",
+            "short": "-3 dB: lo más cerca del pico"
+        },
+        "bode_rule_margins": "Márgenes: el menor; -- ninguno aplicable",
+        "bode_index_invalid": "#{index} no válido: {reason}",
+        "decoder_notice_off": "Decodificador inactivo: el osciloscopio tal cual",
+        "decoder_notice_spi": "SPI sin CS: palabras por pausas o inicio manual",
+        "decoder_notice_can": "CAN clásico e ISO CAN FD por FDF; velocidad de datos tras BRS",
+        "decoder_notice_rs232": "Acoplamiento DC; reposo negativo, umbral cerca de 0 V",
+        "decoder_notice_dmx": "250 kbaud 8N2; BREAK >= 88 us, MAB >= 8 us",
+        "decoder_notice_rs485": "CH1 Data+, CH2 Data-, ambos DC; reposo CH1 > CH2",
+        "decoder_notice_uart": "Baudios: Up/Down estándar, Left/Right fino",
+        "decoder_notice_whole": "Decodifica el registro mostrado, completo",
+        "decoder_view_annotations": {
+            "full": "Onda + anotaciones",
+            "short": "Onda + anot."
+        },
+        "decoder_view_table": {
+            "full": "Solo decodificador",
+            "short": "Solo decodif."
+        },
+        "decoder_update": "Actualización",
+        "decoder_line": "Línea {role}",
+        "decoder_baud": "Baudios",
+        "decoder_data_bits": {
+            "full": "Bits de datos",
+            "short": "Bits datos"
+        },
+        "decoder_parity": "Paridad",
+        "decoder_stop_bits": {
+            "full": "Bits de parada",
+            "short": "Bits parada"
+        },
+        "decoder_bit_order": {
+            "full": "Orden de bits",
+            "short": "Orden bits"
+        },
+        "decoder_idle_level": {
+            "full": "Nivel de reposo",
+            "short": "Nivel reposo"
+        },
+        "decoder_sda_scl": "SDA / SCL",
+        "decoder_sclk_data": "SCLK / datos",
+        "decoder_spi_mode": "Modo SPI",
+        "decoder_word_bits": {
+            "full": "Bits por palabra",
+            "short": "Bits palabra"
+        },
+        "decoder_word_start": {
+            "full": "Inicio de palabra",
+            "short": "Inicio palabra"
+        },
+        "decoder_pause": "Pausa",
+        "decoder_start_point": {
+            "full": "Punto de inicio",
+            "short": "Punto inicio"
+        },
+        "decoder_checksum": {
+            "full": "Suma de verificación",
+            "short": "Checksum"
+        },
+        "decoder_id_length": {
+            "full": "Longitud por ID",
+            "short": "Long. por ID"
+        },
+        "decoder_id_bytes": "ID {id} bytes",
+        "decoder_bit_rate": {
+            "full": "Velocidad de bits",
+            "short": "Vel. bits"
+        },
+        "decoder_sample_point": {
+            "full": "Punto de muestreo",
+            "short": "Punto muestreo"
+        },
+        "decoder_fd_rate": {
+            "full": "Velocidad datos FD",
+            "short": "Vel. datos FD"
+        },
+        "decoder_fd_sample_point": "SP datos FD",
+        "decoder_threshold_channel": "Umbral {role} {channel}",
+        "decoder_threshold": "Umbral {pair}",
+        "decoder_hysteresis": "Histéresis",
+        "decoder_hysteresis_mv": "Histéresis mV",
+        "decoder_min_pulse": "Pulso mín.",
+        "decoder_detect_baud": {
+            "full": "Detectar baudios",
+            "short": "Detectar baud."
+        },
+        "decoder_point": "punto {point}",
+        "decoder_live": "En vivo",
+        "decoder_live_unavailable": {
+            "full": "En vivo (no disponible)",
+            "short": "En vivo (n/d)"
+        },
+        "decoder_complete": "Completo",
+        "decoder_sda_scl_channels": "SDA CH{sda}, SCL CH{scl}",
+        "decoder_sclk_data_channels": "SCLK CH{sclk}, datos CH{data}",
+        "decoder_parity_none": "Ninguna",
+        "decoder_parity_even": "Par",
+        "decoder_parity_odd": "Impar",
+        "decoder_parity_mark": "Marca",
+        "decoder_parity_space": "Espacio",
+        "decoder_msb_first": "MSB primero",
+        "decoder_lsb_first": "LSB primero",
+        "decoder_idle_inverted": {
+            "full": "Bajo (invertido)",
+            "short": "Bajo (inv.)"
+        },
+        "decoder_manual_start": {
+            "full": "Inicio manual",
+            "short": "Inicio man."
+        },
+        "decoder_after_pause": {
+            "full": "Tras una pausa",
+            "short": "Tras pausa"
+        },
+        "decoder_enhanced": "Mejorada",
+        "decoder_classic": "Clásica",
+        "decoder_rxd_on": "RXD en {channel}",
+        "decoder_receiver_ro": {
+            "full": "Receptor RO en CH1/CH2",
+            "short": "RO en CH1/CH2"
+        },
+        "decoder_differential": "Data+ CH1 - Data- CH2",
+        "decoder_inverted_idle_low": {
+            "full": "Invertido (reposo bajo)",
+            "short": "Inv. (reposo bajo)"
+        },
+        "decoder_normal_idle_high": {
+            "full": "Normal (reposo alto)",
+            "short": "Normal (rep. alto)"
+        },
+        "decoder_manual_millivolts": "Manual (mV)",
+        "decoder_auto_floor": "Auto ({percent} %, mín {volts} V)",
+        "decoder_auto_swing": "Auto ({percent} % de la excursión)",
+        "decoder_live_refused": {
+            "full": "En vivo aún no disponible: Completo",
+            "short": "En vivo n/d: Completo"
+        },
+        "decode_decoding_record": {
+            "full": "Decodificando el registro...",
+            "short": "Decodificando..."
+        },
+        "decode_waiting_record": {
+            "full": "Esperando un registro",
+            "short": "Esperando registro"
+        },
+        "decode_no_events": {
+            "full": "Sin eventos en este registro",
+            "short": "Sin eventos"
+        },
+        "decode_no_scale": {
+            "full": "Fuente sin calibrar: sin umbral",
+            "short": "Fuente sin calibrar"
+        },
+        "decode_threshold_outside": {
+            "full": "Umbral fuera del rango de la fuente",
+            "short": "Umbral fuera de rango"
+        },
+        "decode_channel_off": {
+            "full": "Un canal fuente está inactivo o no registrado",
+            "short": "Canal fuente inactivo"
+        },
+        "decode_bit_time": {
+            "full": "Tiempo de bit fuera de rango con esta Fs",
+            "short": "Tiempo de bit fuera de rango"
+        },
+        "decode_unsupported": {
+            "full": "No decodificado por este firmware",
+            "short": "No admitido por el firmware"
+        },
+        "decode_coupling": {
+            "full": "Fuente con acoplamiento AC: ponga DC en CH1 y CH2",
+            "short": "Fuente en AC: ponga DC en CH1/CH2"
+        },
+        "gain_apply_to_tip": "Aplique {volts} a la punta de CH{channel}",
+        "gain_cell": "Celda",
+        "gain_step": "Paso",
+        "gain_input": "Entrada",
+        "gain_retry_ground_row": {
+            "full": "Punta a GND otra vez",
+            "short": "Otra vez a GND"
+        },
+        "gain_ground": "Masa",
+        "gain_reference_applied": {
+            "full": "Referencia aplicada",
+            "short": "Ref. aplicada"
+        },
+        "gain_measured_span": {
+            "full": "Excursión medida",
+            "short": "Excursión med."
+        },
+        "gain_correction": "Corrección",
+        "gain_now": "{value} (ahora {current})",
+        "gain_at_limit": {
+            "full": "En el límite del ADC",
+            "short": "Límite ADC"
+        },
+        "gain_unstable": "Inestable",
+        "gain_outside_zero": {
+            "full": "Fuera del rango de cero",
+            "short": "Fuera de cero"
+        },
+        "gain_phase_percent": "{phase} {percent}%",
+        "zero_applying": "Aplicando",
+        "zero_restoring": "Restaurando",
+        "zero_new_capture": "Nueva captura",
+        "zero_settling": "Asentando",
+        "zero_sampling": "Muestreando",
+        "zero_state": "Estado",
+        "zero_resume_run": "Reanudar RUN",
+        "match_no_frame": "Sin captura nueva: RUN",
+        "match_setup_changed": "Ajustes cambiados: mida de nuevo",
+        "match_need_square": "Se necesita una cuadrada con mesetas completas en pantalla",
+        "match_saturated": "Entrada en el límite del ADC: aumente V/div",
+        "match_span": "Menos de 60 códigos: reduzca V/div",
+        "match_flat": "Mesetas no planas: compense las sondas",
+        "match_implausible": "Corrección fuera de 0,8..1,25: revise las sondas",
+        "match_keep_tips": "Mantenga ambas puntas en la fuente",
+        "match_swap_probes": "Intercambie las sondas, ambas en la fuente",
+        "match_ratio_separated": "Atenuación de sondas separada",
+        "match_save_or_swap": {
+            "full": "Guarde, o intercambie sondas para compensarlas",
+            "short": "Guarde o intercambie sondas"
+        },
+        "match_swap_needs_equal": {
+            "full": "Intercambiar requiere atenuaciones iguales",
+            "short": "Requiere atenuaciones iguales"
+        },
+        "match_both_tips": "Ambas puntas en una cuadrada estable",
+        "match_correct": "Corregir",
+        "match_probes": "Sondas CH1/CH2",
+        "match_first_pass": {
+            "full": "Primera pasada",
+            "short": "1.ª pasada"
+        },
+        "match_spans": "Excursión CH1/CH2",
+        "match_edge_delta": {
+            "full": "Delta de flancos CH1/CH2",
+            "short": "Delta flancos CH1/CH2"
+        },
+        "match_probes_differ": {
+            "full": "Sondas distintas",
+            "short": "Sondas difieren"
+        },
+        "match_resolution": "Resolución",
+        "match_measure": "Medir",
+        "match_measure_again": {
+            "full": "Medir de nuevo",
+            "short": "Volver a medir"
+        },
+        "match_probes_swapped": {
+            "full": "Sondas intercambiadas",
+            "short": "Sondas intercamb."
+        },
+        "match_swap": {
+            "full": "Intercambiar sondas",
+            "short": "Intercambiar"
+        },
+        "match_target": "CH{target} a CH{reference}",
+        "match_pass_percent": "Pasada {pass} {percent}%",
+        "sample_rate_title": {
+            "full": "FRECUENCIA DE MUESTREO",
+            "short": "MUESTREO"
+        },
+        "frequency_title": "FRECUENCIA",
+        "frequency_draft": "Borrador",
+        "decoder_data_line": "Datos",
+        "cal_calibration_disk_unavailable": {
+            "full": "Disco de calibración no disponible",
+            "short": "Disco calibración n/d"
+        },
+        "cal_invalid_hardware_zero": {
+            "full": "Cero por hardware no válido",
+            "short": "Cero hardware no válido"
+        },
+        "cal_cannot_read_hardware_zero_json": {
+            "full": "No se puede leer el JSON del cero por hardware",
+            "short": "Error al leer JSON cero hardware"
+        },
+        "cal_cannot_save_hardware_zero_json": {
+            "full": "No se puede guardar el JSON del cero por hardware",
+            "short": "Error al guardar JSON cero hardware"
+        },
+        "cal_cannot_preserve_invalid_hardware_zero_json": {
+            "full": "No se puede archivar el JSON no válido del cero por hardware",
+            "short": "Error al archivar JSON cero hardware"
+        },
+        "cal_hardware_zero_loaded_file_restore_failed": {
+            "full": "Cero por hardware cargado; fallo al restaurar el archivo",
+            "short": "Cero hw cargado; archivo no restaurado"
+        },
+        "cal_invalid_gain_correction": {
+            "full": "Corrección de ganancia no válida",
+            "short": "Corr. ganancia no válida"
+        },
+        "cal_cannot_read_gain_json": {
+            "full": "No se puede leer el JSON de ganancia",
+            "short": "Error al leer JSON ganancia"
+        },
+        "cal_cannot_save_gain_json": {
+            "full": "No se puede guardar el JSON de ganancia",
+            "short": "Error al guardar JSON ganancia"
+        },
+        "cal_cannot_preserve_invalid_gain_json": {
+            "full": "No se puede archivar el JSON de ganancia no válido",
+            "short": "Error al archivar JSON ganancia"
+        },
+        "cal_gain_loaded_file_restore_failed": {
+            "full": "Ganancia cargada; fallo al restaurar el archivo",
+            "short": "Ganancia cargada; archivo no restaurado"
+        },
+        "cal_invalid_interleave_offset": {
+            "full": "Offset de intercalado no válido",
+            "short": "Offset intercal. no válido"
+        },
+        "cal_cannot_read_interleave_json": {
+            "full": "No se puede leer el JSON de intercalado",
+            "short": "Error al leer JSON intercal."
+        },
+        "cal_cannot_save_interleave_json": {
+            "full": "No se puede guardar el JSON de intercalado",
+            "short": "Error al guardar JSON intercal."
+        },
+        "cal_cannot_preserve_invalid_interleave_json": {
+            "full": "No se puede archivar el JSON de intercalado no válido",
+            "short": "Error al archivar JSON intercal."
+        },
+        "cal_interleave_loaded_file_restore_failed": {
+            "full": "Intercalado cargado; fallo al restaurar el archivo",
+            "short": "Intercalado cargado; archivo no restaurado"
+        },
+        "cal_invalid_zero_correction": {
+            "full": "Corrección de cero no válida",
+            "short": "Corr. cero no válida"
+        },
+        "cal_cannot_save_scope_zero_json": {
+            "full": "No se puede guardar el JSON de cero del osciloscopio",
+            "short": "Error al guardar JSON cero"
+        },
+        "cal_cannot_read_scope_zero_json": {
+            "full": "No se puede leer el JSON de cero del osciloscopio",
+            "short": "Error al leer JSON cero"
+        },
+        "cal_zero_loaded_file_restore_failed": {
+            "full": "Cero cargado; fallo al restaurar el archivo",
+            "short": "Cero cargado; archivo no restaurado"
+        },
+        "cal_cannot_preserve_invalid_zero_json": {
+            "full": "No se puede archivar el JSON de cero no válido",
+            "short": "Error al archivar JSON cero"
+        },
+        "generator_fault_underrun": {
+            "full": "Generador detenido: subdesbordamiento del DAC",
+            "short": "Generador detenido: DAC vacío"
+        },
+        "generator_fault_transfer": {
+            "full": "Generador detenido: error de transferencia DMA",
+            "short": "Generador detenido: error DMA"
+        },
+        "generator_fault_limit": {
+            "full": "Generador inactivo: frecuencia sobre el límite del DAC con este reloj",
+            "short": "Generador inactivo: frec. > límite DAC"
+        }
+    }
+}

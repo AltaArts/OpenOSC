@@ -8,11 +8,19 @@ sys.path.insert(0, str(root / "scripts"))
 import board_config  # noqa: E402
 import boot_splash  # noqa: E402
 import generate_board_config  # noqa: E402
+import i18n  # noqa: E402
 import vector_table  # noqa: E402
 
 stale = generate_board_config.stale()
 if stale:
     sys.exit("Generated board files are out of date; run scripts/generate_board_config.py: "
+             + ", ".join(path.name for path in stale))
+try:
+    stale = i18n.stale()
+except i18n.LocaleError as error:
+    sys.exit(f"Translations: {error}")
+if stale:
+    sys.exit("Generated translation tables are out of date; run scripts/i18n.py generate: "
              + ", ".join(path.name for path in stale))
 board = board_config.load(env.subst("$BOARD"))
 image_kind = env.GetProjectOption("custom_openosc_image")

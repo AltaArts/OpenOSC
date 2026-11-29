@@ -130,7 +130,6 @@ struct Protocols {
     static bool liveAvailable() { return false; } // Until the snapshot spike and its owner are accepted.
     static const char *name(Protocol protocol);
     static const char *key(Protocol protocol); // settings.json value
-    static const char *viewName(View view);
     static const char *viewKey(View view);
     static const char *updateKey(Update update);
     static constexpr int32_t ThresholdLimitMv = 400000; // 400 V at the probe tip.

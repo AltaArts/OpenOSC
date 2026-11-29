@@ -1,5 +1,6 @@
 #pragma once
 #include "openosc/measurement/dmm/function.hpp"
+#include "openosc/i18n/text_id.hpp"
 #include "openosc/measurement/dmm/key_command.hpp"
 #include "openosc/measurement/dmm/range_stroke.hpp"
 #include "openosc/measurement/dmm/ranges.hpp"
@@ -61,9 +62,11 @@ public:
         return operation_ == Operation::Key ? key_.status() : operation_ == Operation::Range ? range_.status() :
                operation_ == Operation::Group ? group_ : selector_.status();
     }
-    // The command status() reports, for a notice: "function", "key", "range" or "group key".
-    const char *operation() const {
-        return operation_ == Operation::Key ? "key" : operation_ == Operation::Range ? "range" : operation_ == Operation::Group ? "group key" : "function";
+    // The command status() reports, for a notice: function, key, range or group key.
+    i18n::TextId operation() const {
+        using T = i18n::TextId;
+        return operation_ == Operation::Key ? T::DmmCommandKey : operation_ == Operation::Range ? T::DmmCommandRange
+             : operation_ == Operation::Group ? T::DmmCommandGroup : T::DmmCommandFunction;
     }
     // The last function choice: a selection (selectFunction) or a group key (pressGroup).
     DataStatus selectionStatus() const { return groupChosen_ ? group_ : selector_.status(); }

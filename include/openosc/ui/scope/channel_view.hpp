@@ -1,4 +1,5 @@
 #pragma once
+#include "openosc/i18n/text.hpp"
 
 namespace openosc::plot {
 // Settings > Display > Swap CH1/CH2: which on-screen slot shows each input in the Scope view. A slot
@@ -10,8 +11,8 @@ struct ChannelView {
     constexpr unsigned slot(unsigned input) const { return (input & 1U) ^ (swapped ? 1U : 0U); }
     constexpr unsigned input(unsigned slot) const { return (slot & 1U) ^ (swapped ? 1U : 0U); }
     constexpr unsigned number(unsigned input) const { return slot(input) + 1; }
-    constexpr const char *inputLabel(unsigned input) const {
-        if (swapped) return input ? "CH1 (input 2)" : "CH2 (input 1)";
+    const char *inputLabel(unsigned input) const { // Swapped: "CH1 (input 2)" in the language in force.
+        if (swapped) return tr(input ? TextId::ChannelSwappedInput2 : TextId::ChannelSwappedInput1);
         return input ? "CH2" : "CH1";
     }
     constexpr bool operator==(const ChannelView &other) const { return swapped == other.swapped; }

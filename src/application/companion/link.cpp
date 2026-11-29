@@ -1,4 +1,5 @@
 #include "openosc/companion/link.hpp"
+#include "openosc/i18n/text.hpp"
 #if defined(__arm__)
 #include "openosc/usb/instrument_usb.hpp"
 #include "openosc/companion/wifi_power.hpp"
@@ -9,7 +10,7 @@
 
 namespace openosc::companion {
 namespace {
-constexpr char SleepUnconfirmed[] = "Wireless module did not confirm sleep";
+constexpr TextId SleepUnconfirmed = TextId::MsgCompanionSleepUnconfirmed;
 }
 
 Link &link() {
@@ -49,7 +50,7 @@ bool Link::start() {
     if (state_ != State::Off && state_ != State::Unavailable && state_ != State::Debug) return false;
     if (state_ == State::Debug && deadline_) return false;
     state_ = State::Starting;
-    notice_ = "Waking the companion";
+    notice_ = TextId::MsgWakingTheCompanion;
     status_ = {};
     networkCount_ = 0;
     loadingNetworks_ = false;
@@ -101,7 +102,8 @@ void Link::launch(Command command, const uint8_t *data, unsigned size, uint32_t 
     tries_ = 0;
     fetching_ = transferActive_ = false;
 }
-void Link::finish(InstrumentUsb &usb, State next, const char *notice) {
+const char *Link::notice() const { return notice_ == TextId::Count ? nullptr : tr(notice_); }
+void Link::finish(InstrumentUsb &usb, State next, TextId notice) {
     captureWindow_ = {};
     releaseFileStorage();
     fileReply_ = {};
@@ -140,26 +142,26 @@ void Link::accept(const Frame &frame, uint32_t now, InstrumentUsb &usb) {
         state_ = State::On;
         status_.developmentEnabled = true;
         statusAt_ = now;
-        notice_ = "Development Mode keeps power on";
+        notice_ = TextId::MsgDevelopmentModeKeepsPowerOn;
         ++revision_;
         return;
     }
     if (frame.command == Command::ReleaseLink) {
         const bool released = frame.data[0] == uint8_t(Result::Ok);
-        finish(usb, released ? State::Off : State::Unavailable, released ? nullptr : "Companion link release unconfirmed");
+        finish(usb, released ? State::Off : State::Unavailable, released ? TextId::Count : TextId::MsgCompanionLinkReleaseUnconfirmed);
         return;
     }
     if (frame.command == Command::Sleep) {
         const bool sleeping = frame.data[0] == uint8_t(Result::Ok) || frame.data[0] == uint8_t(Result::Sleeping);
-        finish(usb, sleeping ? State::Off : State::Unavailable, sleeping ? "Companion asleep" : SleepUnconfirmed);
+        finish(usb, sleeping ? State::Off : State::Unavailable, sleeping ? TextId::MsgCompanionAsleep : SleepUnconfirmed);
         return;
     }
-    if (frame.data[0] == uint8_t(Result::Sleeping)) { finish(usb, State::Off, "Companion asleep after inactivity"); return; }
+    if (frame.data[0] == uint8_t(Result::Sleeping)) { finish(usb, State::Off, TextId::MsgCompanionAsleepAfterInactivity); return; }
     if (frame.data[0] != uint8_t(Result::Ok)) {
         if (frame.command == Command::Network || frame.command == Command::Scan) loadingNetworks_ = false;
         notice_ = frame.data[0] == uint8_t(Result::NoSavedNetwork)
-            ? "Choose Find Wi-Fi networks to set up Station"
-            : "Wireless module refused the request";
+            ? TextId::MsgCompanionChooseFind
+            : TextId::MsgCompanionRefused;
         ++revision_;
         return;
     }
@@ -196,7 +198,7 @@ void Link::accept(const Frame &frame, uint32_t now, InstrumentUsb &usb) {
             std::strcmp(next.ssid, status_.ssid) || std::strcmp(next.apPassword, status_.apPassword)) ++revision_;
         status_ = next;
         if (frame.command == Command::Hello && state_ == State::Starting) {
-            state_ = State::On; notice_ = nullptr; ++revision_;
+            state_ = State::On; notice_ = TextId::Count; ++revision_;
         }
         if (loadingNetworks_ && !(status_.flags & Flag::Scanning) && networkCount_ >= status_.networks) {
             loadingNetworks_ = false; ++revision_;
@@ -222,8 +224,8 @@ void Link::accept(const Frame &frame, uint32_t now, InstrumentUsb &usb) {
         break;
     case Command::Clock:
         if (frame.size == 5 && get32(frame.data + 1)) {
-            utc_ = get32(frame.data + 1); utcAt_ = now; notice_ = "UTC synchronized";
-        } else notice_ = "Waiting for network or browser time";
+            utc_ = get32(frame.data + 1); utcAt_ = now; notice_ = TextId::MsgUtcSynchronized;
+        } else notice_ = TextId::MsgWaitingForNetworkOrBrowserTime;
         ++revision_;
         break;
     case Command::Exchange: exchange(frame, usb); break;
@@ -237,7 +239,7 @@ void Link::accept(const Frame &frame, uint32_t now, InstrumentUsb &usb) {
         }
         break;
     default:
-        notice_ = nullptr; statusAt_ = now; ++revision_; break;
+        notice_ = TextId::Count; statusAt_ = now; ++revision_; break;
     }
 }
 
@@ -261,12 +263,12 @@ void Link::serviceTransfer(uint32_t now, InstrumentUsb &usb) {
         if (result == Uart::Result::Busy) return;
         transferActive_ = false;
         if (result == Uart::Result::Fault) {
-            finish(usb, State::Unavailable, "Companion DMA error");
+            finish(usb, State::Unavailable, TextId::MsgCompanionDmaError);
             return;
         }
         if (result == Uart::Result::Done) {
             if (pending_ == Command::EnterSwd) {
-                finish(usb, State::Debug, "Handing lines over to SWD");
+                finish(usb, State::Debug, TextId::MsgHandingLinesOverToSwd);
                 deadline_ = now + 5000;
                 return;
             }
@@ -282,7 +284,7 @@ void Link::serviceTransfer(uint32_t now, InstrumentUsb &usb) {
     }
     if (fetching_ && int32_t(now - deadline_) >= 0) {
         if (++tries_ >= (pending_ == Command::Hello ? 3u : 2u)) {
-            finish(usb, State::Unavailable, pending_ == Command::Sleep ? SleepUnconfirmed : "Companion link timed out");
+            finish(usb, State::Unavailable, pending_ == Command::Sleep ? SleepUnconfirmed : TextId::MsgCompanionLinkTimedOut);
             return;
         }
         fetching_ = false;
@@ -310,11 +312,11 @@ void Link::pollWire(uint32_t now, bool busWindow, InstrumentUsb &usb, scpi::Engi
     if (state_ == State::Debug) {
         if (deadline_ && uart_.probeOwnsClock()) {
             deadline_ = 0;
-            notice_ = "SWD active on Wi-Fi / Bluetooth";
+            notice_ = TextId::MsgSwdActiveOnWiFiBluetooth;
             ++revision_;
         } else if (deadline_ && int32_t(now - deadline_) >= 0) {
             deadline_ = 0;
-            finish(usb, State::Unavailable, "SWD handoff timed out");
+            finish(usb, State::Unavailable, TextId::MsgSwdHandoffTimedOut);
         }
         return;
     }
@@ -327,7 +329,7 @@ void Link::pollWire(uint32_t now, bool busWindow, InstrumentUsb &usb, scpi::Engi
             captureWindow_.release();
         } else wakePending_ = true; // A capture took the bus before the wake pulse finished.
         pulsing_ = false;
-        if (state_ == State::Stopping) { finish(usb, State::Off, "Companion off"); return; }
+        if (state_ == State::Stopping) { finish(usb, State::Off, TextId::MsgCompanionOff); return; }
     }
     if (waitingForCapture_ == busWindow) {
         waitingForCapture_ = !busWindow;
@@ -338,8 +340,8 @@ void Link::pollWire(uint32_t now, bool busWindow, InstrumentUsb &usb, scpi::Engi
     if (!busWindow) return;
     if (wakePending_) {
         wakePending_ = false;
-        if (state_ == State::Stopping) { finish(usb, State::Off, nullptr); return; }
-        if (!uart_.open()) { finish(usb, State::Unavailable, "Companion pins or clock unavailable"); return; }
+        if (state_ == State::Stopping) { finish(usb, State::Off); return; }
+        if (!uart_.open()) { finish(usb, State::Unavailable, TextId::MsgCompanionPinsOrClockUnavailable); return; }
         uart_.wake(true);
         pulsing_ = true;
         deadline_ = now + 8;

@@ -100,6 +100,7 @@ private:
     // The run mode (core clock) changed in place (RunModeSwitch); the menu, SCPI and Remote share it.
     // With `persist` the setting is stored when the target runs; Remote's changes are transient.
     RunModeSwitch::Result changeRunMode(uint32_t mode, uint32_t now, bool persist = true);
+    void runModeNotice(const RunModeSwitch::Result &result, uint32_t now); // applySettings: the outcome shown.
     void recoveryFromSettings(uint32_t now);
     void serviceRecovery(uint32_t now);
     bool recoveryPending_=false;
@@ -151,7 +152,7 @@ private:
     void serviceCompanion(uint32_t now, scpi::Engine &engine);
 #endif
     ui::CalibrationDraft calibrationDraft_;
-    char gainQuestion_[32]{}; // The gain confirmation's title (Confirmation keeps a pointer).
+    char gainQuestion_[64]{}; // The gain confirmation's title (Confirmation keeps a pointer).
     void serviceZeroUi(uint32_t now);
     // Scope calibration > Interleave offset (ZT703S): its start after the confirmation, its result.
     void interleaveOffsetAction(uint32_t now); // MENU on its row: confirm, or cancel a running one.
@@ -231,6 +232,7 @@ private:
     void store(uint32_t now);
     void applyPreferences();
     PreferencesResult applyDataPreferences();
+    void bootNotice(const PreferencesResult &applied); // run(): the first notice on the built view.
     // Boot only, after applyDataPreferences: Startup output Restore last (GeneratorStartup). True: started.
     bool restoreStartupOutput(const PreferencesResult &applied);
     // A user's output ON/OFF (the key, OUTP): the one path, so Startup output keeps what the user asked
@@ -254,6 +256,7 @@ private:
     // Moves the scale/position selection off a channel that is not shown; true when it moved.
     bool followShownChannel();
     void panelKeys(uint32_t keys, uint32_t now, bool fine);
+    void editorKeys(uint32_t keys, uint32_t now, bool fine); // panelKeys: the panels without a deep handler of their own.
     void setScopeFocus(plot::Focus focus);
     void cycleScopeTrace(plot::Focus focus);
     void openMath();
@@ -543,13 +546,14 @@ private:
     ScreenLease screenLease_;
     void startScreenshot(uint32_t now);
     void finishScreenshot(uint32_t now);
+    void screenshotProgress(uint32_t now);
     unsigned shotProgress_=0;
     unsigned imageProgress_=0;
     ui::SettingsMenu settingsMenu_;
     DeviceInfo settingsInfo_;
     PendingSaves saves_; // Theme/plot and settings files to write once, at shutdown.
     BootGuard *guard_ = nullptr;                // Without it (tests) the 360 MHz profile is refused.
-    BootGuard::Start bootStart_{0, false, nullptr};
+    BootGuard::Start bootStart_{0, false, TextId::Count};
     BootConfirmation guardConfirmation_;
     bool started_ = false;                      // UI and measurement backend came up: may confirm 360.
     void serviceBootGuard(uint32_t now);

@@ -1,4 +1,5 @@
 #include "openosc/application/controller.hpp"
+#include "openosc/i18n/text.hpp"
 
 namespace openosc {
 void ApplicationController::scopeEditorKeys(uint32_t keys, uint32_t now) {
@@ -18,7 +19,7 @@ void ApplicationController::commitScopeEditor(ui::ScopeEditor &editor, uint32_t 
     }
     const bool changedRequest = !editor.request().same(data_.scopeRequest());
     if (changedRequest && !applyEdited(editor.request(), now)) {
-        view_.notify(Tooltip::Unavailable, "Finish data transfer first", now);
+        view_.notify(Tooltip::Unavailable, tr(TextId::MsgFinishDataTransferFirst), now);
         editor.begin(data_.scopeRequest(), view_.waveform().options(), editor.channel());
         view_.properties(editor, navigator_);
         return;

@@ -1,4 +1,5 @@
 #pragma once
+#include "openosc/i18n/text.hpp"
 #include "openosc/settings/preferences.hpp"
 #include "openosc/storage/layout.hpp"
 #include "openosc/storage/filesystem.hpp"
@@ -15,7 +16,9 @@ public:
     bool load();
     bool save(const Preferences& values); // False only when the JSON was not written.
     const Preferences& values() const { return values_; }
-    const char* error() const { return error_; }
+    // The last failure in the language in force when it is read (nullptr: none): a message kept on
+    // screen follows a language switch.
+    const char* error() const { return error_ == TextId::Count ? nullptr : tr(error_); }
     bool repaired() const { return repaired_; } // An invalid JSON was archived.
     bool restored() const { return restored_; } // The values came from a previous or backup copy.
 private:
@@ -24,7 +27,7 @@ private:
     void backup();
     Filesystem& fs_;
     Preferences values_;
-    const char* error_ = nullptr;
+    TextId error_ = TextId::Count;
     bool repaired_ = false, restored_ = false;
 };
 }

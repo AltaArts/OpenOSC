@@ -13,7 +13,7 @@ public:
     enum class Row : uint8_t { Target, Range, Probes, Progress, Ratio, Spans, Compensation, Probe, Correction,
                                Resolution, Measure, Measuring, Swapped, Save, Swap, Cancel };
     explicit GainMatchProgress(const calibration::ChannelMatch &match) : match_(match) {}
-    const char *title() const override { return "MATCH CHANNEL GAIN"; }
+    const char *title() const override { return tr(TextId::GainMatchTitle); }
     const char *notice() const override;
     unsigned count() const override;
     PropertyKind kind(unsigned row) const override;

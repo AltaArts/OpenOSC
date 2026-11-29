@@ -1,4 +1,5 @@
 #include "openosc/ui/scope/controls.hpp"
+#include "openosc/i18n/text.hpp"
 
 namespace openosc::plot {
 namespace {
@@ -14,9 +15,11 @@ constexpr unsigned rows[][14] = {
     {Controls::CounterSource, Controls::CounterAverage, Controls::CounterPpm, Controls::CounterEstimate, Controls::CounterTimed}
 };
 constexpr unsigned counts[] = {13, 6, 7, 3, 5, 5};
-constexpr const char *names[] = {"View", "Capture rendering", "Cursors", "History", "FFT", "Frequency counter"};
+constexpr TextId names[] = {TextId::ControlsView, TextId::ControlsRendering, TextId::AnalyzeCursors, TextId::ControlsHistory,
+                            TextId::ControlsFft, TextId::ControlsCounter};
 }
-const char *Controls::groupName(unsigned g) { return g < unsigned(Group::Count) ? names[g] : ""; }
+TextId Controls::groupId(unsigned g) { return g < unsigned(Group::Count) ? names[g] : TextId::Count; }
+const char *Controls::groupName(unsigned g) { return tr(groupId(g)); }
 const char *Controls::section() const { return groupName(unsigned(group)); }
 unsigned Controls::count() const { return counts[unsigned(group)]; }
 unsigned Controls::row(unsigned index) const { return index < count() ? rows[unsigned(group)][index] : unsigned(Section); }

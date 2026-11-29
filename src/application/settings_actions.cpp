@@ -1,4 +1,6 @@
 #include "openosc/application/controller.hpp"
+#include "openosc/i18n/utf8.hpp"
+#include "openosc/i18n/text.hpp"
 #include <cmath>
 #include "openosc/platform/clocks.hpp"
 #include "openosc/platform/input.hpp"
@@ -76,35 +78,39 @@ void ApplicationController::settingsKeys(uint32_t keys, uint32_t now) {
     }
     if (state_.settingsOpen) showSettings();
 }
+// A run mode change's outcome. Its own frame: the text is not on applySettings' stack under the
+// record memory's capture restart.
+[[gnu::noinline]] void ApplicationController::runModeNotice(const RunModeSwitch::Result &result, uint32_t now) {
+    char text[128];
+    if (result.outcome == RunModeSwitch::Outcome::Applied && result.active == OverclockedRunMode)
+        i18n::format<TextId::RunModeExceedsSpec>(text, sizeof text, i18n::Integer(long(RunModes[OverclockedRunMode].coreHz / 1000000)));
+    else if (result.active < RunModeCount)
+        i18n::format<TextId::RunModeOutcomeMhz>(text, sizeof text, RunModeSwitch::describe(result.outcome),
+                                                i18n::Integer(long(RunModes[result.active].coreHz / 1000000)));
+    else utf8::copy(text, sizeof text, RunModeSwitch::describe(result.outcome));
+    using Outcome = RunModeSwitch::Outcome;
+    const auto kind = result.outcome == Outcome::Refused ? Tooltip::Unavailable :
+                      !RemoteClock::settled(result) ? Tooltip::Critical :
+                      result.outcome == Outcome::Applied && result.active == OverclockedRunMode ? Tooltip::Advisory : Tooltip::Done;
+    view_.notify(kind, text, now);
+}
 // A Settings choice (or a brightness step, or its F4 restore): what differs from the preferences in
 // force is applied; run mode and record memory through the instrument, which may refuse them.
 void ApplicationController::applySettings(const Preferences &chosen, uint32_t now, bool runModeChosen) {
     if (RunModeChoice::changes(chosen.scope.runMode, prefs_.scope.runMode, ClockControl::activeMode(), runModeChosen)) {
         const auto result = changeRunMode(chosen.scope.runMode, now);
-        char text[64];
-        if (result.outcome == RunModeSwitch::Outcome::Applied && result.active == OverclockedRunMode)
-            std::snprintf(text, sizeof text, "%lu MHz applied (exceeds spec)",
-                          static_cast<unsigned long>(RunModes[OverclockedRunMode].coreHz / 1000000));
-        else if (result.active < RunModeCount)
-            std::snprintf(text, sizeof text, "%s: %lu MHz", RunModeSwitch::describe(result.outcome),
-                          static_cast<unsigned long>(RunModes[result.active].coreHz / 1000000));
-        else std::snprintf(text, sizeof text, "%s", RunModeSwitch::describe(result.outcome));
-        using Outcome = RunModeSwitch::Outcome;
-        const auto kind = result.outcome == Outcome::Refused ? Tooltip::Unavailable :
-                          !RemoteClock::settled(result) ? Tooltip::Critical :
-                          result.outcome == Outcome::Applied && result.active == OverclockedRunMode ? Tooltip::Advisory : Tooltip::Done;
-        view_.notify(kind, text, now);
+        runModeNotice(result, now);
     }
     if (chosen.scope.recordPoints != prefs_.scope.recordPoints) {
         auto request = data_.scopeRequest();
         request.recordPoints = chosen.scope.recordPoints;
-        if (!applyEdited(request, now)) view_.notify(Tooltip::Unavailable, "Finish data transfer first", now);
+        if (!applyEdited(request, now)) view_.notify(Tooltip::Unavailable, tr(TextId::MsgFinishDataTransferFirst), now);
     }
     if (chosen.usbController != prefs_.usbController) { // At once: off stops the controller, on attaches it, Auto attempts.
         prefs_.usbController = chosen.usbController;
         applyUsbController(now);
-        view_.notify(Tooltip::Done, prefs_.usbController == Preferences::UsbAuto ? "USB controller Auto"
-                                  : prefs_.usbController ? "USB controller enabled" : "USB controller off", now);
+        view_.notify(Tooltip::Done, prefs_.usbController == Preferences::UsbAuto ? tr(TextId::MsgUsbControllerAuto)
+                                  : prefs_.usbController ? tr(TextId::MsgUsbControllerEnabled) : tr(TextId::MsgUsbControllerOff), now);
     }
     if (chosen.scope.interleave != prefs_.scope.interleave) selectInterleave(scope::InterleaveMode(chosen.scope.interleave), now);
     if (chosen.showFps != prefs_.showFps) counterStale_ = true; // Redrawn on the next display pass.
@@ -119,6 +125,12 @@ void ApplicationController::applySettings(const Preferences &chosen, uint32_t no
     prefs_.menuLeftStep = chosen.menuLeftStep;
     // Menu contrast (GitHub #44): the next menu draw takes it; the open Settings page is redrawn after this.
     prefs_.menuContrast = chosen.menuContrast; view_.menuContrast(prefs_.menuContrast);
+    // Language: every view is built again in it (as a theme change does); the open Settings page is
+    // redrawn after this, the instrument screen when Settings closes. Saved with the rest (changed()).
+    if (chosen.language != prefs_.language && i18n::select(chosen.language)) {
+        prefs_.language = chosen.language;
+        buildView();
+    }
     prefs_.clockIndicator = chosen.clockIndicator; // Shown or hidden on the next display pass.
     prefs_.meter.largeReading = chosen.meter.largeReading;
     // Swap CH1/CH2: relabelled at once, a held record included; no capture, option or readout changes.

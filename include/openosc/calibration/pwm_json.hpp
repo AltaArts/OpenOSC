@@ -12,8 +12,7 @@ public:
     using Profile = PwmProfile;
     static constexpr const char *Path = storage::Layout::PwmFile, *Previous = storage::Layout::PwmPrevious;
     static constexpr size_t MaxBytes = 4096;
-    static constexpr CalibrationFileText Text{"Invalid hardware zero", "Cannot read hardware zero JSON",
-        "Cannot save hardware zero JSON", "Cannot preserve invalid hardware zero JSON", "Hardware zero loaded; file restore failed"};
+    static constexpr CalibrationFileText Text{TextId::CalInvalidHardwareZero, TextId::CalCannotReadHardwareZeroJson, TextId::CalCannotSaveHardwareZeroJson, TextId::CalCannotPreserveInvalidHardwareZeroJson, TextId::CalHardwareZeroLoadedFileRestoreFailed};
     static PwmProfile empty(const CalibrationData &factory) { PwmProfile profile; profile.factoryCrc = factory.crc(); return profile; }
     static bool parse(const char *text, size_t bytes, const CalibrationData &factory, PwmProfile &output);
     static size_t encode(const PwmProfile &values, const CalibrationData &factory, char *output, size_t capacity);

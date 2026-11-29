@@ -7,7 +7,7 @@
 namespace openosc::ui {
 // The four soft-key zones over F1..F4: equal widths (ScreenLayout::ButtonWidth on its 316 px bar),
 // each a title row (the action, or its context) and a value row. A text too wide for IBM Plex 12
-// takes the condensed 11 px face, so it stays whole; a marked title (the Scope's Next scales) is
+// takes its Short or Compact version, then the condensed 11 px face, so it stays whole (TextFit); a marked title (the Scope's Next scales) is
 // drawn in the highlight colour. Two layers: the instrument screen's cards (item, select), kept as
 // last set, and a context's (context: a panel, menu, confirmation, calibration, Remote) drawn over
 // them until release(); the screen's background updates never show through a context.
@@ -38,7 +38,7 @@ public:
     void text(const lv_font_t *font, uint32_t color, bool selected);
     // `condensed`: the value keeps the condensed 11 px face whatever its text (the Scope's F1 scales,
     // issue #90: no change of face as they change); the screen layer only, a context fits its own.
-    void item(unsigned index, const char *title, const char *value, bool marked = false, bool condensed = false);
+    void item(unsigned index, TextRef title, TextRef value, bool marked = false, bool condensed = false);
     void select(unsigned index);
     // A context's keys over the screen's: inert keys muted, never accented; the screen's own drawings
     // on the cards (the DMM's function signs) hidden. release(): the screen's cards as last set.
@@ -63,22 +63,35 @@ public:
     lv_obj_t *value(unsigned index) const { return index < Count ? values_[index] : nullptr; }
 
 private:
-    static constexpr unsigned TitleBytes = 24, ValueBytes = 40, Decorations = 4;
-    struct Card { char title[TitleBytes] = "", value[ValueBytes] = ""; bool marked = false, condensed = false; };
+    static constexpr unsigned TitleBytes = 32, ValueBytes = 48, Decorations = 4;
+    // A localized text is kept as its TextId (any language, every version); a run-time one as a copy.
+    struct Card {
+        TextId titleId = TextId::Count, valueId = TextId::Count;
+        char title[TitleBytes] = "", value[ValueBytes] = "";
+        bool marked = false, condensed = false;
+        TextRef titleText() const { return titleId != TextId::Count ? TextRef(titleId) : TextRef(title); }
+        TextRef valueText() const { return valueId != TextId::Count ? TextRef(valueId) : TextRef(value); }
+    };
     static void resized(lv_event_t *event);
-    void show(unsigned index, const char *title, const char *value); // Texts on the labels.
+    void show(unsigned index, TextRef title, TextRef value); // Texts on the labels, fitted.
     void paint();                         // Borders and colours of the layer on show.
     void decorations(bool visible);       // The screen's own children of the cards.
     void arrange();
-    void fit(unsigned index); // The title's and the value's face: 12, or condensed 11 when 12 does not fit (or Card::condensed).
+    void fit(unsigned index); // The title's and the value's version and face: 12, or condensed 11 when 12 does not fit (or Card::condensed).
     lv_obj_t *root_ = nullptr;
     lv_obj_t *cards_[Count]{}, *titles_[Count]{}, *values_[Count]{};
     unsigned selected_ = Count, screenSelected_ = Count;
     Card screen_[Count];                  // The screen's cards, as last set (shown when no context is).
+    // The localized texts on show (Count: a run-time text, kept by its label).
+    TextId shownIds_[Count][2] = {{TextId::Count, TextId::Count}, {TextId::Count, TextId::Count},
+                                  {TextId::Count, TextId::Count}, {TextId::Count, TextId::Count}};
     bool live_[Count]{true, true, true, true}, context_ = false;
     lv_obj_t *hidden_[Count][Decorations]{}; // What context() hid, shown again by release().
     bool selectedText_ = false, customFont_ = false; // The selected card's text in foreground_; text() font in force.
     int widths_[Count]{};
+    int heights_[Count]{}; // Each value's box as arranged (fit() measures against it).
+    // The faces the theme or Card text set; fit() may draw a text smaller, and arranges by these.
+    const lv_font_t *titleFace_ = nullptr, *valueFace_ = nullptr;
     Tint tints_[Count]{};
     bool bottom_ = false;
     uint32_t fills_[Count]{};

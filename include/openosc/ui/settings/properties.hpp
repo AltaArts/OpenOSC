@@ -26,7 +26,7 @@ public:
     const char *title() const override { return menu_.title(); }
     unsigned count() const override { return menu_.count(); }
     PropertyKind kind(unsigned row) const override;
-    void name(unsigned row, char *output, size_t capacity) const override;
+    TextId nameId(unsigned row) const override;
     void value(unsigned row, char *output, size_t capacity) const override;
     unsigned options(unsigned row) const override;
     unsigned option(unsigned row) const override;

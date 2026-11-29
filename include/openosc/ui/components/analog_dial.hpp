@@ -1,4 +1,5 @@
 #pragma once
+#include "openosc/i18n/text.hpp"
 #include "lvgl.h"
 #include "openosc/measurement/dmm/bar.hpp"
 #include "openosc/ui/components/meter_style.hpp"
@@ -54,7 +55,7 @@ public:
     const NeedleMotion &motion() const { return motion_; }
     State state() const { return state_; }
     // The caption at the bottom left (OL, NO VALUE, STALE..., else HOLD) and whether it is in the alert colour.
-    const char *caption() const { return *caption_ ? caption_ : held_ ? "HOLD" : ""; }
+    const char *caption() const { return !caption_ ? tr(TextId::NoData) : *caption_ ? caption_ : held_ ? "HOLD" : ""; }
     bool captionAlert() const { return alert_ || held_; }
     bool negative() const { return negative_; }
     // The needle's angle (degrees clockwise from vertical) at a scale fraction.
@@ -74,7 +75,7 @@ private:
     NeedleMotion motion_;
     MeterLook look_{};
     State state_ = State::NoData;
-    const char *caption_ = "NO DATA"; // MeterText::caption and ::alert of the reading's status.
+    const char *caption_ = nullptr; // MeterText::caption and ::alert of the reading's status (null: no data yet).
     bool alert_ = false;
     bool negative_ = false, held_ = false;
     float drawn_ = 0;     // The position last painted.

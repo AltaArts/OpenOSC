@@ -6,165 +6,166 @@ namespace {
 using Page = SettingsPage;
 using Action = SettingsAction;
 constexpr SettingsEntry root[] = {
-    {"Display", Action::None, Page::Display},
-    {"Files & USB", Action::None, Page::Files},
-    {"Device", Action::None, Page::Device},
+    {TextId::SettingsDisplay, Action::None, Page::Display},
+    {TextId::SettingsFilesAndUsb, Action::None, Page::Files},
+    {TextId::SettingsDevice, Action::None, Page::Device},
 #if defined(__arm__)
-    {"Wireless Module", Action::Companion},
+    {TextId::SettingsWirelessModule, Action::Companion},
 #endif
-    {"Back", Action::Back},
+    // Each language names this row in itself and in English ("Язык / Language"): found whatever is in force.
+    {TextId::SettingsLanguage, Action::Language},
+    {TextId::Back, Action::Back},
 };
 constexpr SettingsEntry display[] = {
-    {"Brightness", Action::Brightness},
-    {"Top bar counter", Action::ShowFps},
-    {"Battery", Action::BatteryDisplay},
-    {"Clock indicator", Action::ClockIndicator}, // The Scope top bar's L/M/H run profile glyph (GitHub #47).
-    {"Pan direction", Action::PanDirection},
-    {"Left key in menus", Action::MenuLeftKey},
-    {"Swap CH1/CH2", Action::SwapChannels}, // The Scope view's channel labels, colours and slots (plot::ChannelView).
-    {"Scope shortcuts", Action::None, Page::ScopeKeys},
-    {"Generator layout", Action::GeneratorLayout},
-    {"Tooltips", Action::None, Page::Tooltips},
-    {"Menu contrast", Action::MenuContrast}, // Menus black with white text (GitHub #44), next to the theme.
-    {"Appearance", Action::None, Page::Appearance},
-    {"Reading digits size", Action::MeterReadingSize},
-    {"Back", Action::Back},
+    {TextId::SettingsBrightness, Action::Brightness},
+    {TextId::SettingsTopBarCounter, Action::ShowFps},
+    {TextId::SettingsBattery, Action::BatteryDisplay},
+    {TextId::SettingsClockIndicator, Action::ClockIndicator}, // The Scope top bar's L/M/H run profile glyph (GitHub #47).
+    {TextId::SettingsPanDirection, Action::PanDirection},
+    {TextId::SettingsLeftKeyInMenus, Action::MenuLeftKey},
+    {TextId::SettingsSwapCh1Ch2, Action::SwapChannels}, // The Scope view's channel labels, colours and slots (plot::ChannelView).
+    {TextId::SettingsScopeShortcuts, Action::None, Page::ScopeKeys},
+    {TextId::SettingsGeneratorLayout, Action::GeneratorLayout},
+    {TextId::SettingsTooltips, Action::None, Page::Tooltips},
+    {TextId::SettingsMenuContrast, Action::MenuContrast}, // Menus black with white text (GitHub #44), next to the theme.
+    {TextId::SettingsAppearance, Action::None, Page::Appearance},
+    {TextId::SettingsReadingDigitsSize, Action::MeterReadingSize},
+    {TextId::Back, Action::Back},
 };
 // AUTO and the F2/F4 holds on the Scope waveform screen (ScopeKeys, issue #96).
 constexpr SettingsEntry scopeKeys[] = {
-    {"AUTO key", Action::AutoKey},
-    {"F2 hold", Action::ResetHold},
-    {"F4 hold", Action::ShortcutHold},
-    {"Back", Action::Back},
+    {TextId::SettingsAutoKey, Action::AutoKey},
+    {TextId::SettingsF2Hold, Action::ResetHold},
+    {TextId::SettingsF4Hold, Action::ShortcutHold},
+    {TextId::Back, Action::Back},
 };
 // The transient notices each kind of Tooltip shows (GitHub #108); critical ones always show.
 constexpr SettingsEntry tooltips[] = {
-    {"Usage tips", Action::TooltipUsage},
-    {"Action unavailable", Action::TooltipUnavailable},
-    {"Progress", Action::TooltipProgress},
-    {"Completions", Action::TooltipDone},
-    {"Advisory warnings", Action::TooltipAdvisory},
-    {"Critical alerts", Action::TooltipCritical},
-    {"Back", Action::Back},
+    {TextId::SettingsUsageTips, Action::TooltipUsage},
+    {TextId::SettingsActionUnavailable, Action::TooltipUnavailable},
+    {TextId::SettingsProgress, Action::TooltipProgress},
+    {TextId::SettingsCompletions, Action::TooltipDone},
+    {TextId::SettingsAdvisoryWarnings, Action::TooltipAdvisory},
+    {TextId::SettingsCriticalAlerts, Action::TooltipCritical},
+    {TextId::Back, Action::Back},
 };
 constexpr SettingsEntry appearance[] = {
-    {"Reload theme JSON", Action::ReloadTheme},
-    {"Use built-in theme", Action::BuiltinTheme},
-    {"Back", Action::Back},
+    {TextId::SettingsReloadThemeJson, Action::ReloadTheme},
+    {TextId::SettingsUseBuiltInTheme, Action::BuiltinTheme},
+    {TextId::Back, Action::Back},
 };
 constexpr SettingsEntry files[] = {
-    {"Reload settings JSON", Action::ReloadPreferences},
-    {"Recovery / USB files", Action::Recovery},
-    {"USB controller", Action::UsbController},
-    {"USB Remote", Action::UsbRemote},
-    {"Screenshots",Action::Images},
-    {"Clear screenshots",Action::ClearImages},
-    {"Waveforms",Action::Captures},         // The Analyze exports in /openosc/CAPTURES (GitHub #186).
-    {"Clear waveforms",Action::ClearCaptures},
-    {"Back", Action::Back},
+    {TextId::SettingsReloadSettingsJson, Action::ReloadPreferences},
+    {TextId::SettingsRecoveryUsbFiles, Action::Recovery},
+    {TextId::SettingsUsbController, Action::UsbController},
+    {TextId::SettingsUsbRemote, Action::UsbRemote},
+    {TextId::SettingsScreenshots, Action::Images},
+    {TextId::SettingsClearScreenshots, Action::ClearImages},
+    {TextId::SettingsWaveforms, Action::Captures},         // The Analyze exports in /openosc/CAPTURES (GitHub #186).
+    {TextId::SettingsClearWaveforms, Action::ClearCaptures},
+    {TextId::Back, Action::Back},
 };
 constexpr SettingsEntry device[] = {
-    {"About", Action::About, Page::About},
-    {"Storage", Action::Storage, Page::Storage},
-    {"Performance", Action::None, Page::Performance},
-    {"Power", Action::None, Page::Power},
-    {"Restore settings",Action::RestoreSettings},
-    {"Scope calibration",Action::None,Page::Calibration},
-    {"Back", Action::Back},
+    {TextId::SettingsAbout, Action::About, Page::About},
+    {TextId::SettingsStorage, Action::Storage, Page::Storage},
+    {TextId::SettingsPerformance, Action::None, Page::Performance},
+    {TextId::SettingsPower, Action::None, Page::Power},
+    {TextId::SettingsRestoreSettings, Action::RestoreSettings},
+    {TextId::SettingsScopeCalibration, Action::None,Page::Calibration},
+    {TextId::Back, Action::Back},
 };
 constexpr SettingsEntry performance[] = {
-    {"Run mode", Action::RunProfile},
-    {"Record memory", Action::BufferSize}, // Total points of the enabled channels.
-    {"Restart device", Action::Restart},
-    {"Back", Action::Back},
+    {TextId::SettingsRunMode, Action::RunProfile},
+    {TextId::SettingsRecordMemory, Action::BufferSize}, // Total points of the enabled channels.
+    {TextId::SettingsRestartDevice, Action::Restart},
+    {TextId::Back, Action::Back},
 };
 // The interleave choice sits next to the run mode it uses.
 constexpr SettingsEntry selectablePerformance[] = {
-    {"Run mode", Action::RunProfile},
-    {"Interleave CH1", Action::Interleave},
-    {"Record memory", Action::BufferSize},
-    {"Restart device", Action::Restart},
-    {"Back", Action::Back},
+    {TextId::SettingsRunMode, Action::RunProfile},
+    {TextId::SettingsInterleaveCh1, Action::Interleave},
+    {TextId::SettingsRecordMemory, Action::BufferSize},
+    {TextId::SettingsRestartDevice, Action::Restart},
+    {TextId::Back, Action::Back},
 };
 constexpr SettingsEntry power[] = {
-    {"Backlight timeout",Action::BacklightTimeout},
-    {"Idle backlight",Action::BacklightIdleLevel},
-    {"Auto power off",Action::PowerOffTimeout},
-    {"Wake on measurement",Action::MeasurementWake}, // GitHub #169: DMM changes, Scope triggers.
-    {"Power-off hold",Action::HoldTime},
-    {"Generator at startup",Action::GeneratorStartup},
-    {"Battery gain",Action::BatteryGain},     // The battery display trim (GitHub #107).
-    {"Battery offset",Action::BatteryOffset},
-    {"Back",Action::Back},
+    {TextId::SettingsBacklightTimeout, Action::BacklightTimeout},
+    {TextId::SettingsIdleBacklight, Action::BacklightIdleLevel},
+    {TextId::SettingsAutoPowerOff, Action::PowerOffTimeout},
+    {TextId::SettingsWakeOnMeasurement, Action::MeasurementWake}, // GitHub #169: DMM changes, Scope triggers.
+    {TextId::SettingsPowerOffHold, Action::HoldTime},
+    {TextId::SettingsGeneratorAtStartup, Action::GeneratorStartup},
+    {TextId::SettingsBatteryGain, Action::BatteryGain},     // The battery display trim (GitHub #107).
+    {TextId::SettingsBatteryOffset, Action::BatteryOffset},
+    {TextId::Back, Action::Back},
 };
 constexpr SettingsEntry calibration[] = {
-    {"Hardware zero (PWM)",Action::CalibrateHardwareZero},
-    {"Software zero",Action::CalibrateZero},
-    {"Gain",Action::None,Page::Gain},
-    {"Interleave offset",Action::CalibrateInterleave}, // The ZT703S's, per clock (the ZT706S page has its own).
-    {"Interleave gain & timing",Action::CalibrateInterleaveMatch},
-    {"Reload calibration JSON",Action::ReloadZero},
-    {"Use factory zero",Action::FactoryZero},
-    {"Back",Action::Back},
+    {TextId::SettingsHardwareZeroPwm, Action::CalibrateHardwareZero},
+    {TextId::SettingsSoftwareZero, Action::CalibrateZero},
+    {TextId::SettingsGain, Action::None,Page::Gain},
+    {TextId::SettingsInterleaveOffset, Action::CalibrateInterleave}, // The ZT703S's, per clock (the ZT706S page has its own).
+    {TextId::SettingsInterleaveGainAndTiming, Action::CalibrateInterleaveMatch},
+    {TextId::SettingsReloadCalibrationJson, Action::ReloadZero},
+    {TextId::SettingsUseFactoryZero, Action::FactoryZero},
+    {TextId::Back, Action::Back},
 };
 // The ZT706S's (interleaved CH1): the same page with its service offset.
 constexpr SettingsEntry interleaveCalibration[] = {
-    {"Hardware zero (PWM)",Action::CalibrateHardwareZero},
-    {"Software zero",Action::CalibrateZero},
-    {"Gain",Action::None,Page::Gain},
-    {"Interleave offset",Action::None,Page::Interleave},
-    {"Reload calibration JSON",Action::ReloadZero},
-    {"Use factory zero",Action::FactoryZero},
-    {"Back",Action::Back},
+    {TextId::SettingsHardwareZeroPwm, Action::CalibrateHardwareZero},
+    {TextId::SettingsSoftwareZero, Action::CalibrateZero},
+    {TextId::SettingsGain, Action::None,Page::Gain},
+    {TextId::SettingsInterleaveOffset, Action::None,Page::Interleave},
+    {TextId::SettingsReloadCalibrationJson, Action::ReloadZero},
+    {TextId::SettingsUseFactoryZero, Action::FactoryZero},
+    {TextId::Back, Action::Back},
 };
 constexpr SettingsEntry gain[] = {
-    {"Channel",Action::GainChannel},
-    {"V/div",Action::GainRange},
-    {"Reference at tip",Action::GainReference},
-    {"Reference step",Action::GainReferenceStep},
-    {"Probe",Action::GainProbe},
-    {"Expected span",Action::GainSpan},
-    {"Gain in force",Action::GainInForce},
-    {"Start measurement",Action::CalibrateGain},
-    {"Factory gain",Action::GainFactory},       // GitHub #80: each channel's scale from the factory record.
-    {"Match to other channel",Action::MatchGain}, // The Channel above to the other one, on one source.
-    {"Use factory gain",Action::FactoryGain},
-    {"Back",Action::Back},
+    {TextId::SettingsChannel, Action::GainChannel},
+    {TextId::SettingsVDiv, Action::GainRange},
+    {TextId::SettingsReferenceAtTip, Action::GainReference},
+    {TextId::SettingsReferenceStep, Action::GainReferenceStep},
+    {TextId::SettingsProbe, Action::GainProbe},
+    {TextId::SettingsExpectedSpan, Action::GainSpan},
+    {TextId::SettingsGainInForce, Action::GainInForce},
+    {TextId::SettingsStartMeasurement, Action::CalibrateGain},
+    {TextId::SettingsFactoryGain, Action::GainFactory},       // GitHub #80: each channel's scale from the factory record.
+    {TextId::SettingsMatchToOtherChannel, Action::MatchGain}, // The Channel above to the other one, on one source.
+    {TextId::SettingsUseFactoryGain, Action::FactoryGain},
+    {TextId::Back, Action::Back},
 };
 constexpr SettingsEntry interleave[] = {
-    {"Offset",Action::InterleaveOffset},
-    {"In force",Action::InterleaveInForce},
-    {"Saved",Action::InterleaveSaved},
-    {"Save",Action::SaveInterleave},
-    {"Cancel",Action::CancelInterleave},
-    {"Reset to factory",Action::ResetInterleave},
-    {"Back",Action::Back},
+    {TextId::SettingsOffset, Action::InterleaveOffset},
+    {TextId::SettingsInForce, Action::InterleaveInForce},
+    {TextId::SettingsSaved, Action::InterleaveSaved},
+    {TextId::SettingsSave, Action::SaveInterleave},
+    {TextId::Cancel, Action::CancelInterleave},
+    {TextId::SettingsResetToFactory, Action::ResetInterleave},
+    {TextId::Back, Action::Back},
 };
 template <size_t N>
-constexpr SettingsPageDefinition page(const char *title, const char *path, Page parent,
-                                      const SettingsEntry (&entries)[N]) {
+constexpr SettingsPageDefinition page(TextId title, Page parent, const SettingsEntry (&entries)[N]) {
     static_assert(N <= UINT8_MAX + 1U); // SettingsMenu stores one row index per page.
-    return {title, path, parent, entries, N};
+    return {title, parent, entries, N};
 }
 constexpr SettingsPageDefinition pages[] = {
-    page("SETTINGS", "Settings", Page::Root, root),
-    page("DISPLAY", "Settings / Display", Page::Root, display),
-    page("APPEARANCE", "Settings / Display / Appearance", Page::Display, appearance),
-    page("FILES & USB", "Settings / Files & USB", Page::Root, files),
-    page("DEVICE", "Settings / Device", Page::Root, device),
-    {"ABOUT", "Settings / Device / About", Page::Device, nullptr, 0},
-    {"STORAGE", "Settings / Device / Storage", Page::Device, nullptr, 0},
+    page(TextId::PageSettings, Page::Root, root),
+    page(TextId::PageDisplay, Page::Root, display),
+    page(TextId::PageAppearance, Page::Display, appearance),
+    page(TextId::PageFilesAndUsb, Page::Root, files),
+    page(TextId::PageDevice, Page::Root, device),
+    {TextId::PageAbout, Page::Device, nullptr, 0},
+    {TextId::PageStorage, Page::Device, nullptr, 0},
     board::Current::Features.interleaveControl()
-        ? page("PERFORMANCE", "Settings / Device / Performance", Page::Device, selectablePerformance)
-        : page("PERFORMANCE", "Settings / Device / Performance", Page::Device, performance),
-    page("POWER", "Settings / Device / Power", Page::Device, power),
+        ? page(TextId::PagePerformance, Page::Device, selectablePerformance)
+        : page(TextId::PagePerformance, Page::Device, performance),
+    page(TextId::PagePower, Page::Device, power),
     board::Current::Features.adcInterleave
-        ? page("SCOPE CALIBRATION","Settings / Device / Scope calibration",Page::Device,interleaveCalibration)
-        : page("SCOPE CALIBRATION","Settings / Device / Scope calibration",Page::Device,calibration),
-    page("GAIN","Settings / Device / Scope calibration / Gain",Page::Calibration,gain),
-    page("INTERLEAVE OFFSET","Settings / Device / Scope calibration / Interleave",Page::Calibration,interleave),
-    page("SCOPE SHORTCUTS", "Settings / Display / Scope shortcuts", Page::Display, scopeKeys),
-    page("TOOLTIPS", "Settings / Display / Tooltips", Page::Display, tooltips),
+        ? page(TextId::PageScopeCalibration, Page::Device,interleaveCalibration)
+        : page(TextId::PageScopeCalibration, Page::Device,calibration),
+    page(TextId::PageGain, Page::Calibration,gain),
+    page(TextId::PageInterleaveOffset, Page::Calibration,interleave),
+    page(TextId::PageScopeShortcuts, Page::Display, scopeKeys),
+    page(TextId::PageTooltips, Page::Display, tooltips),
 };
 static_assert(sizeof pages / sizeof *pages == unsigned(Page::Count));
 }

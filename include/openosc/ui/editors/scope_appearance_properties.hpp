@@ -23,7 +23,7 @@ public:
     unsigned index(Row row) const; // count() if not shown.
     void reset(Row row);           // Reset element / Reset all (Reset all keeps the scheme).
 
-    const char *title() const override { return "COLORS"; }
+    const char *title() const override { return tr(TextId::ColorsTitle); }
     unsigned count() const override;
     PropertyKind kind(unsigned index) const override;
     void name(unsigned index, char *output, size_t capacity) const override;

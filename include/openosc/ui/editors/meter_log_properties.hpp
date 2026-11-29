@@ -1,5 +1,6 @@
 #pragma once
 #include "openosc/measurement/dmm/log_settings.hpp"
+#include "openosc/data/session_log.hpp"
 #include "openosc/ui/editors/property_list.hpp"
 
 namespace openosc::ui {
@@ -19,11 +20,11 @@ public:
     MeterLogProperties(const dmm::LogSettings &settings, const State &state) : settings_(settings), state_(state) {}
     const dmm::LogSettings &settings() const { return settings_; }
     const State &state() const { return state_; }
-    const char *title() const override { return "SESSION LOG"; }
+    const char *title() const override { return tr(TextId::SessionLogTitle); }
     const char *notice() const override;
     unsigned count() const override { return Count; }
     PropertyKind kind(unsigned row) const override;
-    void name(unsigned row, char *output, size_t capacity) const override;
+    TextId nameId(unsigned row) const override;
     void value(unsigned row, char *output, size_t capacity) const override;
     unsigned options(unsigned row) const override;
     unsigned option(unsigned row) const override;
@@ -34,6 +35,8 @@ public:
     static void span(uint32_t seconds, char *output, size_t capacity);
     static void percent(uint32_t permille, char *output, size_t capacity);
     static void clock(uint64_t microseconds, char *output, size_t capacity);
+    static const char *endName(dmm::LogEnd end); // Why a saved session ended, in the language in force.
+    static const char *modeName(dmm::LogMode mode);
 
 private:
     dmm::LogSettings settings_;

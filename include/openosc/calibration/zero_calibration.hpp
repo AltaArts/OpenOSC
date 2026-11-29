@@ -1,5 +1,6 @@
 #pragma once
 #include "openosc/calibration/zero_procedure.hpp"
+#include "openosc/i18n/text.hpp"
 #include "openosc/calibration/zero_sampler.hpp"
 
 namespace openosc::calibration {
@@ -21,9 +22,9 @@ public:
     // Up to one sample in 2048 may be an isolated bus glitch; it never enters the zero.
     static constexpr uint32_t SamplesPerPoint=262144,SettleMs=ZeroSampler::SettleMs,OutlierDivisor=ZeroSampler::OutlierDivisor,TotalMs=180000;
     ZeroCalibration(ZeroStore &file,const ScopeCalibration &calibration) : file_(file),calibration_(calibration) {}
-    const char *title() const override { return "SOFTWARE ZERO"; }
-    const char *name() const override { return "Software zero"; }
-    const char *requirement() const override { return "Keep both Scope inputs disconnected"; }
+    const char *title() const override { return tr(TextId::SoftwareZeroTitle); }
+    const char *name() const override { return tr(TextId::SettingsSoftwareZero); }
+    const char *requirement() const override { return tr(TextId::SoftwareZeroRequirement); }
     bool available() const override;
     bool shadowed() const override;
     uint32_t durationMs() const override { return TotalMs; }

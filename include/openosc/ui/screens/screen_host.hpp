@@ -1,5 +1,6 @@
 #pragma once
 #include "openosc/ui/components/generator_preview.hpp"
+#include "openosc/ui/components/text_fit.hpp"
 #include "openosc/ui/components/parameter_bar.hpp"
 #include "openosc/ui/components/meter_summary.hpp"
 #include "openosc/ui/components/scope_footer.hpp"
@@ -19,7 +20,9 @@ namespace openosc::ui {
 enum class StatusTone : uint8_t { Neutral, Good, Warning, Alert };
 class ScreenHost {
 public:
-    void status(const char *text, StatusTone tone); // The coloured state pill, right of the battery.
+    // The coloured state pill, right of the battery: a localized state takes its shorter versions, then
+    // the condensed face, to stay within StatusBarLayout::MaximumStatus.
+    void status(TextRef text, StatusTone tone);
     void statusX(int x);
     int statusRight() const { return statusRight_; } // First pixel column right of the pill.
     void clear() { if (root_) lv_obj_delete(root_); }
@@ -49,6 +52,7 @@ public:
     void channelView(const plot::ChannelView &view) { channelView_ = view; waveform_.channelView(view); scopeFooter_.view(view); }
     const plot::ChannelView &channelView() const { return channelView_; }
     StatusTone tone_ = StatusTone(255);
+    TextId statusId_ = TextId::Count; // The pill's localized state (Count: a run-time text, kept by its label).
     Elements &elements() { return elements_; }
     ParameterBar &parameters() { return parameters_; }
     WaveformWidget &waveform() { return waveform_; }
@@ -77,11 +81,16 @@ public:
     const DecodeStrip &decodeStrip() const { return decodeStrip_; }
 
 private:
+    void fitStatus(lv_obj_t *pill, TextRef text);
     void placeStatus();
     void placeScope(); // The Scope's blocks at their spans for scopeOrder_.
     void placeGenerator(); // The generator's blocks at their spans for generatorOrder_.
     void paintScope(); // The Scope's colours from theme(): waveform, footer, chrome.
     lv_obj_t *root_ = nullptr, *chrome_ = nullptr, *meterPanel_ = nullptr;
+    // The pill's last fit: the face it chose (null: none since activate or build), the face it fits
+    // from and the language revision it was measured in.
+    const lv_font_t *statusFace_ = nullptr, *statusNominal_ = nullptr;
+    uint32_t statusRevision_ = 0;
     int statusX_ = StatusBarLayout::StatusX, statusWidth_ = 0, statusRight_ = 0;
     bool overlay_ = false, decoderShown_ = false;
     decoding::View decoderView_ = decoding::View::Table;

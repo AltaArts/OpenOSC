@@ -1,4 +1,5 @@
 #include "openosc/ui/images/browser.hpp"
+#include "openosc/i18n/text.hpp"
 #include "openosc/storage/layout.hpp"
 #include "openosc/ui/components/menu_row.hpp"
 #include <cstdio>
@@ -18,7 +19,7 @@ void ImageBrowserView::list(lv_obj_t *parent,const MenuPalette &palette,const Im
     auto *counter=text(parent,count,230,7,62);
     lv_obj_set_style_text_align(counter,LV_TEXT_ALIGN_RIGHT,0);
     if (!images.total) {
-        text(parent,images.empty,12,66,280);
+        text(parent,images.empty ? images.empty : tr(TextId::NoScreenshots),12,66,280);
         text(parent,images.location ? images.location : storage::Layout::Screenshots,12,92,280);
         return;
     }

@@ -333,7 +333,9 @@ Captured on a ZT703S running OpenOSC. The Bode screens replay a recorded twin-T 
 
 **Interface and files**
 
-- LVGL-based user interface (English only)
+- LVGL-based user interface in English, Simplified Chinese, Russian and Spanish. Choose it in
+  **Settings → Language**; it applies at once and is saved with the settings. Recovery stays in
+  English. [Translating OpenOSC](docs/TRANSLATING.md)
 - The Settings header shows the time since the firmware started (hours, minutes and seconds)
 - Rearrangeable screens: on the oscilloscope, choose the order of the waveform, the measurements
   and the soft-keys (**Analyze → Layout**); on the multimeter, the order of the reading, the
@@ -528,7 +530,7 @@ The STM32 dependencies are included in [`vendor/`](vendor):
 - FatFs (ChaN)
 - LVGL 9.6.0 (MIT)
 - ArduinoJson 6.21.5 (MIT)
-- IBM Plex Sans and Noto Sans Mono fonts (SIL OFL 1.1)
+- IBM Plex Sans, Noto Sans Mono and Noto Sans SC fonts (SIL OFL 1.1)
 
 Each component keeps its own license file. The optional ESP32-C3 companion includes [Arm CMSIS-DAP](src/esp32c3/main/swd/arm) and builds against ESP-IDF.
 

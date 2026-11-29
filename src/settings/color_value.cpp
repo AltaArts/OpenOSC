@@ -4,13 +4,14 @@
 namespace openosc {
 namespace {
 // The DMM's named colours, in their file order (indices and keys are stored in settings).
+using T = i18n::TextId;
 constexpr NamedColor swatches[ColorCatalog::Swatches] = {
-    {"White", "white", 0xf8fafc},   {"Silver", "silver", 0xcbd5e1}, {"Gray", "gray", 0x8b95a5},
-    {"Graphite", "graphite", 0x3a4352}, {"Black", "black", 0x000000}, {"Navy", "navy", 0x0b1220},
-    {"Amber", "amber", 0xffb238},   {"Orange", "orange", 0xff7a3d}, {"Yellow", "yellow", 0xfde047},
-    {"Red", "red", 0xf87171},       {"Green", "green", 0x4ade80},   {"Cyan", "cyan", 0x22d3ee},
-    {"Sky", "sky", 0x38bdf8},       {"Blue", "blue", 0x3b82f6},     {"Violet", "violet", 0xa78bfa},
-    {"Paper", "paper", 0xe9e3d3}};
+    {T::ColorWhite, "white", 0xf8fafc},   {T::ColorSilver, "silver", 0xcbd5e1}, {T::ColorGray, "gray", 0x8b95a5},
+    {T::ColorGraphite, "graphite", 0x3a4352}, {T::ColorBlack, "black", 0x000000}, {T::ColorNavy, "navy", 0x0b1220},
+    {T::ColorAmber, "amber", 0xffb238},   {T::ColorOrange, "orange", 0xff7a3d}, {T::ColorYellow, "yellow", 0xfde047},
+    {T::ColorRed, "red", 0xf87171},       {T::ColorGreen, "green", 0x4ade80},   {T::ColorCyan, "cyan", 0x22d3ee},
+    {T::ColorSky, "sky", 0x38bdf8},       {T::ColorBlue, "blue", 0x3b82f6},     {T::ColorViolet, "violet", 0xa78bfa},
+    {T::ColorPaper, "paper", 0xe9e3d3}};
 constexpr bool same(const char *a, const char *b) { return *a == *b && (!*a || same(a + 1, b + 1)); }
 // ColorCatalog::Named follows the table: a look built from it names the colours its keys say.
 static_assert(same(swatches[ColorCatalog::White].key, "white") && same(swatches[ColorCatalog::Silver].key, "silver") &&

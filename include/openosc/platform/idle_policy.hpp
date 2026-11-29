@@ -1,4 +1,5 @@
 #pragma once
+#include "openosc/i18n/text_id.hpp"
 #include <cstdint>
 
 namespace openosc {
@@ -16,7 +17,7 @@ struct IdleSettings {
     enum class Wake : uint8_t { Off, Meter, Scope, Both };
     static constexpr unsigned WakeCount=4;
     static constexpr const char *WakeKeys[WakeCount]={"off","dmm","scope","both"};
-    static constexpr const char *WakeNames[WakeCount]={"Off","DMM","Scope","Both"};
+    static constexpr i18n::TextId WakeNames[WakeCount]={i18n::TextId::Off,i18n::TextId::WakeMeter,i18n::TextId::WakeScope,i18n::TextId::WakeBoth};
     Wake wake=Wake::Off;
     bool meterWakes() const { return wake==Wake::Meter || wake==Wake::Both; }
     bool scopeWakes() const { return wake==Wake::Scope || wake==Wake::Both; }

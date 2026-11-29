@@ -1,4 +1,5 @@
 #include "openosc/application/controller.hpp"
+#include "openosc/i18n/text.hpp"
 #include "openosc/generator/capabilities.hpp"
 #include <cstdio>
 #include "openosc/platform/input.hpp"
@@ -60,11 +61,12 @@ void ApplicationController::commitTrigger(uint32_t now, bool level) {
     auto request = data_.scopeRequest();
     request.trigger = triggerEditor_.settings();
     if (request.same(data_.scopeRequest())) { if (level) triggerFollow_.forget(); } // Nothing to apply: set as it is.
-    else if (!applyEdited(request, now, level ? LevelIntent::Set : LevelIntent::Follow)) view_.notify(Tooltip::Unavailable, "Finish data transfer first", now);
+    else if (!applyEdited(request, now, level ? LevelIntent::Set : LevelIntent::Follow)) view_.notify(Tooltip::Unavailable, tr(TextId::MsgFinishDataTransferFirst), now);
     triggerEditor_.begin(data_.scopeRequest().trigger);
     view_.properties(triggerEditor_, navigator_);
 }
-void ApplicationController::triggerKeys(uint32_t keys, uint32_t now, bool fine) {
+// Its own frame, never panelKeys' (the dispatcher under every panel key).
+[[gnu::noinline]] void ApplicationController::triggerKeys(uint32_t keys, uint32_t now, bool fine) {
     auto request = data_.scopeRequest();
     request.trigger = triggerEditor_.settings();
     const auto bounds = triggerBounds(request);
@@ -91,7 +93,7 @@ void ApplicationController::triggerModeStep(uint32_t now) {
     plot::XyMode::constrain(view_.waveform().options(), request);
     const ScopeApply mode = data_.scopeHeld() ? ScopeApply::StageIfHeld
                           : request.trigger.mode == scope::TriggerMode::Single ? ScopeApply::Resume : ScopeApply::Configure;
-    if (!applyFollowing(request, now, mode)) { view_.notify(Tooltip::Unavailable, "Finish data transfer first", now); return; }
+    if (!applyFollowing(request, now, mode)) { view_.notify(Tooltip::Unavailable, tr(TextId::MsgFinishDataTransferFirst), now); return; }
     dataRefresh_ = true;
 }
 void ApplicationController::frequencyKeys(uint32_t keys, uint32_t now) {
@@ -111,7 +113,7 @@ void ApplicationController::frequencyPanelKeys(uint32_t keys, uint32_t now) {
         auto settings = data_.generator().settings();
         generator::Tuning::set(settings, frequencyEditor_.value());
         if (!applyGenerator(settings, now)) {
-            view_.notify(Tooltip::Unavailable, settings.arbitrary() ? "Unsupported sample rate" : "Unsupported output frequency", now);
+            view_.notify(Tooltip::Unavailable, settings.arbitrary() ? tr(TextId::MsgUnsupportedSampleRate) : tr(TextId::MsgUnsupportedOutputFrequency), now);
             return;
         }
         closePanel();

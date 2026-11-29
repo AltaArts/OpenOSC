@@ -1,5 +1,6 @@
 #include "openosc/ui/settings/view.hpp"
 #include "openosc/ui/components/property_rows.hpp"
+#include "openosc/ui/components/text_fit.hpp"
 #include <cstdio>
 #include <cstring>
 
@@ -11,22 +12,36 @@ lv_obj_t *SettingsView::text(const char *value, int x, int y, int width, unsigne
     return label;
 }
 void SettingsView::breadcrumb(const SettingsMenu &menu) {
-    auto *path = text(menu.path(), 10, 29, 282);
-    lv_obj_set_style_text_color(path, lv_color_hex(palette_.secondary), 0);
+    // The whole path where it fits, else its nearest parts after an ellipsis.
+    constexpr int Width = 282;
+    char path[160];
+    for (unsigned depth = menu.path(path, sizeof path); depth > 1 && TextFit::width(path, Elements::font(12)) > Width;)
+        depth = menu.path(path, sizeof path, depth - 1);
+    auto *label = text(path, 10, 29, Width);
+    lv_obj_set_style_text_color(label, lv_color_hex(palette_.secondary), 0);
 }
 int SettingsView::menu(const SettingsMenu &menu, const SettingsProperties &rows, const PropertyNavigator &navigator,
                        const char *persistence) {
     breadcrumb(menu);
     int firstY = 54;
-    const char *header = menu.page() == SettingsPage::Files ? persistence
-        : menu.page() == SettingsPage::Appearance ? (rows.preferences().useBuiltinTheme ? "Theme: Built-in" : "Theme: Custom JSON")
-        : menu.page() == SettingsPage::Performance ? "USB data only at 200 MHz, no restart"
-        : menu.page() == SettingsPage::Power ? "USB / active output inhibit auto off"
-        : menu.page() == SettingsPage::Calibration ? "Zero: ground inputs. Gain: DC reference"
-        : menu.page() == SettingsPage::Gain ? "Volts at the probe tip, ratio once"
-        : menu.page() == SettingsPage::Interleave ? "HIGH ADC offset, new CH1 records"
-        : menu.page() == SettingsPage::ScopeKeys ? "AUTO and F2/F4 holds on the Scope screen" : nullptr;
-    if (header) { text(header, 10, 46, 282); firstY = 68; }
+    const auto shown = menu.page();
+    const TextId id = shown == SettingsPage::Appearance ? (rows.preferences().useBuiltinTheme ? TextId::ThemeBuiltIn : TextId::ThemeCustom)
+        : shown == SettingsPage::Performance ? TextId::HeaderPerformance
+        : shown == SettingsPage::Power ? TextId::HeaderPower
+        : shown == SettingsPage::Calibration ? TextId::HeaderCalibration
+        : shown == SettingsPage::Gain ? TextId::HeaderGain
+        : shown == SettingsPage::Interleave ? TextId::HeaderInterleave
+        : shown == SettingsPage::ScopeKeys ? TextId::HeaderScopeKeys : TextId::Count;
+    const char *header = shown == SettingsPage::Files ? persistence : id != TextId::Count ? tr(id) : nullptr;
+    if (header) { // One line: the header's shorter version, then IBM Plex 11 condensed, then an ellipsis.
+        auto *label = text(header, 10, 46, 282);
+        const auto candidates = id != TextId::Count && shown != SettingsPage::Files ? TextCandidates::of(id) : TextCandidates::of(header);
+        const auto policy = TextPolicy::faces(Elements::font(12), Elements::font(11), true);
+        const auto choice = TextFit::choose(candidates, policy, 282, 17);
+        TextDiagnostics::report("Settings.header", candidates, policy, choice, 282, 17);
+        TextFit::apply(label, choice);
+        firstY = 68;
+    }
     // Four rows within the menu above the cards, also under a header line (68 + 4 x 24 = 164).
     const PropertyRows page{firstY, 24, 22, 4};
     if (menu.count() > page.visible) {

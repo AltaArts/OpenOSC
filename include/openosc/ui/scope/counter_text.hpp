@@ -1,5 +1,6 @@
 #pragma once
 #include "openosc/acquisition/counter_window.hpp"
+#include "openosc/i18n/text.hpp"
 #include "openosc/ui/scope/counter_estimate.hpp"
 #include "openosc/ui/scope/options.hpp"
 #include <algorithm>
@@ -49,14 +50,14 @@ public:
         const int finest = r.timed ? TimedStep : GateStep;
         if (!r.settled() || !count_ || r.quality == scope::CounterQuality::Unverified) {
             const double f = r.hertz * correction;
-            if (!(f > 0) || !std::isfinite(f)) { std::snprintf(out, size, "no signal"); return; }
+            if (!(f > 0) || !std::isfinite(f)) { i18n::copy(out, size, TextId::CounterNoSignal); return; }
             format(f, int(std::floor(std::log10(f))) - (UncertainDigits - 1), UncertainDigits, "?", out, size, finest);
             return;
         }
         double mean = 0;
         for (unsigned i = 0; i < count_; ++i) mean += values_[i];
         const double f = mean / count_ * correction;
-        if (!(f > 0) || !std::isfinite(f)) { std::snprintf(out, size, "no signal"); return; }
+        if (!(f > 0) || !std::isfinite(f)) { i18n::copy(out, size, TextId::CounterNoSignal); return; }
         const double scatter = (r.timed ? ScatterPpm * 1e-6 * f : std::max(FloorHz, ScatterPpm * 1e-6 * f)) / std::sqrt(double(count_));
         // The step's decade, kept until the scatter is 10% past either edge of (10^(e-1), 10^e].
         const int step = int(std::ceil(std::log10(scatter) - 1e-9));

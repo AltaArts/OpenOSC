@@ -1,4 +1,5 @@
 #include "openosc/ui/settings/calibration_rows.hpp"
+#include "openosc/i18n/text.hpp"
 #include "openosc/ui/scope/format.hpp"
 #include "openosc/acquisition/ranges.hpp"
 #include "openosc/calibration/interleave_profile.hpp"
@@ -13,7 +14,7 @@ constexpr int32_t InterleaveLimitTenths = int32_t(calibration::InterleaveProfile
 void codes(double value, char *output, size_t capacity) { // "-0.3 codes"
     char number[16];
     Decimal::fixed(value, 1, number, sizeof number);
-    std::snprintf(output, capacity, "%s codes", number);
+    i18n::format<TextId::AdcCodes>(output, capacity, number);
 }
 }
 bool CalibrationRows::handles(SettingsAction action) {
@@ -51,24 +52,25 @@ void CalibrationRows::value(SettingsAction action, char *output, size_t capacity
     case Action::GainChannel: case Action::GainRange: case Action::GainReferenceStep: optionName(action, option(action), output, capacity); break;
     case Action::GainReference: plot::Format::exactMillivolts(draft_.referenceMillivolts, output, capacity); break;
     case Action::GainProbe:
-        std::snprintf(output, capacity, "%lu:%lu (input CH%u)", (unsigned long)status_.probeNumerator,
-                      (unsigned long)status_.probeDenominator, draft_.channel + 1);
+        i18n::format<TextId::GainProbeRatio>(output, capacity, i18n::Integer(long(status_.probeNumerator)),
+                                             i18n::Integer(long(status_.probeDenominator)), i18n::Integer(long(draft_.channel + 1)));
         break;
     case Action::GainSpan:
-        if (!status_.spanKnown) { std::snprintf(output, capacity, "No factory scale"); break; }
-        std::snprintf(output, capacity, "%ld codes%s", std::lround(status_.span),
-                      std::abs(status_.span) < 40 ? " (under 40)" : std::abs(status_.span) > 110 ? " (over 110)" : "");
+        if (!status_.spanKnown) { i18n::copy(output, capacity, TextId::GainNoFactoryScale); break; }
+        if (std::abs(status_.span) < 40) i18n::format<TextId::GainSpanCodesUnder>(output, capacity, i18n::Integer(std::lround(status_.span)));
+        else if (std::abs(status_.span) > 110) i18n::format<TextId::GainSpanCodesOver>(output, capacity, i18n::Integer(std::lround(status_.span)));
+        else i18n::format<TextId::AdcCodes>(output, capacity, i18n::Integer(std::lround(status_.span)));
         break;
     case Action::GainInForce:
         Decimal::fixed(status_.gainInForce, 4, number, sizeof number);
         std::snprintf(output, capacity, "x%s", number);
         break;
     case Action::GainFactory: { // "x1.23 / x1.20": the record's words (GitHub #80), 1 % steps.
-        char gains[2][12];
+        char gains[2][24];
         for (unsigned c = 0; c < 2; ++c) {
             const unsigned hundredths = status_.factoryGainHundredths[c];
             if (hundredths) std::snprintf(gains[c], sizeof gains[c], "x%u.%02u", hundredths / 100, hundredths % 100);
-            else std::snprintf(gains[c], sizeof gains[c], "none");
+            else i18n::copy(gains[c], sizeof gains[c], TextId::GainNone);
         }
         std::snprintf(output, capacity, "%s / %s", gains[0], gains[1]);
         break;
@@ -77,7 +79,7 @@ void CalibrationRows::value(SettingsAction action, char *output, size_t capacity
     case Action::InterleaveInForce: codes(status_.interleaveInForce, output, capacity); break;
     case Action::InterleaveSaved:
         if (status_.interleaveSavedEnabled) codes(status_.interleaveSaved, output, capacity);
-        else std::snprintf(output, capacity, "Factory");
+        else i18n::copy(output, capacity, TextId::Factory);
         break;
     default: if (capacity) *output = 0; break;
     }

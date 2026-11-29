@@ -1,5 +1,6 @@
 #pragma once
 #include "openosc/measurement/dmm/display_prefix.hpp"
+#include "openosc/i18n/text.hpp"
 #include "openosc/measurement/dmm/result.hpp"
 #include <cstdio>
 #include <cstdlib>
@@ -14,11 +15,11 @@ struct MeterText {
     static const char *caption(DataStatus status) {
         switch (status) {
         case DataStatus::Ok: return "";
-        case DataStatus::Overload: return "OL";
-        case DataStatus::Stale: return "STALE";
-        case DataStatus::NoData: return "NO DATA";
-        case DataStatus::NoReading: return "NO VALUE";
-        default: return "INVALID";
+        case DataStatus::Overload: return "OL"; // The meter's own overload annunciator, in every language.
+        case DataStatus::Stale: return tr(TextId::MeterStale);
+        case DataStatus::NoData: return tr(TextId::NoData);
+        case DataStatus::NoReading: return tr(TextId::MeterNoValue);
+        default: return tr(TextId::MeterInvalid);
         }
     }
     // The state in the alert colour: an overload or a reading this firmware cannot read. The link's
@@ -114,17 +115,17 @@ struct MeterText {
         return true;
     }
     static const char *function(const dmm::Result &result) {
-        if (result.primary.quantity == Quantity::Temperature) return "Temperature";
+        if (result.primary.quantity == Quantity::Temperature) return tr(TextId::Temperature);
         const bool current = result.primary.quantity == Quantity::Current;
         switch (result.kind) {
-        case dmm::Kind::Dc: return current ? "DC current" : "DC voltage";
-        case dmm::Kind::Ac: return current ? "AC current" : "AC voltage";
-        case dmm::Kind::Resistance: return "Resistance";
-        case dmm::Kind::Capacitance: return "Capacitance";
-        case dmm::Kind::Diode: return "Diode";
-        case dmm::Kind::DiodeWithBeeper: return "Diode + Beep"; // Both factory annunciators (docs/DMM_DIODE_BEEPER.md).
-        case dmm::Kind::Continuity: return "Continuity";
-        default: return "Measurement";
+        case dmm::Kind::Dc: return tr(current ? TextId::FunctionCurrentDc : TextId::FunctionVoltageDc);
+        case dmm::Kind::Ac: return tr(current ? TextId::FunctionCurrentAc : TextId::FunctionVoltageAc);
+        case dmm::Kind::Resistance: return tr(TextId::FunctionResistance);
+        case dmm::Kind::Capacitance: return tr(TextId::FunctionCapacitance);
+        case dmm::Kind::Diode: return tr(TextId::FunctionDiode);
+        case dmm::Kind::DiodeWithBeeper: return tr(TextId::FunctionDiodeBeep); // Both factory annunciators (docs/DMM_DIODE_BEEPER.md).
+        case dmm::Kind::Continuity: return tr(TextId::FunctionContinuity);
+        default: return tr(TextId::MeterMeasurement);
         }
     }
 };

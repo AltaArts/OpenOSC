@@ -1,4 +1,5 @@
 #include "openosc/data/file_catalog.hpp"
+#include "openosc/i18n/text.hpp"
 #include <cstdio>
 #include <cstring>
 
@@ -11,7 +12,7 @@ bool FileCatalog::listable(const FILINFO &info) const {
 bool FileCatalog::scan(unsigned first) {
     count_ = visible_ = 0; first_ = first; listed_ = false;
     for (auto &entry : entries_) entry = {};
-    if (!fs_.mounted()) return fail("Storage not available");
+    if (!fs_.mounted()) return fail(tr(TextId::MsgStorageNotAvailable));
     DIR directory{};
     auto result = f_opendir(&directory, profile_.directory);
     if (result == FR_NO_PATH) { listed_ = true; return true; } // Not made yet: nothing saved.
@@ -55,7 +56,7 @@ bool FileCatalog::path(char *output, size_t capacity) const {
 }
 bool FileCatalog::eraseSelected() {
     char target[PathBytes];
-    if (!fs_.mounted()) return fail("Storage not available");
+    if (!fs_.mounted()) return fail(tr(TextId::MsgStorageNotAvailable));
     if (clearing_ || !path(target, sizeof target)) return false;
     if (inUse()) return fail(profile_.messages.inUse); // MMEM:DATA? reads one.
     // Still the plain file that was listed: a name that became a directory is never removed.

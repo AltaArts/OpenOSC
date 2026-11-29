@@ -1,0 +1,178 @@
+// Every Settings page in every language, drawn by the real views (ui::SettingsView, MenuRow,
+// PropertyRows) with the firmware's fonts, page by page of rows, and the Language list open:
+// - no setting, value or title is cut (TextDiagnostics: no critical overflow, no clipped label);
+// - every visible label stays inside the 320x240 screen and its parent;
+// - names that end in an ellipsis are listed (allowed for names, never for values).
+// With OPENOSC_SCREENSHOTS=<directory>, every page is also written there as settings-<code>-<n>.bmp.
+#include "openosc/i18n/text.hpp"
+#include "openosc/platform/input.hpp"
+#include "openosc/settings/preferences.hpp"
+#include "openosc/ui/components/menu_palette.hpp"
+#include "openosc/ui/components/text_fit.hpp"
+#include "openosc/ui/editors/property_navigator.hpp"
+#include "openosc/ui/settings/menu.hpp"
+#include "openosc/ui/settings/properties.hpp"
+#include "openosc/ui/settings/view.hpp"
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <string>
+#include <unity.h>
+
+using namespace openosc;
+
+namespace {
+lv_display_t *display;
+uint16_t pixels[320 * 240];
+lv_obj_t *menu;
+unsigned shots = 0, clipped = 0, ellipses = 0;
+std::string failures;
+
+void flush(lv_display_t *d, const lv_area_t *area, uint8_t *data) {
+    const auto *source = reinterpret_cast<const uint16_t *>(data);
+    for (int y = area->y1; y <= area->y2; ++y)
+        for (int x = area->x1; x <= area->x2; ++x) pixels[y * 320 + x] = *source++;
+    lv_display_flush_ready(d);
+}
+void bmp(const std::string &path) { // 24-bit BMP, bottom-up rows.
+    auto *file = std::fopen(path.c_str(), "wb");
+    if (!file) return;
+    const uint32_t row = 320 * 3, size = 54 + row * 240;
+    const uint8_t header[54] = {'B', 'M', uint8_t(size), uint8_t(size >> 8), uint8_t(size >> 16), 0, 0, 0, 0, 0, 54, 0, 0, 0,
+                                40, 0, 0, 0, 0x40, 1, 0, 0, 240, 0, 0, 0, 1, 0, 24, 0};
+    std::fwrite(header, 1, sizeof header, file);
+    for (int y = 239; y >= 0; --y)
+        for (int x = 0; x < 320; ++x) {
+            const uint16_t p = pixels[y * 320 + x];
+            const uint8_t bgr[3] = {uint8_t((p & 0x1F) << 3), uint8_t(((p >> 5) & 0x3F) << 2), uint8_t((p >> 11) << 3)};
+            std::fwrite(bgr, 1, 3, file);
+        }
+    std::fclose(file);
+}
+bool visible(lv_obj_t *o) {
+    for (; o; o = lv_obj_get_parent(o)) if (lv_obj_is_hidden(o)) return false;
+    return true;
+}
+void labels(lv_obj_t *object, const char *where) {
+    if (!visible(object)) return;
+    if (lv_obj_check_type(object, &lv_label_class)) {
+        const char *text = lv_label_get_text(object);
+        lv_area_t area, parent;
+        lv_obj_get_coords(object, &area);
+        lv_obj_get_coords(lv_obj_get_parent(object), &parent);
+        const auto *font = lv_obj_get_style_text_font(object, LV_PART_MAIN);
+        const bool wraps = lv_label_get_long_mode(object) == LV_LABEL_LONG_MODE_WRAP;
+        const int w = lv_obj_get_content_width(object), h = lv_obj_get_content_height(object);
+        const auto size = ui::TextFit::measure(text, font, wraps ? w : LV_COORD_MAX);
+        const bool dots = lv_label_get_long_mode(object) == LV_LABEL_LONG_MODE_DOTS;
+        if (text && *text && lv_obj_get_style_width(object, LV_PART_MAIN) != LV_SIZE_CONTENT && (size.x > w || (wraps && size.y > h))) {
+            if (dots) ++ellipses;
+            else { ++clipped; failures += std::string(where) + ": clipped \"" + text + "\"\n"; }
+        }
+        if (area.x1 < 0 || area.y1 < 0 || area.x2 >= 320 || area.y2 >= 240 ||
+            (!lv_obj_is_overflow_visible(lv_obj_get_parent(object)) &&
+             (area.x1 < parent.x1 || area.y1 < parent.y1 || area.x2 > parent.x2 || area.y2 > parent.y2))) {
+            ++clipped;
+            failures += std::string(where) + ": outside \"" + (text ? text : "") + "\"\n";
+        }
+    }
+    for (unsigned i = 0; i < lv_obj_get_child_count(object); ++i) labels(lv_obj_get_child(object, int32_t(i)), where);
+}
+void shot(const char *where) {
+    lv_obj_invalidate(lv_screen_active());
+    lv_refr_now(display);
+    labels(lv_screen_active(), where);
+    ++shots;
+    if (const char *directory = std::getenv("OPENOSC_SCREENSHOTS"))
+        bmp(std::string(directory) + "/settings-" + i18n::code(i18n::language()) + "-" + std::to_string(shots) + ".bmp");
+}
+void page(ui::SettingsMenu &settings, const Preferences &prefs, const ui::MenuPalette &palette) {
+    char where[96];
+    for (unsigned row = 0; row < settings.count() || (!settings.count() && row == 0); row += 4) {
+        lv_obj_clean(menu);
+        ui::PropertyNavigator navigator;
+        navigator.reset(row);
+        const ui::SettingsProperties rows(settings, prefs, prefs.scope.runMode);
+        if (settings.information()) ui::SettingsView(menu, palette).information(settings, {0x852018, 16u << 20, 12000u << 10, true});
+        else ui::SettingsView(menu, palette).menu(settings, rows, navigator, tr(TextId::MsgSavedAtPowerOff));
+        std::snprintf(where, sizeof where, "%s %s row %u", i18n::code(i18n::language()), settings.title(), row);
+        shot(where);
+        if (settings.information()) break;
+    }
+}
+void walk(ui::SettingsMenu &settings, const Preferences &prefs, const ui::MenuPalette &palette, unsigned depth) {
+    page(settings, prefs, palette);
+    if (depth > 4) return;
+    for (unsigned row = 0; row < settings.count(); ++row) {
+        if (settings.entry(row).child == ui::SettingsPage::Count) continue;
+        settings.enter(row);
+        walk(settings, prefs, palette, depth + 1);
+        settings.back();
+    }
+}
+} // namespace
+
+void setUp() {}
+void tearDown() { i18n::select(i18n::English); }
+
+void test_every_settings_page_in_every_language() {
+    ui::MenuPalette palette;
+    palette.surface = 0x0f172a; palette.frame = 0x334155; palette.text = 0xe2e8f0; palette.secondary = 0x94a3b8;
+    palette.selection = 0x1e293b; palette.accent = 0x38bdf8; palette.track = 0x334155; palette.knob = 0xe2e8f0; palette.knobOn = 0x0f172a;
+    ui::TextDiagnostics::clear();
+    for (unsigned l = 0; l < i18n::languageCount(); ++l) {
+        TEST_ASSERT_TRUE(i18n::select(uint8_t(l)));
+        Preferences prefs;
+        prefs.language = uint8_t(l);
+        ui::SettingsMenu settings;
+        settings.open();
+        walk(settings, prefs, palette, 0);
+        settings.open(); // The Language list open, in each language's own name.
+        unsigned row = 0;
+        while (settings.entry(row).action != ui::SettingsAction::Language) ++row;
+        ui::PropertyNavigator navigator;
+        navigator.reset(row);
+        ui::SettingsProperties rows(settings, prefs, prefs.scope.runMode);
+        TEST_ASSERT_EQUAL(int(ui::PropertyNavigator::Outcome::None), int(navigator.keys(Keypad::Menu, rows)));
+        TEST_ASSERT_EQUAL(int(ui::PropertyNavigator::Mode::Choice), int(navigator.mode()));
+        char name[48];
+        for (unsigned i = 0; i < i18n::languageCount(); ++i) {
+            rows.optionName(row, i, name, sizeof name);
+            TEST_ASSERT_EQUAL_STRING(i18n::nativeName(uint8_t(i)), name);
+        }
+    }
+    unsigned critical = 0;
+    for (unsigned i = 0; i < ui::TextDiagnostics::count(); ++i) {
+        const auto &r = ui::TextDiagnostics::at(i);
+        if (r.outcome == ui::TextChoice::Outcome::Overflow) {
+            ++critical;
+            failures += std::string(i18n::code(r.language)) + " " + r.component + ": does not fit \"" + r.text + "\"\n";
+        }
+        if (r.outcome == ui::TextChoice::Outcome::Ellipsis)
+            std::printf("ellipsis (allowed for a name): %s %s \"%s\"\n", i18n::code(r.language), r.component, r.text);
+    }
+    std::printf("%u Settings pages drawn in %u languages, %u labels ended in an ellipsis\n", shots, i18n::languageCount(), ellipses);
+    TEST_ASSERT_GREATER_THAN_UINT(20 * i18n::languageCount(), shots);
+    if (critical || clipped) TEST_FAIL_MESSAGE(failures.c_str());
+}
+
+int main() {
+    lv_init();
+    display = lv_display_create(320, 240);
+    static uint16_t buffer[320 * 40];
+    lv_display_set_buffers(display, buffer, nullptr, sizeof buffer, LV_DISPLAY_RENDER_MODE_PARTIAL);
+    lv_display_set_flush_cb(display, flush);
+    lv_obj_set_style_bg_color(lv_screen_active(), lv_color_hex(0x0b1120), 0);
+    menu = lv_obj_create(lv_screen_active());
+    lv_obj_remove_style_all(menu);
+    lv_obj_set_pos(menu, 8, 22);
+    lv_obj_set_size(menu, 304, 182);
+    lv_obj_set_style_bg_color(menu, lv_color_hex(0x0f172a), 0);
+    lv_obj_set_style_bg_opa(menu, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_width(menu, 1, 0);
+    lv_obj_set_style_border_color(menu, lv_color_hex(0x334155), 0);
+    lv_obj_set_scrollable(menu, false);
+    UNITY_BEGIN();
+    RUN_TEST(test_every_settings_page_in_every_language);
+    return UNITY_END();
+}

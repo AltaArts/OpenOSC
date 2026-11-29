@@ -1,4 +1,5 @@
 #include "openosc/calibration/gain_calibration.hpp"
+#include "openosc/i18n/text.hpp"
 #include "openosc/calibration/scope_calibration.hpp"
 #include "openosc/calibration/pwm_profile.hpp"
 #include "openosc/acquisition/ranges.hpp"
@@ -22,11 +23,11 @@ void GainCalibration::configure(unsigned channel, unsigned range, double referen
 }
 const char *GainCalibration::requirement() const {
     switch (step_) {
-    case Step::Ground: return "Keep the probe tip on GND";
-    case Step::RetryGround: return "Disconnect signal and touch tip to GND";
-    case Step::AwaitReference: return "Apply the reference to the tip";
-    case Step::Reference: return "Keep the reference on the tip";
-    case Step::Review: return "Save or cancel the result";
+    case Step::Ground: return tr(TextId::GainKeepGround);
+    case Step::RetryGround: return tr(TextId::GainRetryGround);
+    case Step::AwaitReference: return tr(TextId::GainApplyReference);
+    case Step::Reference: return tr(TextId::GainKeepReference);
+    case Step::Review: return tr(TextId::GainSaveOrCancel);
     }
     return "";
 }
@@ -131,18 +132,21 @@ unsigned GainCalibration::percent() const {
     return 0;
 }
 void GainCalibration::detail(char *output, size_t capacity) const {
-    static constexpr const char *Steps[] = {"CH%u ground", "CH%u wait reference", "CH%u reference", "CH%u review", "CH%u retry ground"};
-    std::snprintf(output, capacity, Steps[unsigned(step_)], channel_ + 1);
+    static constexpr TextId Steps[] = {TextId::GainStepGround, TextId::GainStepWait, TextId::GainStepReference, TextId::GainStepReview,
+                                       TextId::GainStepRetry};
+    const i18n::Integer number(long(channel_ + 1)); // Lives until expand() has read it.
+    const char *channel[] = {number};
+    i18n::expand(output, capacity, tr(Steps[unsigned(step_) % 5]), channel, 1);
 }
 const char *GainCalibration::reason() const {
     switch (failure_) {
-    case Failure::Reference: return "failed: reference span not 40..110 codes";
-    case Failure::Ground: return "failed: tip level outside zero range";
-    case Failure::Span: return "failed: span under 40 codes";
-    case Failure::Saturated: return "failed: input at the ADC limit";
-    case Failure::Unstable: return "failed: input not stable";
-    case Failure::WrongSign: return "failed: reference of the wrong sign";
-    case Failure::Implausible: return "failed: correction outside 0.8..1.25";
+    case Failure::Reference: return tr(TextId::GainFailedReference);
+    case Failure::Ground: return tr(TextId::GainFailedGround);
+    case Failure::Span: return tr(TextId::GainFailedSpan);
+    case Failure::Saturated: return tr(TextId::GainFailedSaturated);
+    case Failure::Unstable: return tr(TextId::GainFailedUnstable);
+    case Failure::WrongSign: return tr(TextId::GainFailedSign);
+    case Failure::Implausible: return tr(TextId::GainFailedImplausible);
     case Failure::None: break;
     }
     return nullptr;

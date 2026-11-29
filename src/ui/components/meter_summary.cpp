@@ -1,4 +1,5 @@
 #include "openosc/ui/components/meter_summary.hpp"
+#include "openosc/i18n/text.hpp"
 #include "openosc/ui/components/meter_reading.hpp"
 #include "openosc/ui/scope/format.hpp"
 #include "openosc/ui/format/meter.hpp"
@@ -20,15 +21,15 @@ void MeterSummary::create(lv_obj_t *parent) {
         lv_obj_set_size(object, width, 16);
         return object;
     };
-    reference_ = label("Range unavailable", 0, 0, 150);
+    reference_ = label(tr(TextId::MeterRangeUnavailable), 0, 0, 150);
     secondary_ = label("", 0, 0, 80);
     range_ = label("", 0, 0, 58);
     separator_ = lv_obj_create(root_);
     lv_obj_remove_style_all(separator_);
     lv_obj_set_style_bg_opa(separator_, LV_OPA_COVER, 0);
-    static constexpr const char *names[Columns] = {"MIN", "MAX", "AVG"};
+    static constexpr TextId names[Columns] = {TextId::StatisticMinimum, TextId::StatisticMaximum, TextId::StatisticAverage};
     for (unsigned c = 0; c < Columns; ++c) {
-        names_[c] = label(names[c], 0, 0, ColumnWidth);
+        names_[c] = label(tr(names[c]), 0, 0, ColumnWidth);
         values_[c] = label("", 0, 0, ColumnWidth);
     }
     compact_ = false; statisticsRows_ = true; metaY_ = statsY_ = 0;
@@ -191,16 +192,16 @@ void MeterSummary::update(const dmm::Result &result, const dmm::Statistics *stat
             statisticText(reference, result.primary.quantity, shown);
             std::snprintf(value, sizeof value, "%s%s", shown.number, shown.unit);
         } else spaced(reference, result.primary.quantity, value, sizeof value);
-        std::snprintf(text, sizeof text, "REL ref %s", value); changed |= Elements::setText(reference_, text);
-    } else if (peerRelative) changed |= Elements::setText(reference_, "REL ref: controller");
-    else if (temperature) changed |= Elements::setText(reference_, "Temperature");
+        i18n::format<TextId::MeterRelativeReference>(text, sizeof text, value); changed |= Elements::setText(reference_, text);
+    } else if (peerRelative) changed |= Elements::setText(reference_, tr(TextId::MeterRelativeController));
+    else if (temperature) changed |= Elements::setText(reference_, tr(TextId::Temperature));
     else if (const auto *range = dmm::Ranges::current(result)) {
-        char value[32], text[48];
+        char value[32], text[64];
         spaced(range->maximumSi, result.primary.quantity, value, sizeof value);
-        std::snprintf(text, sizeof text, "Range %s", value); changed |= Elements::setText(reference_, text);
-    } else changed |= Elements::setText(reference_, "Range unavailable");
-    changed |= Elements::setText(range_, temperature ? "" : result.range == dmm::RangeMode::Auto ? "AUTO"
-                                         : result.range == dmm::RangeMode::Manual ? "MANUAL" : "UNKNOWN");
+        i18n::format<TextId::MeterRange>(text, sizeof text, value); changed |= Elements::setText(reference_, text);
+    } else changed |= Elements::setText(reference_, tr(TextId::MeterRangeUnavailable));
+    changed |= Elements::setText(range_, temperature ? "" : tr(result.range == dmm::RangeMode::Auto ? TextId::RangeAuto
+                                         : result.range == dmm::RangeMode::Manual ? TextId::RangeManual : TextId::RangeUnknown));
     if (changed) flowMeta();
     Elements::textColor(range_, accent);
     // Statistics shown (On, not Trend): the names stay, and an empty period (after a reset, an

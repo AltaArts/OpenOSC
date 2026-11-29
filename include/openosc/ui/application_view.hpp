@@ -18,6 +18,7 @@
 #include "openosc/ui/images/browser.hpp"
 #include "openosc/ui/components/session_trend.hpp"
 #include "openosc/ui/components/menu_content.hpp"
+#include "openosc/ui/components/text_fit.hpp"
 #include "openosc/ui/components/power_hold_overlay.hpp"
 
 namespace openosc {
@@ -162,7 +163,7 @@ private:
         return ui::Elements::label(parent, text, x, y);
     }
     static const lv_font_t *font(unsigned size) { return ui::Elements::font(size); }
-    void menuFrame(const char *title, bool instrument = false, bool retained = false, bool showUptime = false);
+    void menuFrame(ui::TextRef title, bool instrument = false, bool retained = false, bool showUptime = false);
     static constexpr int MenuTop = ui::ScreenLayout::MenuTop, MenuHeight = ui::ScreenLayout::MenuHeight; // Above the cards.
     void choice(const ui::PropertyList &list, const ui::PropertyNavigator &navigator, int top); // The open list, if any.
     // The menu's palette for the keys' cards: High contrast with a menu on show, else none (the

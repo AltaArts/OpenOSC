@@ -1,5 +1,6 @@
 #pragma once
 #include <cstdint>
+#include "openosc/i18n/text_id.hpp"
 #include "openosc/settings/color_value.hpp"
 
 namespace openosc {
@@ -45,9 +46,9 @@ struct MeterAppearance {
 using MeterSwatch = NamedColor;
 // One role: its menu name, its file key, its fonts and styles (null: none) and their file keys.
 struct MeterRoleInfo {
-    const char *name, *key;
-    unsigned fonts;  const char *const *fontNames, *const *fontKeys;
-    unsigned styles; const char *const *styleNames, *const *styleKeys;
+    i18n::TextId name; const char *key;
+    unsigned fonts;  const i18n::TextId *fontNames; const char *const *fontKeys;
+    unsigned styles; const i18n::TextId *styleNames; const char *const *styleKeys;
 };
 class MeterAppearanceCatalog {
 public:

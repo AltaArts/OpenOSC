@@ -3,23 +3,24 @@
 
 namespace openosc {
 namespace {
-constexpr const char *readingFonts[] = {"IBM", "Mono", "Segment"}, *readingKeys[] = {"ibm", "mono", "segment"};
-constexpr const char *textFonts[] = {"IBM", "Mono"}, *textKeys[] = {"ibm", "mono"};
-constexpr const char *lines[] = {"Thin", "Bold"}, *lineKeys[] = {"thin", "bold"};
-constexpr MeterRoleInfo color(const char *name, const char *key) { return {name, key, 0, nullptr, nullptr, 0, nullptr, nullptr}; }
-constexpr MeterRoleInfo line(const char *name, const char *key) { return {name, key, 0, nullptr, nullptr, 2, lines, lineKeys}; }
-constexpr MeterRoleInfo text(const char *name, const char *key) { return {name, key, 2, textFonts, textKeys, 0, nullptr, nullptr}; }
+using T = i18n::TextId;
+constexpr T readingFonts[] = {T::FaceIbm, T::FaceMono, T::FaceSegment}, textFonts[] = {T::FaceIbm, T::FaceMono},
+            lines[] = {T::StyleThin, T::StyleBold};
+constexpr const char *readingKeys[] = {"ibm", "mono", "segment"}, *textKeys[] = {"ibm", "mono"}, *lineKeys[] = {"thin", "bold"};
+constexpr MeterRoleInfo color(T name, const char *key) { return {name, key, 0, nullptr, nullptr, 0, nullptr, nullptr}; }
+constexpr MeterRoleInfo line(T name, const char *key) { return {name, key, 0, nullptr, nullptr, 2, lines, lineKeys}; }
+constexpr MeterRoleInfo text(T name, const char *key) { return {name, key, 2, textFonts, textKeys, 0, nullptr, nullptr}; }
 constexpr MeterRoleInfo roles[MeterAppearance::Roles] = {
-    color("Background", "background"),
-    {"Reading", "reading", 3, readingFonts, readingKeys, 0, nullptr, nullptr},
-    text("Unit", "unit"),
-    color("Function sign", "function"),
-    line("Dial arc", "arc"), line("Dial ticks", "ticks"), text("Scale numbers", "scale_numbers"), line("Needle", "needle"),
-    text("Stat names", "stat_names"), text("MIN value", "minimum"), text("MAX value", "maximum"), text("AVG value", "average"),
-    text("Range / REL", "range"), text("Secondary", "secondary"), text("AUTO / MANUAL", "mode"), text("Info line", "details"),
-    color("Bar / trend", "bar"),
-    color("Card sign lit", "card_active"), color("Card signs", "card_inactive"), text("Card text", "card_text"),
-    color("Card frame", "card_selection")};
+    color(T::RoleBackground, "background"),
+    {T::BlockReading, "reading", 3, readingFonts, readingKeys, 0, nullptr, nullptr},
+    text(T::RoleUnit, "unit"),
+    color(T::RoleFunctionSign, "function"),
+    line(T::RoleDialArc, "arc"), line(T::RoleDialTicks, "ticks"), text(T::RoleScaleNumbers, "scale_numbers"), line(T::RoleNeedle, "needle"),
+    text(T::RoleStatNames, "stat_names"), text(T::RoleMinimumValue, "minimum"), text(T::RoleMaximumValue, "maximum"), text(T::RoleAverageValue, "average"),
+    text(T::RoleRange, "range"), text(T::RoleSecondary, "secondary"), text(T::RoleRangeMode, "mode"), text(T::RoleInfoLine, "details"),
+    color(T::RoleBar, "bar"),
+    color(T::RoleCardLit, "card_active"), color(T::RoleCardSigns, "card_inactive"), text(T::RoleCardText, "card_text"),
+    color(T::RoleCardFrame, "card_selection")};
 } // namespace
 uint8_t MeterAppearanceCatalog::find(const char *const *keys, unsigned count, const char *key) {
     for (unsigned i = 0; key && i < count; ++i) if (!std::strcmp(keys[i], key)) return uint8_t(i);

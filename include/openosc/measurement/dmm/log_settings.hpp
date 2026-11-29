@@ -64,7 +64,6 @@ struct LogSettings {
     }
     bool operator!=(const LogSettings &b) const { return !(*this == b); }
     static const char *key(LogMode mode) { return mode == LogMode::Event ? "event" : "interval"; } // settings file, CSV
-    static const char *name(LogMode mode) { return mode == LogMode::Event ? "Event" : "Interval"; }
 
 private:
     static unsigned index(const uint32_t *list, unsigned count, uint32_t value) {

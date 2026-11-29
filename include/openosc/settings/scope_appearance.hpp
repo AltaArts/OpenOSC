@@ -1,5 +1,6 @@
 #pragma once
 #include <cstdint>
+#include "openosc/i18n/text_id.hpp"
 #include "openosc/settings/color_value.hpp"
 
 namespace openosc {
@@ -37,11 +38,11 @@ struct ScopeAppearance {
     bool operator==(const ScopeAppearance &o) const;
     bool operator!=(const ScopeAppearance &o) const { return !(*this == o); }
 };
-struct ScopeRoleInfo { const char *name, *key; };
+struct ScopeRoleInfo { i18n::TextId name; const char *key; }; // name: the menus' (localized); key: settings.
 class ScopeAppearanceCatalog {
 public:
     static const ScopeRoleInfo &role(ScopeRole role);
-    static const char *schemeName(ScopeScheme scheme); // "Current", "High contrast", "Daylight", "Amber"
+    static i18n::TextId schemeName(ScopeScheme scheme); // "Current", "High contrast", "Daylight", "Amber"
     static const char *schemeKey(ScopeScheme scheme);  // "current", "high_contrast", "daylight", "amber"
     static ScopeScheme schemeByKey(const char *key);   // Current if unknown.
     static ScopeRole roleByKey(const char *key);       // ScopeRole::Count if unknown.

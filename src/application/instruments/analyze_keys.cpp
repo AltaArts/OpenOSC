@@ -1,4 +1,5 @@
 #include "openosc/application/controller.hpp"
+#include "openosc/i18n/text.hpp"
 #include "openosc/platform/input.hpp"
 #include "openosc/ui/editors/scope_actions.hpp"
 
@@ -17,7 +18,7 @@ void ApplicationController::analyzeKeys(uint32_t keys, uint32_t now) {
         view_.waveform().cursorLines(cursors); queuePlotSave(now);
         syncCursorFocus();
         if (cursors.time || cursors.voltage) {
-            if (shown.mode == plot::Mode::XY) view_.notify(Tooltip::Unavailable, "Cursors need a Y-T or FFT view", now);
+            if (shown.mode == plot::Mode::XY) view_.notify(Tooltip::Unavailable, tr(TextId::MsgCursorsNeedAYTOrFft), now);
             else enterCursors(now); // The menu stays; the arrows move the cursors once it closes.
         }
         view_.properties(Actions(view_.waveform().options()), navigator_);
@@ -55,7 +56,7 @@ void ApplicationController::analyzeKeys(uint32_t keys, uint32_t now) {
         plotControls_.listing = true; sectionDirect_ = false;
         openPanel(Panel::Display, ui::DisplayProperties(plotControls_), unsigned(plotControls_.group)); return;
     case Actions::Layout:
-        scopeLayout_ = ui::ArrangementProperties<ScopeBlock>("SCOPE LAYOUT", prefs_.scope.arrangement);
+        scopeLayout_ = ui::ArrangementProperties<ScopeBlock>(TextId::ScopeLayoutTitle, prefs_.scope.arrangement);
         openPanel(Panel::ScopeLayout, scopeLayout_); return;
     case Actions::Colors:
         colorsEditor_ = ui::ScopeAppearanceProperties(themes_.theme(), prefs_.scope.appearance, colorsEditor_.element());
@@ -75,7 +76,7 @@ void ApplicationController::analyzeKeys(uint32_t keys, uint32_t now) {
         break;
     case Actions::ArmSingle: {
         auto request = data_.scopeRequest(); request.trigger.mode = scope::TriggerMode::Single;
-        if (!applyScope(request, now, ScopeApply::Resume)) { view_.notify(Tooltip::Unavailable, "Cannot arm single capture", now); return; }
+        if (!applyScope(request, now, ScopeApply::Resume)) { view_.notify(Tooltip::Unavailable, tr(TextId::MsgCannotArmSingleCapture), now); return; }
         break;
     }
     case Actions::SaveCsvGz:
@@ -83,9 +84,9 @@ void ApplicationController::analyzeKeys(uint32_t keys, uint32_t now) {
         // Streaming gzip: no uncompressed size is reserved first (ScopeRecorder::beginGzip).
         using Format = ScopeRecorder::Format;
         if (!data_.recordScope(row == Actions::SaveCsvGz ? Format::CsvGz : Format::RawGz)) {
-            view_.notify(Tooltip::Critical, "Cannot start waveform save", now); return;
+            view_.notify(Tooltip::Critical, tr(TextId::MsgCannotStartWaveformSave), now); return;
         }
-        view_.notify(Tooltip::Progress, "Saving waveform...", now);
+        view_.notify(Tooltip::Progress, tr(TextId::MsgSavingWaveform), now);
         recordWatched_ = true;
         break;
     }
@@ -113,7 +114,7 @@ bool ApplicationController::centerChannels(uint32_t now) {
     } else {
         auto request=data_.scopeRequest();
         request.frontend.position[0]=request.frontend.position[1]=80;
-        if (!applyEdited(request,now)) { view_.notify(Tooltip::Unavailable, "Finish data transfer first",now); return false; }
+        if (!applyEdited(request,now)) { view_.notify(Tooltip::Unavailable, tr(TextId::MsgFinishDataTransferFirst),now); return false; }
         options.channels[0].positionPermille=options.channels[1].positionPermille=500;
     }
     view_.waveform().configure(options); queuePlotSave(now);

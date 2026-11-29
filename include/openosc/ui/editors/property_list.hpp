@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <cstdint>
 #include "openosc/generator/waveform.hpp"
+#include "openosc/i18n/text.hpp"
 
 namespace openosc::ui {
 // What a row is, so that one navigator and one renderer serve every menu (PropertyNavigator):
@@ -13,13 +14,18 @@ class PropertyList {
 public:
     virtual ~PropertyList() = default;
     virtual const char *title() const = 0;
+    // The F1..F4 card (0..3) the panel belongs to and highlights while open; -1: the screen's default.
+    virtual int softKey() const { return -1; }
     virtual const char *notice() const { return nullptr; }
     virtual const generator::Settings *preview() const { return nullptr; }
     // With an Arbitrary preview: the loaded waveform's codes (null: none), their count and revision.
     virtual const uint16_t *previewSamples(unsigned &points, uint32_t &revision) const { points = 0; revision = 0; return nullptr; }
     virtual unsigned count() const = 0;
     virtual PropertyKind kind(unsigned row) const = 0;
-    virtual void name(unsigned row, char *output, size_t capacity) const = 0;
+    // The row's name: a localized text (whose shorter versions MenuRow may take), or Count when the
+    // list builds it at run time in name(). By default name() writes nameId()'s text.
+    virtual TextId nameId(unsigned) const { return TextId::Count; }
+    virtual void name(unsigned row, char *output, size_t capacity) const;
     // The row's current (draft) value; empty for actions and pages.
     virtual void value(unsigned row, char *output, size_t capacity) const;
     // Choice: how many options, which one is current, their names. Toggle: two, Off and On.

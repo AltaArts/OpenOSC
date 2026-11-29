@@ -1,4 +1,5 @@
 #include "openosc/ui/scope/controls.hpp"
+#include "openosc/i18n/text.hpp"
 #include "openosc/ui/scope/view_zoom.hpp"
 #include <algorithm>
 #include <cstdio>
@@ -22,49 +23,56 @@ Kind Controls::kind(unsigned row) const {
     default: return Kind::Choice;
     }
 }
-void Controls::name(unsigned row, char *text, size_t capacity) const {
+TextId Controls::nameId(unsigned row) const {
     const bool spectrum = options.mode == Mode::Spectrum;
+    using T = TextId;
     switch (row) {
-    case Section: std::snprintf(text, capacity, "Section"); break;
-    case Channel: std::snprintf(text, capacity, "Channel"); break;
-    case View: std::snprintf(text, capacity, "View"); break;
-    case TraceStyle: std::snprintf(text, capacity, "Trace"); break;
-    case GridStyle: std::snprintf(text, capacity, "Grid"); break;
-    case GridBrightness: std::snprintf(text, capacity, "Grid brightness"); break;
-    case Persistence: std::snprintf(text, capacity, "Persistence"); break;
-    case Average: std::snprintf(text, capacity, "Average"); break;
-    case PeakHold: std::snprintf(text, capacity, "Peak hold"); break;
-    case Glow: std::snprintf(text, capacity, "Glow"); break;
-    case Zoom: std::snprintf(text, capacity, "Zoom"); break;
-    case Pan: std::snprintf(text, capacity, "Horizontal position"); break;
-    case CenterTrigger: std::snprintf(text, capacity, "Center trigger"); break;
-    case Visible: std::snprintf(text, capacity, "CH%u visible", view.number(channel)); break;
-    case Invert: std::snprintf(text, capacity, "CH%u invert", view.number(channel)); break;
-    case Gain: std::snprintf(text, capacity, "CH%u digital gain", view.number(channel)); break;
-    case Position: std::snprintf(text, capacity, "CH%u digital offset", view.number(channel)); break;
-    case TimeCursors: std::snprintf(text, capacity, "%s cursors", spectrum ? "Frequency" : "Time"); break;
-    case VoltageCursors: std::snprintf(text, capacity, "%s cursors", spectrum ? "Level" : "Voltage"); break;
-    case CursorAX: std::snprintf(text, capacity, "Cursor A %s", spectrum ? "freq" : "time"); break;
-    case CursorBX: std::snprintf(text, capacity, "Cursor B %s", spectrum ? "freq" : "time"); break;
-    case CursorAY: std::snprintf(text, capacity, "Cursor a level"); break;
-    case CursorBY: std::snprintf(text, capacity, "Cursor b level"); break;
+    case Section: return T::ControlsSection;
+    case Channel: return T::Channel;
+    case View: return T::ControlsView;
+    case TraceStyle: return T::ControlsTrace;
+    case GridStyle: return T::ControlsGrid;
+    case GridBrightness: return T::ControlsGridBrightness;
+    case Persistence: return T::ControlsPersistence;
+    case Average: return T::ControlsAverage;
+    case PeakHold: return T::ControlsPeakHold;
+    case Glow: return T::ControlsGlow;
+    case Zoom: return T::ControlsZoom;
+    case Pan: return T::ControlsPan;
+    case CenterTrigger: return T::TriggerCenter;
+    case TimeCursors: return spectrum ? T::ControlsFrequencyCursors : T::ControlsTimeCursors;
+    case VoltageCursors: return spectrum ? T::ControlsLevelCursors : T::ControlsVoltageCursors;
+    case CursorAX: return spectrum ? T::ControlsCursorAFrequency : T::ControlsCursorATime;
+    case CursorBX: return spectrum ? T::ControlsCursorBFrequency : T::ControlsCursorBTime;
+    case CursorAY: return T::ControlsCursorALevel;
+    case CursorBY: return T::ControlsCursorBLevel;
+    case MathCoupling: return T::ControlsMathCoupling;
+    case Clear: return T::ControlsClear;
+    case SampleReduction: return T::ControlsSamples;
+    case TraceInterpolation: return T::ControlsInterpolation;
+    case FftSource: return T::ControlsFftSource;
+    case FftWindow: return T::ControlsFftWindow;
+    case FftScale: return T::ControlsFftScale;
+    case FftDc: return T::ControlsFftRemoveDc;
+    case FftFullRate: return T::ControlsFftFullRate;
+    case CounterSource: return T::ControlsCounterSource;
+    case CounterAverage: return T::ControlsCounterAverage;
+    case CounterPpm: return T::ControlsClockCorrection;
+    case CounterEstimate: return T::ControlsNoEdges;
+    default: return T::Count; // MATH and the channel's rows: name().
+    }
+}
+void Controls::name(unsigned row, char *text, size_t capacity) const {
+    const i18n::Integer channelNumber{long(view.number(channel))};
+    switch (row) {
+    case Visible: i18n::format<TextId::ControlsVisible>(text, capacity, channelNumber); break;
+    case Invert: i18n::format<TextId::ControlsInvert>(text, capacity, channelNumber); break;
+    case Gain: i18n::format<TextId::ControlsDigitalGain>(text, capacity, channelNumber); break;
+    case Position: i18n::format<TextId::ControlsDigitalOffset>(text, capacity, channelNumber); break;
     case MathTrace: std::snprintf(text, capacity, "MATH"); break;
-    case MathCoupling: std::snprintf(text, capacity, "MATH coupling"); break;
-    case Reference: std::snprintf(text, capacity, "Capture CH%u reference", view.number(channel)); break;
-    case Clear: std::snprintf(text, capacity, "Clear history and reference"); break;
-    case SampleReduction: std::snprintf(text, capacity, "Samples"); break;
-    case TraceInterpolation: std::snprintf(text, capacity, "Interpolation"); break;
-    case FftSource: std::snprintf(text, capacity, "FFT source"); break;
-    case FftWindow: std::snprintf(text, capacity, "FFT window"); break;
-    case FftScale: std::snprintf(text, capacity, "FFT scale"); break;
-    case FftDc: std::snprintf(text, capacity, "FFT remove DC"); break;
-    case FftFullRate: std::snprintf(text, capacity, "FFT full rate"); break;
-    case CounterSource: std::snprintf(text, capacity, "Counter"); break;
-    case CounterAverage: std::snprintf(text, capacity, "Readings averaged"); break;
-    case CounterPpm: std::snprintf(text, capacity, "Clock correction"); break;
-    case CounterEstimate: std::snprintf(text, capacity, "No edges counted"); break;
-    case CounterTimed: std::snprintf(text, capacity, "CH%u below 5 kHz", view.number(0)); break; // CH1's input (TIM2).
-    default: if (capacity) text[0] = 0; break;
+    case Reference: i18n::format<TextId::ControlsCaptureReference>(text, capacity, channelNumber); break;
+    case CounterTimed: i18n::format<TextId::ControlsBelow5khz>(text, capacity, i18n::Integer(long(view.number(0)))); break; // CH1's input (TIM2).
+    default: i18n::copy(text, capacity, nameId(row)); break;
     }
 }
 unsigned Controls::choices(unsigned row) const {
@@ -115,38 +123,43 @@ unsigned Controls::choice(unsigned row) const {
     }
 }
 void Controls::choiceName(unsigned row, unsigned i, char *text, size_t capacity) const {
-    static constexpr const char *views[] = {"Y-T", "X-Y", "FFT", "Y-T+FFT"}, *styles[] = {"Vectors", "Points", "Envelope"},
-        *grids[] = {"Full", "Major", "Axes", "None"}, *reductions[] = {"Peak", "HD mean", "Auto (HD/Peak)"},
-        *interpolations[] = {"Linear", "Sinc", "Spline"}, *windows[] = {"Rectangular", "Hann", "Hamming", "Blackman"},
-        *scales[] = {"Linear", "dBFS"}, *averaged[] = {"1", "3", "10"}, *estimates[] = {"No signal", "Trace f (~)"},
-        *timings[] = {"Gate", "Timed edges"};
+    using T = TextId;
+    static constexpr const char *views[] = {"Y-T", "X-Y", "FFT", "Y-T+FFT"}, *windows[] = {"Rectangular", "Hann", "Hamming", "Blackman"},
+        *averaged[] = {"1", "3", "10"}; // Modes, the windows' own names and counts: the same in every language.
+    static constexpr T styles[] = {T::ControlsVectors, T::ControlsPoints, T::ControlsEnvelope},
+        grids[] = {T::ControlsGridFull, T::ControlsGridMajor, T::ControlsGridAxes, T::ControlsGridNone},
+        reductions[] = {T::ControlsPeak, T::ControlsHdMean, T::ControlsAutoReduction},
+        interpolations[] = {T::ControlsLinear, T::ControlsSinc, T::ControlsSpline},
+        scales[] = {T::ControlsLinear, T::ControlsDbfs}, estimates[] = {T::ControlsNoSignal, T::ControlsTraceFrequency},
+        timings[] = {T::ControlsGate, T::ControlsTimedEdges};
     const auto pick = [&](const char *const *names, unsigned n) { std::snprintf(text, capacity, "%s", i < n ? names[i] : ""); };
+    const auto take = [&](const T *names, unsigned n) { i18n::copy(text, capacity, i < n ? names[i] : T::Count); };
     switch (row) {
-    case Section: std::snprintf(text, capacity, "%s", groupName(i)); break;
+    case Section: i18n::copy(text, capacity, groupId(i)); break;
     case Channel: case FftSource: std::snprintf(text, capacity, "CH%u", view.number(i)); break;
     case CounterSource: // Off, then each input by its on-screen number.
         if (i == 1 || i == 2) std::snprintf(text, capacity, "CH%u", view.number(i - 1));
-        else std::snprintf(text, capacity, "%s", i ? "" : "Off");
+        else i18n::copy(text, capacity, i ? T::Count : T::Off);
         break;
     case View: pick(views, 4); break;
-    case TraceStyle: pick(styles, 3); break;
-    case GridStyle: pick(grids, 4); break;
+    case TraceStyle: take(styles, 3); break;
+    case GridStyle: take(grids, 4); break;
     case MathTrace: // CH1 op CH2 by input, each named by its on-screen number.
         if (i == 1 || i == 2) std::snprintf(text, capacity, "CH%u%cCH%u", view.number(0), i == 1 ? '+' : '-', view.number(1));
-        else std::snprintf(text, capacity, "%s", i ? "" : "Off");
+        else i18n::copy(text, capacity, i ? T::Count : T::Off);
         break;
-    case SampleReduction: pick(reductions, 3); break;
-    case MathCoupling: std::snprintf(text, capacity, "%s", i ? "Remove DC" : "DC"); break;
-    case TraceInterpolation: pick(interpolations, 3); break;
+    case SampleReduction: take(reductions, 3); break;
+    case MathCoupling: if (i) i18n::copy(text, capacity, T::ControlsRemoveDc); else std::snprintf(text, capacity, "DC"); break;
+    case TraceInterpolation: take(interpolations, 3); break;
     case FftWindow: pick(windows, 4); break;
-    case FftScale: pick(scales, 2); break;
+    case FftScale: take(scales, 2); break;
     case CounterAverage: pick(averaged, 3); break;
-    case CounterEstimate: pick(estimates, 2); break;
-    case CounterTimed: pick(timings, 2); break;
+    case CounterEstimate: take(estimates, 2); break;
+    case CounterTimed: take(timings, 2); break;
     case Persistence:
-        if (i < choices(row) && Persistences[i] == InfinitePersistence) std::snprintf(text, capacity, "Infinite");
+        if (i < choices(row) && Persistences[i] == InfinitePersistence) i18n::copy(text, capacity, T::ControlsInfinite);
         // A graded channel (GitHub #85) keeps its density for the persistence, or this with none.
-        else if (i == 0 && options.graded()) std::snprintf(text, capacity, "Off (density %u s)", Options::DensityHistoryMs / 1000U);
+        else if (i == 0 && options.graded()) i18n::format<T::ControlsOffDensity>(text, capacity, i18n::Integer(long(Options::DensityHistoryMs / 1000U)));
         else std::snprintf(text, capacity, "%u ms", i < choices(row) ? Persistences[i] : options.persistenceMs);
         break;
     case Average: std::snprintf(text, capacity, "%u", i < choices(row) ? Averages[i] : options.averaging); break;
@@ -158,7 +171,7 @@ void Controls::choiceName(unsigned row, unsigned i, char *text, size_t capacity)
         else ViewZoom::factor(options, text, capacity); // Zoom & Pan's own factor (below 1x).
         break;
     default:
-        if (kind(row) == Kind::Toggle) std::snprintf(text, capacity, "%s", i ? "On" : "Off");
+        if (kind(row) == Kind::Toggle) i18n::copy(text, capacity, i ? T::On : T::Off);
         else if (capacity) text[0] = 0;
         break;
     }

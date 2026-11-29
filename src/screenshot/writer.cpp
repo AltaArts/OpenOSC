@@ -1,4 +1,5 @@
 #include "openosc/screenshot/writer.hpp"
+#include "openosc/i18n/text.hpp"
 #include "openosc/storage/directories.hpp"
 #include "openosc/storage/layout.hpp"
 #include "openosc/update/crc32.hpp"
@@ -40,16 +41,16 @@ bool ScreenshotWriter::start(const uint16_t* frame, scope::AcquisitionArena &are
     if (open_) return false;
     complete_ = false; error_ = nullptr;
     constexpr uint32_t Reserve=8192;
-    if (!frame || !fs_.mounted() || !fs_.refreshFree()) return fail("STORAGE NOT AVAILABLE");
-    if (fs_.freeBytes() <= Reserve) return fail("NOT ENOUGH FREE SPACE");
+    if (!frame || !fs_.mounted() || !fs_.refreshFree()) return fail(tr(TextId::CsvStorageNotAvailable));
+    if (fs_.freeBytes() <= Reserve) return fail(tr(TextId::CsvNotEnoughFreeSpace));
     bytesLeft_ = fs_.freeBytes()-Reserve;
-    if (!image_.start(arena,frame)) return fail("SCREENSHOT WORKSPACE BUSY");
+    if (!image_.start(arena,frame)) return fail(tr(TextId::MsgScreenshotWorkspaceBusy2));
     FRESULT result = storage::ensureDirectory(storage::Layout::Screenshots);
-    if (result != FR_OK) return fail("CANNOT CREATE SCREENSHOTS DIRECTORY");
+    if (result != FR_OK) return fail(tr(TextId::MsgCannotCreateScreenshotsDirectory));
     // Start after the highest numbered entry when there is room. Include the pixel CRC in the
     // filename to distinguish new content under a reused sequence number on FAT without a clock (#105).
     uint32_t highest = 0;
-    if (!highestNumber(highest)) return fail("CANNOT CHECK SCREENSHOT NAME");
+    if (!highestNumber(highest)) return fail(tr(TextId::MsgCannotCheckScreenshotName));
     constexpr uint32_t LastId = 99999;
     if (highest < LastId && nextId_ <= highest) nextId_ = highest + 1;
     const unsigned long crc = Crc32::compute(frame, BmpImage::PixelBytes);
@@ -61,27 +62,27 @@ bool ScreenshotWriter::start(const uint16_t* frame, scope::AcquisitionArena &are
         FILINFO info{};
         result = f_stat(final_, &info);
         if (result == FR_OK) continue; // Never over an existing image.
-        if (result != FR_NO_FILE) return fail("CANNOT CHECK SCREENSHOT NAME");
+        if (result != FR_NO_FILE) return fail(tr(TextId::MsgCannotCheckScreenshotName));
         result = f_open(&file_, temporary_, FA_WRITE | FA_CREATE_NEW);
         if (result == FR_EXIST) continue;
-        if (result != FR_OK) return fail("CANNOT CREATE SCREENSHOT FILE");
+        if (result != FR_OK) return fail(tr(TextId::MsgCannotCreateScreenshotFile));
         open_ = true;
         return true;
     }
-    return fail("SCREENSHOT NAME LIMIT REACHED");
+    return fail(tr(TextId::MsgScreenshotNameLimitReached));
 }
 void ScreenshotWriter::cancel() {
-    if (open_) fail("SCREENSHOT CANCELLED");
+    if (open_) fail(tr(TextId::MsgScreenshotCancelled));
 }
 void ScreenshotWriter::service() {
     if (!open_) return;
     size_t chunk=0;
-    if (!image_.service(buffer_,sizeof buffer_,chunk)) { fail("PNG ENCODING FAILED"); return; }
-    if (chunk>bytesLeft_) { fail("NOT ENOUGH FREE SPACE"); return; }
+    if (!image_.service(buffer_,sizeof buffer_,chunk)) { fail(tr(TextId::MsgPngEncodingFailed)); return; }
+    if (chunk>bytesLeft_) { fail(tr(TextId::CsvNotEnoughFreeSpace)); return; }
     if (chunk) {
         UINT written=0;
-        if (f_write(&file_,buffer_,chunk,&written)!=FR_OK) { fail("SCREENSHOT WRITE FAILED"); return; }
-        if (written!=chunk) { fail("NOT ENOUGH FREE SPACE"); return; }
+        if (f_write(&file_,buffer_,chunk,&written)!=FR_OK) { fail(tr(TextId::MsgScreenshotWriteFailed)); return; }
+        if (written!=chunk) { fail(tr(TextId::CsvNotEnoughFreeSpace)); return; }
         bytesLeft_-=written;
     }
     if (!image_.complete()) return;
@@ -89,12 +90,12 @@ void ScreenshotWriter::service() {
     open_ = false;
     if (synced != FR_OK || closed != FR_OK) {
         f_unlink(temporary_);
-        fail("SCREENSHOT SYNC FAILED");
+        fail(tr(TextId::MsgScreenshotSyncFailed));
         return;
     }
     if (f_rename(temporary_, final_) != FR_OK) {
         f_unlink(temporary_);
-        fail("SCREENSHOT FINALIZE FAILED");
+        fail(tr(TextId::MsgScreenshotFinalizeFailed));
         return;
     }
     complete_ = true;

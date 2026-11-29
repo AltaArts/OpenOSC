@@ -29,7 +29,7 @@ void ApplicationController::scopeLayoutKeys(uint32_t keys, uint32_t now) {
 void ApplicationController::openGeneratorLayout(bool fromSettings) {
     generatorLayoutFromSettings_ = fromSettings;
     state_.settingsOpen = false;
-    generatorLayout_ = ui::ArrangementProperties<GeneratorBlock>("GENERATOR LAYOUT", prefs_.generatorArrangement);
+    generatorLayout_ = ui::ArrangementProperties<GeneratorBlock>(TextId::GeneratorLayoutTitle, prefs_.generatorArrangement);
     openPanel(Panel::GeneratorLayout, generatorLayout_);
 }
 void ApplicationController::generatorLayoutKeys(uint32_t keys, uint32_t now) {
@@ -50,10 +50,10 @@ void ApplicationController::generatorLayoutKeys(uint32_t keys, uint32_t now) {
 void ApplicationController::openMeterLayout() {
     meterLayoutAnalog_ = prefs_.meter.analog();
     if (meterLayoutAnalog_) {
-        analogLayout_ = ui::ArrangementProperties<AnalogBlock>("ANALOG LAYOUT", prefs_.meter.analogArrangement);
+        analogLayout_ = ui::ArrangementProperties<AnalogBlock>(TextId::AnalogLayoutTitle, prefs_.meter.analogArrangement);
         openPanel(Panel::MeterLayout, analogLayout_);
     } else {
-        digitalLayout_ = ui::ArrangementProperties<DigitalBlock>("DIGITAL LAYOUT", prefs_.meter.digitalArrangement);
+        digitalLayout_ = ui::ArrangementProperties<DigitalBlock>(TextId::DigitalLayoutTitle, prefs_.meter.digitalArrangement);
         openPanel(Panel::MeterLayout, digitalLayout_);
     }
 }

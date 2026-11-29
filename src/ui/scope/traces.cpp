@@ -1,4 +1,5 @@
 #include "openosc/ui/scope/painter.hpp"
+#include "openosc/i18n/text.hpp"
 #include "trace_geometry.hpp"
 
 namespace openosc::plot {
@@ -23,7 +24,7 @@ void Painter::traces() {
     if (o.persistenceMs) persistence();
     if (o.mode == Mode::XY) {
         if (!model_.xyCount()) {
-            text("XY NEEDS CH1 + CH2", 8, 18, palette_.readout, 180);
+            text(tr(TextId::PlotXyNeedsBoth), 8, 18, palette_.readout, 180);
             return;
         }
         if (o.glow) glow(0);
@@ -52,7 +53,7 @@ void Painter::traces() {
         else trace(s.traces[c], color, channel.opacity, channel.width, o.style);
     }
     if (o.showsMath() && !s.traces[MathView::TraceIndex].enabled)
-        text("MATH N/A", 8, 3 + counterHeight_, palette_.math, 80);
+        text(tr(TextId::PlotMathUnavailable), 8, 3 + counterHeight_, palette_.math, 120);
     if (model_.hasReference())
         text("REF", model_.viewport().width - 28, 3, palette_.reference, 28);
     if (o.averaging > 1)

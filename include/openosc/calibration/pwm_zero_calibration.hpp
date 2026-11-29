@@ -1,5 +1,6 @@
 #pragma once
 #include "openosc/calibration/zero_procedure.hpp"
+#include "openosc/i18n/text.hpp"
 #include "openosc/calibration/zero_sampler.hpp"
 #include "openosc/calibration/pwm_solver.hpp"
 #include "openosc/calibration/pwm_profile.hpp"
@@ -27,10 +28,10 @@ public:
         PointMs=(PwmSolver::MaximumIterations+MaximumUnsettled+1)*MeasurementMs,
         TotalMs=PwmProfile::Ranges*PwmProfile::Points*ExpectedMeasurements*MeasurementMs;
     PwmZeroCalibration(ScopeCalibration &calibration,PwmFile &file) : calibration_(calibration),file_(file) {}
-    const char *title() const override { return "HARDWARE ZERO"; }
-    const char *name() const override { return "Hardware zero"; }
+    const char *title() const override { return tr(TextId::HardwareZeroTitle); }
+    const char *name() const override { return tr(TextId::HardwareZeroName); }
     // No measurement tells a DC input from an offset within MaximumShiftCodes: the user grounds them.
-    const char *requirement() const override { return "Keep both Scope inputs grounded"; }
+    const char *requirement() const override { return tr(TextId::HardwareZeroRequirement); }
     bool available() const override;
     uint32_t durationMs() const override { return TotalMs; }
     void begin(const ScopeRequest &original,uint16_t factoryCrc,uint32_t now) override;

@@ -1,5 +1,6 @@
 #pragma once
 #include "openosc/board/current.hpp"
+#include "openosc/i18n/text_id.hpp"
 #include "openosc/platform/timer_plan.hpp"
 #include "openosc/settings/run_mode.hpp"
 #include <cstddef>
@@ -74,17 +75,20 @@ public:
         return settings.shape == Shape::Square && settings.level == Level::Dedicated &&
                (settings.squareDrive == SquareDrive::Pwm || kilohertz(settings));
     }
-    static constexpr const char *DriveNames[] = {"Factory", "PWM"};
     // The factory's fixed caption of a profile, volts as text ("2.5": GEN 703S "VPP : 2.5V" and
     // main OUTPUT level 0; "1.0": level 1; nullptr: Custom). A UI text, never a measured amplitude.
     static const char *label(Level level);
-    // The level as it is applied, for the UI: "DAC 600-3600, factory label 2.5V", "PWM logic level,
-    // factory label 2.5V", "Custom DAC 123-2048".
-    static void describe(const Settings &settings, char *output, size_t capacity);
+    // SCPI replies and file metadata (English, fixed); the menus use Texts.
     static constexpr const char *Names[] = {"Dedicated", "Low", "High", "Custom"};
+    static constexpr i18n::TextId Texts[] = {i18n::TextId::LevelDedicated, i18n::TextId::LevelLow, i18n::TextId::LevelHigh, i18n::TextId::LevelCustom};
+    static constexpr i18n::TextId DriveTexts[] = {i18n::TextId::Factory, i18n::TextId::DrivePwm};
 };
+// Settings, file metadata and SCPI (English, fixed); the screens and menus use ShapeTexts.
 inline constexpr const char *ShapeNames[] = {"Sine", "Square", "Triangle", "Half sine", "Positive sine", "Sawtooth", "Arbitrary"};
-static_assert(sizeof ShapeNames / sizeof *ShapeNames == ShapeCount);
+inline constexpr i18n::TextId ShapeTexts[] = {i18n::TextId::ShapeSine, i18n::TextId::ShapeSquare, i18n::TextId::ShapeTriangle,
+                                              i18n::TextId::ShapeHalfSine, i18n::TextId::ShapePositiveSine, i18n::TextId::ShapeSawtooth,
+                                              i18n::TextId::ShapeArbitrary};
+static_assert(sizeof ShapeNames / sizeof *ShapeNames == ShapeCount && sizeof ShapeTexts / sizeof *ShapeTexts == ShapeCount);
 // ZT703S: DAC2 + BDMA + TIM6 (TIM13 PWM for the dedicated square) on PA6. Frequencies in millihertz.
 struct DacCapabilities {
     static constexpr bool Levels = true, Amplitude = false;
@@ -146,7 +150,7 @@ struct DacCapabilities {
     static bool duty(Shape shape) { return shape == Shape::Square; }
     static uint16_t amplitudeLimitMillivolts(Shape, uint64_t) { return 5000; } // Not used: the module's field is kept as stored.
     // What sets an Arbitrary waveform's level (LevelText, the editor): its codes, unscaled on the DAC.
-    static constexpr const char *ArbitraryLevel = "DAC codes", *ArbitraryLevelDetail = "AWG: the waveform's DAC codes 0-4095";
+    static constexpr i18n::TextId ArbitraryLevel = i18n::TextId::ArbitraryDacCodes, ArbitraryLevelDetail = i18n::TextId::ArbitraryDacCodesDetail;
     // Frequency within the shape and level at `timerHz` (0: any run mode; the timer plan checks what
     // it can represent).
     static bool accepts(const Settings &s, uint32_t timerHz = 0);
@@ -161,7 +165,7 @@ struct DacArbitraryLimits {
     static constexpr unsigned MinimumPoints = 2, MaximumPoints = 1024;
     static constexpr uint16_t MaximumCode = 4095;
     static constexpr uint32_t MinimumSamplesPerSecond = 1, MaximumSamplesPerSecond = DacCapabilities::MaximumSamplesPerSecond;
-    static constexpr const char *TooFew = "fewer than 2 codes", *TooMany = "more than 1024 codes";
+    static constexpr i18n::TextId TooFew = i18n::TextId::AwgFewerThan2, TooMany = i18n::TextId::AwgMoreThan1024;
     // `timerHz` 0: the highest of any run mode (what a stored setting may hold).
     static uint32_t maximumSamplesPerSecond(uint32_t timerHz = 0) {
         if (!timerHz) return MaximumSamplesPerSecond;
@@ -187,7 +191,7 @@ struct ModuleArbitraryLimits {
     static constexpr uint16_t MaximumCode = 4095;
     static constexpr uint32_t ClockHz = 200000000; // The factory's software constant (ModuleWave::ClockHz).
     static constexpr uint32_t MinimumSamplesPerSecond = 1, MaximumSamplesPerSecond = ClockHz;
-    static constexpr const char *TooFew = "fewer than 20 codes", *TooMany = "more than 255 codes";
+    static constexpr i18n::TextId TooFew = i18n::TextId::AwgFewerThan20, TooMany = i18n::TextId::AwgMoreThan255;
     static constexpr uint32_t maximumSamplesPerSecond(uint32_t = 0) { return MaximumSamplesPerSecond; } // No DAC timer.
     static constexpr bool rate(uint32_t samplesPerSecond, uint32_t = 0) {
         return samplesPerSecond >= MinimumSamplesPerSecond && samplesPerSecond <= MaximumSamplesPerSecond;
@@ -220,12 +224,12 @@ struct OutputPlan {
 // Why the output stopped by itself (Output::service, a start after a clock change): Underrun DAC2
 // DMAUDR1, Transfer a BDMA2 transfer error, Limit the setting has no plan at the clock that runs.
 enum class OutputFault : uint8_t { None, Underrun, Transfer, Limit };
-inline const char *faultText(OutputFault fault) {
+inline i18n::TextId faultText(OutputFault fault) { // The notice's text (tr() in the UI).
     switch (fault) {
-    case OutputFault::Underrun: return "Generator stopped: DAC underrun";
-    case OutputFault::Transfer: return "Generator stopped: DMA transfer error";
-    case OutputFault::Limit: return "Generator off: frequency above this clock's DAC limit";
-    default: return "";
+    case OutputFault::Underrun: return i18n::TextId::GeneratorFaultUnderrun;
+    case OutputFault::Transfer: return i18n::TextId::GeneratorFaultTransfer;
+    case OutputFault::Limit: return i18n::TextId::GeneratorFaultLimit;
+    default: return i18n::TextId::Count;
     }
 }
 struct Snapshot {

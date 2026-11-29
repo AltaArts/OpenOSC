@@ -1,0 +1,223 @@
+{
+  "google_fonts_commit": "86aced91de05cd4f96a06838124cca45be337b2b",
+  "fonts": [
+    {
+      "family": "IBMPlexSans",
+      "role": "ui",
+      "source_url": "https://raw.githubusercontent.com/google/fonts/86aced91de05cd4f96a06838124cca45be337b2b/ofl/ibmplexsans/IBMPlexSans%5Bwdth%2Cwght%5D.ttf",
+      "sha256": "3b031aa4216174205bd8471f88a49b91f093169e9e87bd5262242bc5967fe2e3",
+      "license": "SIL OFL 1.1",
+      "license_file": "IBMPlexSans-OFL.txt",
+      "license_sha256": "7e6b2818edbd8f6a01ae80641cc8f16a51080d08fb4e532be3a0b6f74adb07da",
+      "instances": [
+        {
+          "name": "ui_12",
+          "size": 12,
+          "wght": 500,
+          "wdth": 100
+        },
+        {
+          "name": "ui_11c",
+          "size": 11,
+          "wght": 500,
+          "wdth": 85
+        },
+        {
+          "name": "ui_14",
+          "size": 14,
+          "wght": 500,
+          "wdth": 100
+        },
+        {
+          "name": "ui_24",
+          "size": 24,
+          "wght": 450,
+          "wdth": 100
+        },
+        {
+          "name": "ibm_52",
+          "size": 52,
+          "wght": 500,
+          "wdth": 100,
+          "symbols": "0123456789.,+-−OL "
+        },
+        {
+          "name": "ibm_64",
+          "size": 64,
+          "wght": 500,
+          "wdth": 100,
+          "symbols": "0123456789.,+-−OL "
+        }
+      ]
+    },
+    {
+      "family": "NotoSansMono",
+      "source_url": "https://raw.githubusercontent.com/google/fonts/86aced91de05cd4f96a06838124cca45be337b2b/ofl/notosansmono/NotoSansMono[wdth,wght].ttf",
+      "sha256": "2cb2adb378a8f574213e23df697050b83c54c27df465a2015552740b2769a081",
+      "license": "SIL OFL 1.1",
+      "role": "numeric",
+      "license_file": "NotoSansMono-OFL.txt",
+      "license_sha256": "cee9892f9f0cc8fe882c9e9537ee6a89621d86ee7ceaf70b02e2b2b1c25c061a",
+      "instances": [
+        {
+          "name": "mono_12",
+          "size": 12,
+          "wght": 400,
+          "wdth": 100,
+          "static_font": "NotoSansMono-Regular.ttf"
+        },
+        {
+          "name": "mono_14",
+          "size": 14,
+          "wght": 400,
+          "wdth": 100,
+          "static_font": "NotoSansMono-Regular.ttf"
+        },
+        {
+          "name": "mono_24",
+          "size": 24,
+          "wght": 400,
+          "wdth": 100,
+          "static_font": "NotoSansMono-Regular.ttf"
+        },
+        {
+          "name": "numeric_32",
+          "size": 32,
+          "wght": 400,
+          "wdth": 100,
+          "static_font": "NotoSansMono-Regular.ttf"
+        },
+        {
+          "name": "numeric_40",
+          "size": 40,
+          "wght": 400,
+          "wdth": 100,
+          "static_font": "NotoSansMono-Regular.ttf"
+        },
+        {
+          "name": "numeric_56",
+          "size": 56,
+          "wght": 400,
+          "wdth": 100,
+          "symbols": "0123456789.,+-−OL ",
+          "static_font": "NotoSansMono-Regular.ttf"
+        },
+        {
+          "name": "mono_64",
+          "size": 64,
+          "wght": 400,
+          "wdth": 100,
+          "symbols": "0123456789.,+-−OL ",
+          "static_font": "NotoSansMono-Regular.ttf"
+        }
+      ]
+    },
+    {
+      "family": "NotoSansSC",
+      "role": "cjk",
+      "source_url": "https://raw.githubusercontent.com/google/fonts/86aced91de05cd4f96a06838124cca45be337b2b/ofl/notosanssc/NotoSansSC%5Bwght%5D.ttf",
+      "sha256": "a3041811a78c361b1de50f953c805e0244951c21c5bd412f7232ef0d899af0da",
+      "license": "SIL OFL 1.1",
+      "license_file": "NotoSansSC-OFL.txt",
+      "license_sha256": "1c05c68c34f9708415aada51f17e1b0092d2cea709bf4a94cd38114f9e73d7d9",
+      "instances": [
+        {
+          "name": "cjk_12",
+          "size": 12,
+          "wght": 500
+        },
+        {
+          "name": "cjk_14",
+          "size": 14,
+          "wght": 500
+        },
+        {
+          "name": "cjk_24",
+          "size": 24,
+          "wght": 400,
+          "compress": true
+        }
+      ]
+    }
+  ],
+  "icons": {
+    "package": "@tabler/icons-webfont",
+    "version": "3.50.0",
+    "selected": {
+      "wave-sine": 60628,
+      "wave-square": 60629,
+      "wave-saw-tool": 60627,
+      "battery-3": 59953,
+      "usb": 61452,
+      "player-play": 60742,
+      "player-pause": 60741,
+      "settings": 60192,
+      "circuit-diode": 62074,
+      "temperature": 60216,
+      "volume": 60241,
+      "power": 60173,
+      "delta": 62780,
+      "math-function": 61106,
+      "arrow-up": 59941,
+      "arrow-down": 59926
+    },
+    "firmware": {
+      "sizes": [
+        12,
+        24
+      ],
+      "glyphs": [
+        "temperature"
+      ]
+    },
+    "license": "MIT",
+    "tarball": "https://registry.npmjs.org/@tabler/icons-webfont/-/icons-webfont-3.50.0.tgz",
+    "sha256": "b94165ceaa38041acd2b8bf842f637b58f3bdba7f1186ca9a98fd94c511f5d04"
+  },
+  "converter": {
+    "package": "lv_font_conv",
+    "version": "1.5.3",
+    "bpp": 4,
+    "compression": false,
+    "kerning": false,
+    "default_symbols": "°±µμΩΔ×÷−",
+    "default_range": "0x20-0x7e"
+  },
+  "localized": {
+    "note": "Faces that draw translated text: ASCII and default_symbols plus every other character of locales/*.json that the face has; ideographs and CJK punctuation come from the CJK subset as their LVGL fallback. Each face keeps the line height and baseline of its ASCII set, so English layouts do not move.",
+    "faces": [
+      "ui_11c",
+      "ui_12",
+      "ui_14",
+      "ui_24",
+      "mono_12",
+      "mono_14",
+      "mono_24"
+    ],
+    "fallback": {
+      "ui_11c": "cjk_12",
+      "ui_12": "arrows_12",
+      "mono_12": "cjk_12",
+      "ui_14": "cjk_14",
+      "mono_14": "cjk_14",
+      "ui_24": "cjk_24",
+      "mono_24": "cjk_24"
+    },
+    "cjk": [
+      "cjk_12",
+      "cjk_14",
+      "cjk_24"
+    ],
+    "static": {
+      "arrows_12": {
+        "file": "arrows_12.c",
+        "fallback": "cjk_12",
+        "codepoints": [
+          "0x2193"
+        ],
+        "note": "The menus' down arrow as drawn since the first release (hand-made, not from a source font)."
+      }
+    },
+    "compression_note": "4 bpp everywhere (small ideographs stay legible). RLE only for cjk_24: -35 % flash for text that themes rarely draw at 24 px; 12 and 14 px (every menu) stay uncompressed for speed (-12/-16 % only)."
+  }
+}

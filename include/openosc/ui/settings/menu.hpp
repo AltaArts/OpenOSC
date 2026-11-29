@@ -1,4 +1,5 @@
 #pragma once
+#include "openosc/i18n/text.hpp"
 #include <cstddef>
 #include <cstdint>
 
@@ -19,15 +20,16 @@ enum class SettingsAction : uint8_t {
     MeasurementWake, // Settings > Power > Wake on measurement (GitHub #169): Off, DMM, Scope or Both.
     Captures, ClearCaptures, // Settings > Files & USB > Waveforms and Clear waveforms (GitHub #186).
     Companion,
-    MeterReadingSize
+    MeterReadingSize,
+    Language // Settings > Language: the user interface's language (i18n), in each language's own name.
 };
 struct SettingsEntry {
-    const char *name;
+    TextId name;
     SettingsAction action = SettingsAction::None;
     SettingsPage child = SettingsPage::Count;
 };
 struct SettingsPageDefinition {
-    const char *title, *path;
+    TextId title;
     SettingsPage parent;
     const SettingsEntry *entries;
     unsigned count;
@@ -42,8 +44,11 @@ public:
     bool back(); // False at the root: return to the instrument.
     // Opens the row's page (if it has one) and returns its action (None for a plain page).
     SettingsAction enter(unsigned row);
-    const char *title() const { return definition().title; }
-    const char *path() const { return definition().path; }
+    const char *title() const { return tr(definition().title); }
+    TextId titleId() const { return definition().title; }
+    // The page's place: "Settings / Device / Power", each part the name of the row that leads to it
+    // (`depth` parts at most, the nearest ones; the root is Settings). The number of parts written.
+    unsigned path(char *output, size_t capacity, unsigned depth = 8) const;
     unsigned count() const { return definition().count; }
     const SettingsEntry &entry(unsigned row) const;
     const SettingsEntry &current() const { return entry(selected()); }

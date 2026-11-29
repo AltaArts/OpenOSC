@@ -1,4 +1,5 @@
 #include "openosc/application/controller.hpp"
+#include "openosc/i18n/text.hpp"
 #include "openosc/platform/input.hpp"
 #include "openosc/ui/editors/scope_actions.hpp"
 #include "openosc/acquisition/timebases.hpp"
@@ -17,8 +18,10 @@ int axis(uint32_t keys, uint32_t negative, uint32_t positive) {
 }
 // Its own frame, after the apply has returned: the text is not on the stack during the capture restart.
 [[gnu::noinline]] void notifyPretrigger(ApplicationView &view, unsigned position, bool held, uint32_t now) {
-    char text[32];
-    std::snprintf(text, sizeof text, "Pretrigger %u.%u%%%s", position / 10, position % 10, held ? " for RUN" : "");
+    char text[64], value[16];
+    std::snprintf(value, sizeof value, "%u.%u%%", position / 10, position % 10);
+    if (held) i18n::format<TextId::PretriggerForRun>(text, sizeof text, value);
+    else i18n::format<TextId::PretriggerValue>(text, sizeof text, value);
     view.notify(Tooltip::Done, text, now);
 }
 // Left/Right: the next capture's time/div, one 1-2-5 step, in RUN and HOLD alike (issue #7).
@@ -92,14 +95,14 @@ void ApplicationController::resetPan(uint32_t now) {
 bool ApplicationController::centerTrigger(uint32_t now) {
     auto options = view_.waveform().options();
     if (options.mode != plot::Mode::Time && options.mode != plot::Mode::SpectrumOverlay) {
-        view_.notify(Tooltip::Unavailable, "Center trigger needs Y-T", now);
+        view_.notify(Tooltip::Unavailable, tr(TextId::MsgCenterTriggerNeedsYT), now);
         return false;
     }
     auto request = data_.scopeRequest();
     const bool held = data_.scopeHeld();
     request.trigger.position = 500;
     if (!request.same(data_.scopeRequest()) && !applyScope(request, now, ScopeApply::StageIfHeld)) {
-        view_.notify(Tooltip::Unavailable, "Finish data transfer first", now);
+        view_.notify(Tooltip::Unavailable, tr(TextId::MsgFinishDataTransferFirst), now);
         return false;
     }
     bool plotChanged = options.panPpb || !options.lockTrigger;
@@ -114,7 +117,7 @@ bool ApplicationController::centerTrigger(uint32_t now) {
     view_.waveform().configure(options);
     if (plotChanged) queuePlotSave(now);
     dataRefresh_ = true;
-    view_.notify(Tooltip::Done, "Trigger centered", now); // Also when already centered: the action is done (#65).
+    view_.notify(Tooltip::Done, tr(TextId::MsgTriggerCentered), now); // Also when already centered: the action is done (#65).
     return true;
 }
 void ApplicationController::beginHeldView() {
@@ -190,7 +193,7 @@ void ApplicationController::moveTrace(uint32_t keys, uint32_t now, bool fine) {
     if (options.mode != plot::Mode::XY) horizontal *= 1 << std::min(3U, panRepeats_ / PanDoubling);
     const auto &model = view_.waveform().model();
     if (horizontal && options.mode != plot::Mode::XY && !viewFollows()) {
-        if (fine) view_.notify(Tooltip::Unavailable, "No record to move", now); // Once per press: a held key repeats silently.
+        if (fine) view_.notify(Tooltip::Unavailable, tr(TextId::MsgNoRecordToMove), now); // Once per press: a held key repeats silently.
         horizontal = 0;
     }
     const auto change = focus_ == plot::Focus::Zoom // Pan only: no channel moves.
@@ -198,7 +201,7 @@ void ApplicationController::moveTrace(uint32_t keys, uint32_t now, bool fine) {
         : plot::TraceMove::apply(request, options, mathSelected_ ? plot::MathView::TraceIndex : selectedChannel_,
                                  held, horizontal, axis(keys, Keypad::Up, Keypad::Down), fine,
                                  &model);
-    if (change.request && !applyEdited(request, now)) view_.notify(Tooltip::Unavailable, "Finish data transfer first", now);
+    if (change.request && !applyEdited(request, now)) view_.notify(Tooltip::Unavailable, tr(TextId::MsgFinishDataTransferFirst), now);
     if (change.view) {
         view_.waveform().configure(options);
         if (!held) queuePlotSave(now);
@@ -213,17 +216,17 @@ void ApplicationController::movePretrigger(uint32_t arrows, uint32_t now, bool f
     if (!direction) return;
     auto request = data_.scopeRequest();
     if (request.rolling()) {
-        if (fine) view_.notify(Tooltip::Unavailable, "Pretrigger: not in Roll", now);
+        if (fine) view_.notify(Tooltip::Unavailable, tr(TextId::MsgPretriggerNotInRoll), now);
         return;
     }
     const int position = std::clamp(int(request.trigger.position) + direction * (fine ? 10 : 50), 0, 1000);
     if (position == request.trigger.position) {
-        if (fine) view_.notify(Tooltip::Unavailable, position ? "Pretrigger at 100%" : "Pretrigger at 0%", now);
+        if (fine) view_.notify(Tooltip::Unavailable, tr(position ? TextId::PretriggerAtMaximum : TextId::PretriggerAtMinimum), now);
         return;
     }
     request.trigger.position = uint16_t(position);
     if (!applyScope(request, now, ScopeApply::StageIfHeld)) {
-        view_.notify(Tooltip::Unavailable, "Finish data transfer first", now);
+        view_.notify(Tooltip::Unavailable, tr(TextId::MsgFinishDataTransferFirst), now);
         return;
     }
     notifyPretrigger(view_, unsigned(position), data_.scopeHeld(), now);
@@ -231,7 +234,7 @@ void ApplicationController::movePretrigger(uint32_t arrows, uint32_t now, bool f
 bool ApplicationController::holdKeys(uint32_t keys, uint32_t now) {
     if (!(keys & Keypad::HoldSave)) return false;
     if (!data_.scopeHeld()) data_.holdScope(true);
-    else if (!data_.runScope() && uiReady_) view_.notify(Tooltip::Unavailable, "Cannot run: the record is in use", now);
+    else if (!data_.runScope() && uiReady_) view_.notify(Tooltip::Unavailable, tr(TextId::MsgCannotRunTheRecordIsInUse), now);
     return true;
 }
 void ApplicationController::scopeKeys(uint32_t keys, uint32_t now, bool fine) {
@@ -311,7 +314,7 @@ void ApplicationController::scopeKeys(uint32_t keys, uint32_t now, bool fine) {
             }
             return;
         }
-        if (!applyEdited(request, now, intent)) { view_.notify(Tooltip::Unavailable, "Finish data transfer first", now); return; }
+        if (!applyEdited(request, now, intent)) { view_.notify(Tooltip::Unavailable, tr(TextId::MsgFinishDataTransferFirst), now); return; }
         if (request.trigger.comparatorLevel() == (delta > 0 ? bounds.high : bounds.low)) pulseTriggerLimit(now);
         return;
     }
@@ -364,7 +367,7 @@ void ApplicationController::scaleKeys(uint32_t keys, uint32_t now) {
     const auto limits = request.frontend.range[source] == data_.scopeRequest().frontend.range[source]
         ? scope::TriggerLevel::Bounds{} : triggerBounds(request);
     if (!applyFollowing(request, now, held ? ScopeApply::StageIfHeld : ScopeApply::Configure, LevelIntent::Follow, limits)) {
-        view_.notify(Tooltip::Unavailable, "Finish data transfer first", now);
+        view_.notify(Tooltip::Unavailable, tr(TextId::MsgFinishDataTransferFirst), now);
         return;
     }
     if (held) followNextCapture();
@@ -401,7 +404,7 @@ int ApplicationController::scopeAutoCountdown(uint32_t now, bool powerHeld) {
     return autoBusy() ? -1 : autoKey_.percent(now); // During Auto Setup a hold does nothing.
 }
 const char *ApplicationController::scopeAutoHint() const {
-    return prefs_.scope.keys.automatic == ScopeKeys::Auto::Quick ? "Hold for Zoom & Pan" : "Hold for auto setup";
+    return prefs_.scope.keys.automatic == ScopeKeys::Auto::Quick ? tr(TextId::MsgHoldForZoomAndPan) : tr(TextId::MsgHoldForAutoSetup);
 }
 bool ApplicationController::scopeHoldKeys(uint32_t holds, uint32_t now) {
     holds &= Keypad::F1 | Keypad::F2 | Keypad::F3 | Keypad::F4;
@@ -476,7 +479,7 @@ bool ApplicationController::resetView(uint32_t now) {
         if (heldViewActive_) heldView_.mathView = {};
     }
     homeZoom(now);
-    view_.notify(Tooltip::Done, home ? "Home view" : "Zoom and pan reset", now);
+    view_.notify(Tooltip::Done, home ? tr(TextId::ResetHomeView) : tr(TextId::MsgZoomAndPanReset), now);
     dataRefresh_ = true;
     return true;
 }
@@ -491,7 +494,7 @@ void ApplicationController::homeZoom(uint32_t now) {
 void ApplicationController::enterZoom(uint32_t now) {
     const auto &model = view_.waveform().model();
     if (!plot::ViewZoom::available(view_.waveform().options(), model)) {
-        view_.notify(Tooltip::Unavailable, model.hasFrame() && model.metadata().rolling ? "Zoom & Pan: not in Roll" : "Zoom & Pan needs a Y-T record", now);
+        view_.notify(Tooltip::Unavailable, model.hasFrame() && model.metadata().rolling ? tr(TextId::MsgZoomAndPanNotInRoll) : tr(TextId::MsgZoomAndPanNeedsAYT), now);
         return;
     }
     if (focus_ != plot::Focus::Zoom) zoomReturn_ = focus_;
@@ -510,11 +513,11 @@ void ApplicationController::zoomKeys(uint32_t arrows, uint32_t now, bool fine) {
     const int vertical = axis(arrows, Keypad::Down, Keypad::Up);
     if (!vertical) { moveTrace(arrows, now, fine); return; }
     const auto &model = view_.waveform().model();
-    if (!viewFollows()) { if (fine) view_.notify(Tooltip::Unavailable, "No record to zoom", now); return; } // As moveTrace.
+    if (!viewFollows()) { if (fine) view_.notify(Tooltip::Unavailable, tr(TextId::MsgNoRecordToZoom), now); return; } // As moveTrace.
     auto options = view_.waveform().options();
     const auto step = plot::ViewZoom::step(options, vertical, model);
-    if (step == plot::ViewZoom::Step::Unavailable) { view_.notify(Tooltip::Unavailable, "Zoom & Pan needs a Y-T record", now); return; }
-    if (step == plot::ViewZoom::Step::Limit) { view_.notify(Tooltip::Unavailable, vertical > 0 ? "Maximum zoom" : "Minimum zoom", now); return; }
+    if (step == plot::ViewZoom::Step::Unavailable) { view_.notify(Tooltip::Unavailable, tr(TextId::MsgZoomAndPanNeedsAYT), now); return; }
+    if (step == plot::ViewZoom::Step::Limit) { view_.notify(Tooltip::Unavailable, vertical > 0 ? tr(TextId::MsgMaximumZoom) : tr(TextId::MsgMinimumZoom), now); return; }
     const bool held = data_.scopeHeld();
     if (held) beginHeldView(); // Before the change: what RUN returns to.
     view_.waveform().configure(options);

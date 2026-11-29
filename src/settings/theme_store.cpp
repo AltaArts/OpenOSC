@@ -1,4 +1,5 @@
 #include "openosc/settings/theme_store.hpp"
+#include "openosc/i18n/text.hpp"
 #include "openosc/storage/directories.hpp"
 #include "openosc/storage/layout.hpp"
 #include "openosc/settings/theme_json.hpp"
@@ -14,13 +15,13 @@ namespace openosc {
 // theme.json; with neither valid, the defaults are.
 bool ThemeStore::reload() {
     // A busy workspace is unreadable now: the theme in force, the file and its names stay.
-    if (!JsonWorkspace::idle()) { error_ = "CANNOT READ THEME JSON"; repaired_ = restored_ = false; return false; }
-    error_ = nullptr; repaired_ = restored_ = false;
-    if (!fs_.mounted()) { error_ = "STORAGE NOT AVAILABLE"; return false; }
+    if (!JsonWorkspace::idle()) { error_ = TextId::MsgCannotReadThemeJson; repaired_ = restored_ = false; return false; }
+    error_ = TextId::Count; repaired_ = restored_ = false;
+    if (!fs_.mounted()) { error_ = TextId::CsvStorageNotAvailable; return false; }
     char previous[JsonFiles::PathBytes];
-    if (!JsonFiles::previousPath(storage::Layout::ThemeFile, previous, sizeof previous)) { error_ = "CANNOT READ THEME JSON"; return false; }
+    if (!JsonFiles::previousPath(storage::Layout::ThemeFile, previous, sizeof previous)) { error_ = TextId::MsgCannotReadThemeJson; return false; }
     JsonWorkspace::ThemeLease slot(JsonWorkspace::ThemeSlot::Store); // Off the stack (JsonWorkspace).
-    if (!slot) { error_ = "CANNOT READ THEME JSON"; return false; }
+    if (!slot) { error_ = TextId::MsgCannotReadThemeJson; return false; }
     Theme &candidate = slot.make([] { return Theme{}; });
     bool resourceError = false;
     using Load = JsonProfile::Load;
@@ -28,7 +29,7 @@ bool ThemeStore::reload() {
     Load load;
     {   // The text is held only while the file is read: a restoring write() takes it again.
         JsonWorkspace::Text text;
-        if (!text) { error_ = "CANNOT READ THEME JSON"; return false; }
+        if (!text) { error_ = TextId::MsgCannotReadThemeJson; return false; }
         load = JsonProfile::load(storage::Layout::ThemeFile, previous, text.data(), text.capacity(), repaired_,
             [&](const char *json, size_t bytes) {
                 if (!ThemeParser::parse(json, bytes, candidate)) return Verdict::Invalid;
@@ -41,14 +42,14 @@ bool ThemeStore::reload() {
     case Load::Current: theme_ = candidate; return true;
     case Load::Previous:
         theme_ = candidate; restored_ = true;
-        if (!write(candidate)) error_ = "THEME RESTORED; CANNOT WRITE THEME JSON"; // In use even so.
+        if (!write(candidate)) error_ = TextId::MsgThemeRestoredCannotWriteThemeJson; // In use even so.
         return true;
-    case Load::StorageError: error_ = resourceError ? "CANNOT READ THEME RESOURCES" : "CANNOT READ THEME JSON"; return false;
-    case Load::ArchiveError: error_ = "CANNOT PRESERVE INVALID THEME"; return false;
+    case Load::StorageError: error_ = resourceError ? TextId::MsgCannotReadThemeResources : TextId::MsgCannotReadThemeJson; return false;
+    case Load::ArchiveError: error_ = TextId::MsgCannotPreserveInvalidTheme; return false;
     case Load::Missing: case Load::Repaired: break;
     }
     slot.make([] { return Theme::defaults(); });
-    if (!write(candidate)) { error_ = "CANNOT CREATE DEFAULT THEME JSON"; return false; }
+    if (!write(candidate)) { error_ = TextId::MsgCannotCreateDefaultThemeJson; return false; }
     theme_ = candidate;
     return true;
 }

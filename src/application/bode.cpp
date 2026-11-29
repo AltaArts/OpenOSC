@@ -34,6 +34,8 @@
 //   limit clamps what plays and what the rows show; the saved start and stop stay as chosen (a lower
 //   drive and back keeps them).
 #include "openosc/application/controller.hpp"
+#include "openosc/i18n/utf8.hpp"
+#include "openosc/i18n/text.hpp"
 #include "openosc/acquisition/bode.hpp"
 #include "openosc/acquisition/bode_analysis.hpp"
 #include "openosc/application/bode_csv_file.hpp"
@@ -97,7 +99,7 @@ struct BodeSession {
     unsigned attempts = 0;     // Refused restores in a row: RetryLimit of them give up (a fault, not Busy).
     bool asked = false;        // The generator's original asked (and not refused): polled, never sent again.
     const char *abandoned = nullptr; // Given up, and why: said once.
-    char status[24] = "";
+    char status[64] = "";
 };
 constexpr uint32_t RetryMs = 50;
 constexpr unsigned RetryLimit = 100; // 5 s of refusals: the instrument is not busy but faulty.
@@ -173,8 +175,8 @@ struct Drives {
     }
     // Why a drive cannot play at all (nullptr: it can).
     static const char *refusal(const generator::Settings &excitation) {
-        if (!excitation.valid()) return "Bode: the drive's codes are not valid";
-        if (!Levels && !excitation.amplitudeMillivolts) return "Bode: GEN amplitude is 0 V";
+        if (!excitation.valid()) return tr(TextId::MsgBodeTheDriveSCodesAreNot);
+        if (!Levels && !excitation.amplitudeMillivolts) return tr(TextId::MsgBodeGenAmplitudeIs0V);
         return nullptr;
     }
 };
@@ -261,8 +263,8 @@ public:
     }
     Row at(unsigned index) const { return index < n_ ? rows_[index] : Count; }
     unsigned index(Row row) const { for (unsigned i = 0; i < n_; ++i) if (rows_[i] == row) return i; return 0; }
-    const char *title() const override { return "BODE (FRA)"; }
-    const char *notice() const override { return "CH1: DUT input, CH2: DUT output"; }
+    const char *title() const override { return tr(TextId::MsgBodeFra); }
+    const char *notice() const override { return tr(TextId::MsgCh1DutInputCh2DutOutput); }
     unsigned count() const override { return n_; }
     ui::PropertyKind kind(unsigned i) const override {
         const auto row = at(i);
@@ -285,10 +287,11 @@ public:
     }
     void adjust(unsigned i, int delta) override { setNumber(i, number(i) + delta); }
     int coarseStep(unsigned) const override { return CodeCoarse; }
-    void name(unsigned i, char *out, size_t capacity) const override {
-        static constexpr const char *Names[] = {"Start", "Stop", "Points/decade", "Settle", "Averages", "Drive",
-                                                "Custom low code", "Custom high code", "Run sweep", "Show plot", "Results", "Save CSV"};
-        std::snprintf(out, capacity, "%s", at(i) < Count ? Names[at(i)] : "");
+    TextId nameId(unsigned i) const override {
+        using T = TextId;
+        static constexpr T Names[] = {T::BodeStart, T::BodeStop, T::BodePointsPerDecade, T::BodeSettle, T::BodeAverages, T::BodeDrive,
+                                      T::BodeCustomLow, T::BodeCustomHigh, T::BodeRunSweep, T::BodeShowPlot, T::BodeResults, T::BodeSaveCsv};
+        return at(i) < Count ? Names[at(i)] : T::Count;
     }
     unsigned options(unsigned i) const override {
         switch (at(i)) {
@@ -320,7 +323,7 @@ public:
         case Level:
             if (Drive(index) == Drive::FromGen) { // "GEN: Low": the generator's own level, as set now.
                 char level[24]; generator::LevelText::name(gen_, level, sizeof level);
-                std::snprintf(out, capacity, "GEN: %s", level);
+                i18n::format<TextId::BodeDriveFromGenerator>(out, capacity, level);
             } else std::snprintf(out, capacity, "%s", ui::BodeView::driveName(Drive(index)));
             break;
         default: if (capacity) out[0] = 0;
@@ -394,7 +397,7 @@ bool restore(DataAccess &data, BodeSession &s, uint32_t now) {
         const auto state = kept ? confirmation(output, s.generatorOn) : Confirmation::Failed;
         if (state == Confirmation::Done) generator = true;
         else if (state == Confirmation::Failed || now - s.askedAt >= Sweep::MaximumTuneMs) {
-            s.abandoned = "Bode: GEN did not confirm its restore: check GEN";
+            s.abandoned = tr(TextId::MsgBodeGenDidNotConfirmItsRestore);
             generator = true; // The generator's part ends here (its driver keeps the original as the request).
         }
     }
@@ -404,17 +407,21 @@ bool restore(DataAccess &data, BodeSession &s, uint32_t now) {
     if (generator && scope) { s.touched = false; s.asked = false; s.attempts = 0; return true; }
     if (refused && ++s.attempts >= RetryLimit) { // Never a lock for ever.
         s.touched = false; s.asked = false; s.attempts = 0;
-        s.abandoned = "Bode: restore refused: check GEN and the Scope";
+        s.abandoned = tr(TextId::MsgBodeRestoreRefusedCheckGenAndThe);
     }
     s.retryAt = refused ? now + RetryMs : now; // A confirmation is polled every pass.
     return false;
 }
 // The sweep's end in the header: how many of its points are valid of those measured (and of all).
-void ended(BodeSession &s, const char *word) {
+void ended(BodeSession &s, TextId word) {
     unsigned valid = 0;
     for (unsigned i = 0; i < s.measured; ++i) valid += s.points[i].valid();
-    if (s.measured == s.sweep.count()) std::snprintf(s.status, sizeof s.status, "%s: %u/%u valid", word, valid, s.measured);
-    else std::snprintf(s.status, sizeof s.status, "%s %u/%u, %u valid", word, s.measured, s.sweep.count(), valid);
+    const i18n::Integer good{long(valid)}, measured{long(s.measured)}, count{long(s.sweep.count())};
+    if (s.measured == s.sweep.count()) i18n::format<TextId::BodeEndedAll>(s.status, sizeof s.status, tr(word), good, measured);
+    else i18n::format<TextId::BodeEndedPart>(s.status, sizeof s.status, tr(word), measured, count, good);
+}
+void sweeping(BodeSession &s) {
+    i18n::format<TextId::BodeSweepProgress>(s.status, sizeof s.status, i18n::Integer(long(s.measured)), i18n::Integer(long(s.sweep.count())));
 }
 // GitHub #79: A stays where it is (the sweep's first point, until moved); B follows the newest point while it
 // is on it, whichever cursor is active: moved elsewhere, or put on a named marker, it stays there.
@@ -449,9 +456,9 @@ void nextView(BodeSession &s) {
         cursor.marker = scope::BodeMarkers::None;
 }
 const char *failure(Sweep::Failure f) {
-    return f == Sweep::Failure::Generator ? "Bode stopped: generator refused the frequency"
-        : f == Sweep::Failure::Underrun ? "Bode stopped: repeated DAC underrun"
-        : f == Sweep::Failure::Unconfirmed ? "Bode stopped: generator did not confirm the frequency" : "Bode stopped: capture refused";
+    return f == Sweep::Failure::Generator ? tr(TextId::MsgBodeStoppedGeneratorRefusedTheFrequency)
+        : f == Sweep::Failure::Underrun ? tr(TextId::MsgBodeStoppedRepeatedDacUnderrun)
+        : f == Sweep::Failure::Unconfirmed ? tr(TextId::MsgBodeStoppedGeneratorDidNotConfirmThe) : tr(TextId::MsgBodeStoppedCaptureRefused);
 }
 } // namespace
 
@@ -460,18 +467,18 @@ bool ApplicationController::bodeOwns() const { return built && (session().touche
 bool ApplicationController::bodeRestoring() const { return bodeOwns() && !session().sweep.running(); }
 void ApplicationController::openBode(uint32_t now) {
     const auto &request = data_.scopeRequest();
-    const char *why = state_.mode != MeasurementMode::Oscilloscope || remote_ ? "Bode needs the Scope (not Remote)"
-        : data_.scopeHeld() ? "Press RUN first: Bode needs a running capture"
-        : !request.frontend.enabled[0] || !request.frontend.enabled[1] ? "Enable CH1 and CH2 for Bode"
-        : data_.scopeMetadata().layout == scope::Layout::InterleavedCh1 ? "Turn Interleave CH1 off for Bode"
-        : data_.scopeRecording() || data_.zeroBusy() || autoBusy() ? "Finish the running operation first"
-        : nullptr;
-    if (why) { view_.notify(Tooltip::Unavailable, why, now); return; }
-    if (data_.generator().status() == DataStatus::HardwareError) { view_.notify(Tooltip::Critical, "Generator fault: switch it off and on", now); return; }
-    if (data_.generator().busy()) { view_.notify(Tooltip::Unavailable, "Generator busy: try again when GEN is set", now); return; } // A ZT706S frame on its way.
+    const TextId why = state_.mode != MeasurementMode::Oscilloscope || remote_ ? TextId::MsgBodeNeedsScope
+        : data_.scopeHeld() ? TextId::MsgBodeNeedsRun
+        : !request.frontend.enabled[0] || !request.frontend.enabled[1] ? TextId::MsgBodeNeedsChannels
+        : data_.scopeMetadata().layout == scope::Layout::InterleavedCh1 ? TextId::MsgBodeNeedsNoInterleave
+        : data_.scopeRecording() || data_.zeroBusy() || autoBusy() ? TextId::MsgFinishRunningOperation
+        : TextId::Count;
+    if (why != TextId::Count) { view_.notify(Tooltip::Unavailable, tr(why), now); return; }
+    if (data_.generator().status() == DataStatus::HardwareError) { view_.notify(Tooltip::Critical, tr(TextId::MsgGeneratorFaultSwitchItOffAndOn), now); return; }
+    if (data_.generator().busy()) { view_.notify(Tooltip::Unavailable, tr(TextId::MsgGeneratorBusyTryAgainWhenGenIs), now); return; } // A ZT706S frame on its way.
     auto &s = session();
-    if (!restore(data_, s, now)) { view_.notify(Tooltip::Unavailable, "Bode: the last sweep's restore is pending", now); return; } // Never two sessions' originals.
-    if (!readClock(data_, s)) { view_.notify(Tooltip::Critical, "Generator clock unknown: switch GEN on and off", now); return; }
+    if (!restore(data_, s, now)) { view_.notify(Tooltip::Unavailable, tr(TextId::MsgBodeTheLastSweepSRestoreIs), now); return; } // Never two sessions' originals.
+    if (!readClock(data_, s)) { view_.notify(Tooltip::Critical, tr(TextId::MsgGeneratorClockUnknownSwitchGenOnAnd), now); return; }
     adopt(s, prefs_.bode); // The saved setup (GitHub #124): the boot's, a Reload's or the defaults.
     limit(s, data_.generator().settings(), prefs_.bode);
     panel_ = Panel::Bode;
@@ -502,7 +509,7 @@ void ApplicationController::finishBode(uint32_t now, Tooltip kind, const char *n
     if (panel_ != Panel::Bode) return;
     // Not whole yet: serviceBode polls a confirmation (a ZT706S acknowledge) or tries a refusal again.
     if (!restore(data_, session(), now)) { // The restore goes on (serviceBode): what the output does now matters.
-        notice = session().asked ? "Bode closed: restoring GEN" : "Bode: instrument busy, restoring";
+        notice = session().asked ? tr(TextId::MsgBodeClosedRestoringGen) : tr(TextId::MsgBodeInstrumentBusyRestoring);
         kind = Tooltip::Critical;
     }
     view_.bode().hide();
@@ -512,31 +519,31 @@ void ApplicationController::finishBode(uint32_t now, Tooltip kind, const char *n
 }
 void ApplicationController::startBodeSweep(uint32_t now) {
     auto &s = session();
-    if (s.saving || bodeCsvFile().busy()) { view_.notify(Tooltip::Unavailable, "Bode: saving the CSV, the next sweep after it", now); return; }
+    if (s.saving || bodeCsvFile().busy()) { view_.notify(Tooltip::Unavailable, tr(TextId::MsgBodeSavingTheCsvTheNextSweep), now); return; }
     // The DAC clock and the generator's level (amplitude) as they are now (a host may have changed either
     // since the setup opened, e.g. over SCPI while the result showed): the limit, then the grid, from them.
-    if (!readClock(data_, s)) { view_.notify(Tooltip::Critical, "Generator clock unknown: switch GEN on and off", now); return; }
+    if (!readClock(data_, s)) { view_.notify(Tooltip::Critical, tr(TextId::MsgGeneratorClockUnknownSwitchGenOnAnd), now); return; }
     limit(s, data_.generator().settings(), prefs_.bode);
     const auto grid = scope::BodeGrid::of(s.settings, 1000, s.maximum);
-    if (!grid.valid()) { view_.notify(Tooltip::Unavailable, "Bode: Stop must be above Start", now); return; }
-    if (!restore(data_, s, now)) { view_.notify(Tooltip::Unavailable, "Bode: the last sweep's restore is pending", now); return; }
+    if (!grid.valid()) { view_.notify(Tooltip::Unavailable, tr(TextId::MsgBodeStopMustBeAboveStart), now); return; }
+    if (!restore(data_, s, now)) { view_.notify(Tooltip::Unavailable, tr(TextId::MsgBodeTheLastSweepSRestoreIs), now); return; }
     // The originals only from a settled generator: a ZT706S frame still on its way (the user's, or a
     // recovery round) would make enabled() an intent, not the state the restore must return to.
     const auto &output = data_.generator();
     const auto original = confirmation(output, output.enabled());
-    if (original == Confirmation::Pending) { view_.notify(Tooltip::Unavailable, "Generator busy: try again when GEN is set", now); return; }
-    if (original == Confirmation::Failed) { view_.notify(Tooltip::Critical, "Generator state unconfirmed: set output in GEN", now); return; }
+    if (original == Confirmation::Pending) { view_.notify(Tooltip::Unavailable, tr(TextId::MsgGeneratorBusyTryAgainWhenGenIs), now); return; }
+    if (original == Confirmation::Failed) { view_.notify(Tooltip::Critical, tr(TextId::MsgGeneratorStateUnconfirmedSetOutputInGen), now); return; }
     s.original = data_.scopeRequest();
     s.generator = output.settings();
     s.generatorOn = output.enabled();
     const auto excitation = excitationOf(s, s.generator);
     if (const char *why = Drives::refusal(excitation)) { view_.notify(Tooltip::Unavailable, why, now); return; }
-    if (!s.sweep.start(s.settings, grid, s.original, s.points)) { view_.notify(Tooltip::Unavailable, "Bode: cannot start", now); return; }
+    if (!s.sweep.start(s.settings, grid, s.original, s.points)) { view_.notify(Tooltip::Unavailable, tr(TextId::MsgBodeCannotStart), now); return; }
     s.run = s.settings; s.excitation = excitation; s.runDrive = s.drive; // The run as it runs.
     s.analysis = {};
     // A and B at the first point, B active: B follows the sweep, B - A from its start (GitHub #79).
     s.measured = 0; s.cursor.point = 0; s.other = 0; s.second = true; s.cursor.marker = scope::BodeMarkers::None;
-    std::snprintf(s.status, sizeof s.status, "Sweep 0/%u", grid.count);
+    i18n::format<TextId::BodeSweepProgress>(s.status, sizeof s.status, "0", i18n::Integer(long(grid.count)));
     showBode(true);
 }
 // Setup's Save CSV: the run as it ran, its points (unchanged while it is written: no sweep starts).
@@ -544,23 +551,23 @@ void ApplicationController::saveBodeCsv(uint32_t now) {
     auto &s = session();
     auto &csv = bodeCsvFile();
     // No new file once a power off, restart or Recovery is under way (or queued): as saveDecoderCsv.
-    if (shutdown_ != Shutdown::None || shutdownSequence_.active() || recoveryPending_) { view_.notify(Tooltip::Unavailable, "Bode: no CSV while shutting down", now); return; }
-    if (csv.busy()) { view_.notify(Tooltip::Unavailable, "Bode: a CSV is being saved", now); return; }
-    if (s.sweep.running() || !s.measured) { view_.notify(Tooltip::Unavailable, "Bode: nothing finished to save", now); return; }
+    if (shutdown_ != Shutdown::None || shutdownSequence_.active() || recoveryPending_) { view_.notify(Tooltip::Unavailable, tr(TextId::MsgBodeNoCsvWhileShuttingDown), now); return; }
+    if (csv.busy()) { view_.notify(Tooltip::Unavailable, tr(TextId::MsgBodeACsvIsBeingSaved), now); return; }
+    if (s.sweep.running() || !s.measured) { view_.notify(Tooltip::Unavailable, tr(TextId::MsgBodeNothingFinishedToSave), now); return; }
     BodeCsvRun run;
     run.settings = s.run; run.grid = s.sweep.grid(); run.excitation = s.excitation;
     run.points = s.points; run.count = s.measured; run.complete = s.sweep.state() == Sweep::State::Done && s.measured == s.sweep.count();
     if (!csv.start(fs_, run)) {
-        char text[64]; std::snprintf(text, sizeof text, "Bode CSV not saved: %s", csv.error() ? csv.error() : "refused");
+        char text[128]; i18n::format<TextId::BodeCsvNotSaved>(text, sizeof text, csv.errorText() ? csv.errorText() : tr(TextId::Refused));
         view_.notify(Tooltip::Critical, text, now);
         return;
     }
     s.saving = true;
-    view_.notify(Tooltip::Progress, "Bode: saving CSV...", now);
+    view_.notify(Tooltip::Progress, tr(TextId::MsgBodeSavingCsv), now);
 }
 void ApplicationController::bodeKeys(const KeyEvents &events, uint32_t keys, uint32_t now) {
     auto &s = session();
-    if (events.shortPress & Keypad::Mode) { finishBode(now, Tooltip::Done, "Bode closed, Scope restored"); return; }
+    if (events.shortPress & Keypad::Mode) { finishBode(now, Tooltip::Done, tr(TextId::MsgBodeClosedScopeRestored)); return; }
     // HOLD/SAVE held: the screenshot, as on every screen (GitHub #76), from the setup, plot, table or results;
     // the sweep goes on (its CSV waits while the image is written). A short HOLD stays as it was: nothing here.
     if (events.longPress & Keypad::HoldSave) { startScreenshot(now); return; }
@@ -591,11 +598,11 @@ void ApplicationController::bodeKeys(const KeyEvents &events, uint32_t keys, uin
     }
     // The result: F1 Run/Stop, F2 setup, F3 the view (nextView), F4 exit; MENU swaps the active cursor (A/B);
     // Left/Right move it one point; Up/Down the named markers of the graphs shown (Plot) or a page (Table).
-    if (keys & Keypad::F4) { finishBode(now, Tooltip::Done, "Bode closed, Scope restored"); return; }
+    if (keys & Keypad::F4) { finishBode(now, Tooltip::Done, tr(TextId::MsgBodeClosedScopeRestored)); return; }
     if (keys & Keypad::F1) {
         if (bodeRunning()) {
             restore(data_, s, now);
-            ended(s, "Stop");
+            ended(s, TextId::BodeStopped);
         } else { startBodeSweep(now); return; }
     }
     if ((keys & Keypad::F2) && !bodeRunning()) {
@@ -612,7 +619,7 @@ void ApplicationController::bodeKeys(const KeyEvents &events, uint32_t keys, uin
         if (keys & (Keypad::Up | Keypad::Down)) {
             const bool up = keys & Keypad::Up;
             if (cursor.table) cursor.page(up ? -1 : 1, s.measured);
-            else if (!jumpShown(cursor, up, s)) view_.notify(Tooltip::Unavailable, "No markers in this sweep yet", now);
+            else if (!jumpShown(cursor, up, s)) view_.notify(Tooltip::Unavailable, tr(TextId::MsgNoMarkersInThisSweepYet), now);
         }
     }
     showBode(true);
@@ -625,9 +632,9 @@ void ApplicationController::serviceBode(uint32_t now) {
     auto &s = session();
     if (s.saving && !csv.busy()) {
         s.saving = false;
-        char text[64];
-        if (csv.savedPath()) std::snprintf(text, sizeof text, "Bode CSV saved: %s", csv.savedPath());
-        else std::snprintf(text, sizeof text, "Bode CSV not saved: %s", csv.error() ? csv.error() : "cancelled");
+        char text[128];
+        if (csv.savedPath()) i18n::format<TextId::BodeCsvSaved>(text, sizeof text, csv.savedPath());
+        else i18n::format<TextId::BodeCsvNotSaved>(text, sizeof text, csv.errorText() ? csv.errorText() : tr(TextId::OutcomeCancelled));
         view_.notify(csv.savedPath() ? Tooltip::Done : Tooltip::Critical, text, now);
     }
     // A refused restore again (after the panel went too: a path that closed it); not while the instrument
@@ -637,14 +644,14 @@ void ApplicationController::serviceBode(uint32_t now) {
     if (retry && restore(data_, s, now)) dataRefresh_ = true; // Whole: Run is offered again.
     if (s.abandoned) { view_.notify(Tooltip::Critical, s.abandoned, now); s.abandoned = nullptr; }
     if (panel_ != Panel::Bode) return;
-    const char *taken = shutdown_ != Shutdown::None || recoveryPending_ ? "" : remote_ ? "Bode stopped: USB Remote"
+    const char *taken = shutdown_ != Shutdown::None || recoveryPending_ ? "" : remote_ ? tr(TextId::MsgBodeStoppedRemote)
         : state_.mode != MeasurementMode::Oscilloscope ? "" : nullptr;
     if (taken) { finishBode(now, Tooltip::Advisory, *taken ? taken : nullptr); return; }
     if (!s.sweep.running()) return;
     if (data_.scopeHeld() || data_.scopeRecording() || data_.zeroBusy() || autoBusy()) {
         restore(data_, s, now);
-        ended(s, "Stop");
-        view_.notify(Tooltip::Advisory, "Bode stopped: the capture was taken over", now);
+        ended(s, TextId::BodeStopped);
+        view_.notify(Tooltip::Advisory, tr(TextId::MsgBodeStoppedTheCaptureWasTakenOver), now);
         showBode(true);
         return;
     }
@@ -656,17 +663,17 @@ void ApplicationController::serviceBode(uint32_t now) {
         s.measured = s.sweep.index();
         followB(s, before); // B on the newest point: the next one; A, or B placed elsewhere: stays.
         s.analysis = scope::BodeResults::of(s.points, s.measured);
-        std::snprintf(s.status, sizeof s.status, "Sweep %u/%u", s.measured, s.sweep.count());
+        sweeping(s);
         if (view_.bode().visible()) showBode(true);
     }
     if (s.sweep.state() == Sweep::State::Done) {
         restore(data_, s, now);
-        ended(s, "Done");
+        ended(s, TextId::BodeDone);
         showBode(true);
     } else if (s.sweep.state() == Sweep::State::Failed) {
         const auto f = s.sweep.failure();
         restore(data_, s, now);
-        ended(s, "Fail");
+        ended(s, TextId::BodeFail);
         view_.notify(Tooltip::Critical, failure(f), now);
         showBode(true);
     }

@@ -1,4 +1,6 @@
 #include "openosc/ui/components/analog_dial.hpp"
+#include "openosc/i18n/text.hpp"
+#include "openosc/i18n/utf8.hpp"
 #include "openosc/ui/components/elements.hpp"
 #include "openosc/ui/format/meter.hpp"
 #include <algorithm>
@@ -67,7 +69,7 @@ void AnalogDial::reading(const dmm::BarReading &value, bool held, bool repositio
 bool AnalogDial::scale(unsigned decimals, const char *unit, dmm::CountScale counts) {
     char legend[sizeof legend_];
     const bool known = decimals <= 6;
-    std::snprintf(legend, sizeof legend, "%s", known ? unit : "x1000 counts");
+    utf8::copy(legend, sizeof legend, known ? unit : tr(TextId::DialThousandCounts));
     if (decimals == decimals_ && counts == counts_ && !std::strcmp(legend, legend_)) return false;
     decimals_ = decimals;
     counts_ = counts;

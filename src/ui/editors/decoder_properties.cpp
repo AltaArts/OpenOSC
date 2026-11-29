@@ -1,4 +1,6 @@
 #include "openosc/ui/editors/decoder_properties.hpp"
+#include "openosc/i18n/utf8.hpp"
+#include "openosc/i18n/text.hpp"
 #include "openosc/decode/table_text.hpp"
 #include <algorithm>
 #include <cstdio>
@@ -68,7 +70,7 @@ const char *lineRole(Protocol p, bool first, const decoding::Settings &s) { // T
     case Protocol::Uart: case Protocol::Rs232: return "RX";
     case Protocol::Lin: return "LIN";
     case Protocol::I2c: return (s.i2c.sdaChannel == 0) == first ? "SDA" : "SCL";
-    case Protocol::Spi: return (s.spi.clockChannel == 0) == first ? "SCLK" : "Data";
+    case Protocol::Spi: return (s.spi.clockChannel == 0) == first ? "SCLK" : tr(TextId::DecoderDataLine);
     case Protocol::Can: return "RXD";
     case Protocol::Rs485: case Protocol::Dmx512: return "RO";
     default: return "";
@@ -119,15 +121,22 @@ unsigned DecoderProperties::index(Row r) const {
     return count_;
 }
 const char *DecoderProperties::notice() const {
-    if (refused_) return refused_;
-    if (!settings_.enabled) return "Decoder off: the Scope as it is";
-    if (settings_.protocol == Protocol::Spi) return "SPI without CS: words from pauses or a manual start";
-    if (settings_.protocol == Protocol::Can) return "Classical and ISO CAN FD by FDF; data rate after BRS";
-    if (settings_.protocol == Protocol::Rs232) return "DC coupling; negative idle, threshold near 0 V";
-    if (settings_.protocol == Protocol::Dmx512) return "250 kbaud 8N2; BREAK >= 88 us, MAB >= 8 us";
-    if (settings_.protocol == Protocol::Rs485) return "CH1 Data+, CH2 Data-, both DC; idle CH1 > CH2";
-    if (settings_.protocol == Protocol::Uart) return "Baud: Up/Down standard rates, Left/Right fine";
-    return "Decodes the record on show, whole";
+    if (refused_ != TextId::Count) return tr(refused_);
+    if (!settings_.enabled) return tr(TextId::DecoderNoticeOff);
+    if (settings_.protocol == Protocol::Spi) return tr(TextId::DecoderNoticeSpi);
+    if (settings_.protocol == Protocol::Can) return tr(TextId::DecoderNoticeCan);
+    if (settings_.protocol == Protocol::Rs232) return tr(TextId::DecoderNoticeRs232);
+    if (settings_.protocol == Protocol::Dmx512) return tr(TextId::DecoderNoticeDmx);
+    if (settings_.protocol == Protocol::Rs485) return tr(TextId::DecoderNoticeRs485);
+    if (settings_.protocol == Protocol::Uart) return tr(TextId::DecoderNoticeUart);
+    return tr(TextId::DecoderNoticeWhole);
+}
+const char *DecoderProperties::protocolName(Protocol protocol) { // Off in the language in force; the protocols by their names.
+    return protocol == Protocol::Off ? tr(TextId::Off) : Protocols::name(protocol);
+}
+const char *DecoderProperties::viewName(decoding::View view) {
+    static constexpr TextId names[] = {TextId::DecoderViewAnnotations, TextId::DecodeViewSplit, TextId::DecoderViewTable};
+    return tr(unsigned(view) < unsigned(decoding::View::Count) ? names[unsigned(view)] : TextId::Count);
 }
 PropertyKind DecoderProperties::kind(unsigned i) const {
     switch (row(i)) {
@@ -138,44 +147,55 @@ PropertyKind DecoderProperties::kind(unsigned i) const {
     default: return PropertyKind::Choice;
     }
 }
+TextId DecoderProperties::nameId(unsigned i) const {
+    using T = TextId;
+    switch (row(i)) {
+    case R::Protocol: return T::MsgProtocol;
+    case R::View: return T::MsgView;
+    case R::Update: return T::DecoderUpdate;
+    case R::UartBaud: case R::LinBaud: return T::DecoderBaud;
+    case R::DataBits: return T::DecoderDataBits;
+    case R::Parity: return T::DecoderParity;
+    case R::StopBits: return T::DecoderStopBits;
+    case R::BitOrder: case R::SpiOrder: return T::DecoderBitOrder;
+    case R::IdleLevel: return T::DecoderIdleLevel;
+    case R::Sda: return T::DecoderSdaScl;
+    case R::Sclk: return T::DecoderSclkData;
+    case R::SpiMode: return T::DecoderSpiMode;
+    case R::WordBits: return T::DecoderWordBits;
+    case R::WordStart: return T::DecoderWordStart;
+    case R::PauseNs: return T::DecoderPause;
+    case R::ManualStart: return T::DecoderStartPoint;
+    case R::LinChecksum: return T::DecoderChecksum;
+    case R::LinId: return T::DecoderIdLength;
+    case R::CanSource: case R::Rs485Source: return T::TriggerSource;
+    case R::CanBitrate: return T::DecoderBitRate;
+    case R::SamplePoint: return T::DecoderSamplePoint;
+    case R::DataBitrate: return T::DecoderFdRate;
+    case R::DataSamplePoint: return T::DecoderFdSamplePoint;
+    case R::Polarity: return T::TriggerPolarity;
+    case R::HysteresisMode: return T::DecoderHysteresis;
+    case R::Hysteresis: return T::DecoderHysteresisMv;
+    case R::MinPulse: return T::DecoderMinPulse;
+    case R::SaveCsv: return T::BodeSaveCsv;
+    case R::DetectBaud: return T::DecoderDetectBaud;
+    default: return T::Count; // A line's or a threshold's role, LIN's ID: name().
+    }
+}
 void DecoderProperties::name(unsigned i, char *output, size_t capacity) const {
     const auto &s = settings_;
     switch (row(i)) {
-    case R::Protocol: std::snprintf(output, capacity, "Protocol"); break;
-    case R::View: std::snprintf(output, capacity, "View"); break;
-    case R::Update: std::snprintf(output, capacity, "Update"); break;
-    case R::Line: std::snprintf(output, capacity, "%s line", s.protocol == Protocol::Lin ? "LIN" : s.rs485Line() ? "RO" : "RX"); break;
-    case R::UartBaud: case R::LinBaud: std::snprintf(output, capacity, "Baud"); break;
-    case R::DataBits: std::snprintf(output, capacity, "Data bits"); break;
-    case R::Parity: std::snprintf(output, capacity, "Parity"); break;
-    case R::StopBits: std::snprintf(output, capacity, "Stop bits"); break;
-    case R::BitOrder: case R::SpiOrder: std::snprintf(output, capacity, "Bit order"); break;
-    case R::IdleLevel: std::snprintf(output, capacity, "Idle level"); break;
-    case R::Sda: std::snprintf(output, capacity, "SDA / SCL"); break;
-    case R::Sclk: std::snprintf(output, capacity, "SCLK / data"); break;
-    case R::SpiMode: std::snprintf(output, capacity, "SPI mode"); break;
-    case R::WordBits: std::snprintf(output, capacity, "Word bits"); break;
-    case R::WordStart: std::snprintf(output, capacity, "Word start"); break;
-    case R::PauseNs: std::snprintf(output, capacity, "Pause"); break;
-    case R::ManualStart: std::snprintf(output, capacity, "Start point"); break;
-    case R::LinChecksum: std::snprintf(output, capacity, "Checksum"); break;
-    case R::LinId: std::snprintf(output, capacity, "Length of ID"); break;
-    case R::LinLength: std::snprintf(output, capacity, "ID 0x%02X bytes", unsigned(linId_)); break;
-    case R::CanSource: std::snprintf(output, capacity, "Source"); break;
-    case R::CanBitrate: std::snprintf(output, capacity, "Bit rate"); break;
-    case R::SamplePoint: std::snprintf(output, capacity, "Sample point"); break;
-    case R::DataBitrate: std::snprintf(output, capacity, "FD data rate"); break;
-    case R::DataSamplePoint: std::snprintf(output, capacity, "FD data SP"); break;
-    case R::Threshold1: std::snprintf(output, capacity, "%s thr CH1", lineRole(s.protocol, true, s)); break;
-    case R::Threshold2: std::snprintf(output, capacity, "%s thr CH2", lineRole(s.protocol, false, s)); break;
-    case R::Difference: std::snprintf(output, capacity, "%s thr", s.protocol == Protocol::Can ? "CANH-CANL" : "CH1-CH2"); break;
-    case R::Rs485Source: std::snprintf(output, capacity, "Source"); break;
-    case R::Polarity: std::snprintf(output, capacity, "Polarity"); break;
-    case R::HysteresisMode: std::snprintf(output, capacity, "Hysteresis"); break;
-    case R::Hysteresis: std::snprintf(output, capacity, "Hysteresis mV"); break;
-    case R::MinPulse: std::snprintf(output, capacity, "Min pulse"); break;
-    case R::SaveCsv: std::snprintf(output, capacity, "Save CSV"); break;
-    case R::DetectBaud: std::snprintf(output, capacity, "Detect baud"); break;
+    case R::Line: i18n::format<TextId::DecoderLine>(output, capacity, s.protocol == Protocol::Lin ? "LIN" : s.rs485Line() ? "RO" : "RX"); break;
+    case R::LinLength: {
+        char id[8];
+        std::snprintf(id, sizeof id, "0x%02X", unsigned(linId_));
+        i18n::format<TextId::DecoderIdBytes>(output, capacity, id);
+        break;
+    }
+    case R::Threshold1: i18n::format<TextId::DecoderThresholdChannel>(output, capacity, lineRole(s.protocol, true, s), "CH1"); break;
+    case R::Threshold2: i18n::format<TextId::DecoderThresholdChannel>(output, capacity, lineRole(s.protocol, false, s), "CH2"); break;
+    case R::Difference: i18n::format<TextId::DecoderThreshold>(output, capacity, s.protocol == Protocol::Can ? "CANH-CANL" : "CH1-CH2"); break;
+    default: PropertyList::name(i, output, capacity); break;
     }
 }
 void DecoderProperties::value(unsigned i, char *output, size_t capacity) const {
@@ -186,7 +206,7 @@ void DecoderProperties::value(unsigned i, char *output, size_t capacity) const {
     case R::CanBitrate: TableText::quantity(s.can.bitrate, "bit/s", output, unsigned(capacity)); return;
     case R::DataBitrate: TableText::quantity(s.can.dataBitrate, "bit/s", output, unsigned(capacity)); return;
     case R::PauseNs: TableText::quantity(s.spi.gapNs * 1e-9, "s", output, unsigned(capacity)); return;
-    case R::ManualStart: std::snprintf(output, capacity, "point %lu", static_cast<unsigned long>(s.spi.manualStart)); return;
+    case R::ManualStart: i18n::format<TextId::DecoderPoint>(output, capacity, i18n::Integer(long(s.spi.manualStart))); return;
     case R::LinId: std::snprintf(output, capacity, "0x%02X", unsigned(linId_)); return;
     case R::SamplePoint: case R::DataSamplePoint:
         std::snprintf(output, capacity, "%u.%u %%", unsigned(number(i)) / 10u, unsigned(number(i)) % 10u);
@@ -196,7 +216,7 @@ void DecoderProperties::value(unsigned i, char *output, size_t capacity) const {
         return;
     case R::MinPulse:
         if (s.minPulseNs) TableText::quantity(s.minPulseNs * 1e-9, "s", output, unsigned(capacity));
-        else std::snprintf(output, capacity, "Off");
+        else i18n::copy(output, capacity, TextId::Off);
         return;
     case R::SaveCsv: std::snprintf(output, capacity, "%s", result_); return;
     case R::DetectBaud: std::snprintf(output, capacity, "%s", hint_); return;
@@ -248,47 +268,51 @@ unsigned DecoderProperties::option(unsigned i) const {
     }
 }
 void DecoderProperties::optionName(unsigned i, unsigned index, char *output, size_t capacity) const {
-    static constexpr const char *parities[] = {"None", "Even", "Odd", "Mark", "Space"};
+    using T = TextId;
+    static constexpr T parities[] = {T::DecoderParityNone, T::DecoderParityEven, T::DecoderParityOdd, T::DecoderParityMark, T::DecoderParitySpace};
     static constexpr const char *stops[] = {"1", "1.5", "2"};
     static constexpr const char *modes[] = {"0 (CPOL 0, CPHA 0)", "1 (CPOL 0, CPHA 1)", "2 (CPOL 1, CPHA 0)", "3 (CPOL 1, CPHA 1)"};
-    static constexpr const char *sources[] = {"RXD on CH1", "RXD on CH2", "CANH CH1 - CANL CH2"};
+    const auto text = [&](T id) { i18n::copy(output, capacity, id); };
+    const i18n::Integer first{long(index + 1)}, second{long((index ^ 1) + 1)};
     switch (row(i)) {
-    case R::Protocol: std::snprintf(output, capacity, "%s", Protocols::name(Protocol(index))); break;
-    case R::View: std::snprintf(output, capacity, "%s", Protocols::viewName(decoding::View(index))); break;
-    case R::Update:
-        std::snprintf(output, capacity, "%s", index ? (Protocols::liveAvailable() ? "Live" : "Live (unavailable)") : "Complete");
-        break;
+    case R::Protocol: utf8::copy(output, capacity, protocolName(Protocol(index))); break;
+    case R::View: utf8::copy(output, capacity, viewName(decoding::View(index))); break;
+    case R::Update: text(index ? (Protocols::liveAvailable() ? T::DecoderLive : T::DecoderLiveUnavailable) : T::DecoderComplete); break;
     case R::Line: std::snprintf(output, capacity, "CH%u", index + 1); break;
-    case R::Sda: std::snprintf(output, capacity, "SDA CH%u, SCL CH%u", index + 1, (index ^ 1) + 1); break;
-    case R::Sclk: std::snprintf(output, capacity, "SCLK CH%u, data CH%u", index + 1, (index ^ 1) + 1); break;
+    case R::Sda: i18n::format<T::DecoderSdaSclChannels>(output, capacity, first, second); break;
+    case R::Sclk: i18n::format<T::DecoderSclkDataChannels>(output, capacity, first, second); break;
     case R::DataBits: std::snprintf(output, capacity, "%u", index + 5); break;
-    case R::Parity: std::snprintf(output, capacity, "%s", index < 5 ? parities[index] : ""); break;
+    case R::Parity: text(index < 5 ? parities[index] : T::Count); break;
     case R::StopBits: std::snprintf(output, capacity, "%s", index < 3 ? stops[index] : ""); break;
-    case R::BitOrder: case R::SpiOrder: std::snprintf(output, capacity, "%s", index ? "MSB first" : "LSB first"); break;
-    case R::IdleLevel: std::snprintf(output, capacity, "%s", index ? "Low (inverted)" : "High"); break;
+    case R::BitOrder: case R::SpiOrder: text(index ? T::DecoderMsbFirst : T::DecoderLsbFirst); break;
+    case R::IdleLevel: text(index ? T::DecoderIdleInverted : T::LevelHigh); break;
     case R::SpiMode: std::snprintf(output, capacity, "%s", index < 4 ? modes[index] : ""); break;
     case R::WordBits: std::snprintf(output, capacity, "%u", index + 4); break;
-    case R::WordStart: std::snprintf(output, capacity, "%s", index ? "Manual start" : "After a pause"); break;
-    case R::LinChecksum: std::snprintf(output, capacity, "%s", index ? "Enhanced" : "Classic"); break;
+    case R::WordStart: text(index ? T::DecoderManualStart : T::DecoderAfterPause); break;
+    case R::LinChecksum: text(index ? T::DecoderEnhanced : T::DecoderClassic); break;
     case R::LinLength:
         if (index) std::snprintf(output, capacity, "%u", index);
-        else std::snprintf(output, capacity, "Unknown");
+        else text(T::Unknown);
         break;
-    case R::CanSource: std::snprintf(output, capacity, "%s", index < 3 ? sources[index] : ""); break;
-    case R::Rs485Source: std::snprintf(output, capacity, "%s", index ? "Receiver RO on CH1/CH2" : "Data+ CH1 - Data- CH2"); break;
-    case R::Polarity: std::snprintf(output, capacity, "%s", index ? "Inverted (idle low)" : "Normal (idle high)"); break;
+    case R::CanSource:
+        if (index < 2) i18n::format<T::DecoderRxdOn>(output, capacity, index ? "CH2" : "CH1");
+        else std::snprintf(output, capacity, "%s", index == 2 ? "CANH CH1 - CANL CH2" : "");
+        break;
+    case R::Rs485Source: text(index ? T::DecoderReceiverRo : T::DecoderDifferential); break;
+    case R::Polarity: text(index ? T::DecoderInvertedIdleLow : T::DecoderNormalIdleHigh); break;
     case R::HysteresisMode:
-        if (index) std::snprintf(output, capacity, "Manual (mV)");
-        else if (const uint32_t floor = Protocols::autoHysteresisFloorMv(settings_.protocol, settings_.threshold(settings_.channel)))
-            std::snprintf(output, capacity, "Auto (%u %%, min %lu.%lu V)", Protocols::AutoHysteresisPercent, // RS-232's floor.
-                          static_cast<unsigned long>(floor / 1000), static_cast<unsigned long>(floor % 1000 / 100));
-        else std::snprintf(output, capacity, "Auto (%u %% of swing)", Protocols::AutoHysteresisPercent);
+        if (index) text(T::DecoderManualMillivolts);
+        else if (const uint32_t floor = Protocols::autoHysteresisFloorMv(settings_.protocol, settings_.threshold(settings_.channel))) {
+            char volts[16]; // RS-232's floor.
+            std::snprintf(volts, sizeof volts, "%lu.%lu", static_cast<unsigned long>(floor / 1000), static_cast<unsigned long>(floor % 1000 / 100));
+            i18n::format<T::DecoderAutoFloor>(output, capacity, i18n::Integer(long(Protocols::AutoHysteresisPercent)), volts);
+        } else i18n::format<T::DecoderAutoSwing>(output, capacity, i18n::Integer(long(Protocols::AutoHysteresisPercent)));
         break;
     default: if (capacity) output[0] = 0; break;
     }
 }
 bool DecoderProperties::choose(unsigned i, unsigned index) {
-    refused_ = nullptr;
+    refused_ = TextId::Count;
     if (index >= options(i)) return false;
     auto &s = settings_;
     switch (row(i)) {
@@ -299,7 +323,7 @@ bool DecoderProperties::choose(unsigned i, unsigned index) {
     case R::View: s.view = decoding::View(index); break;
     case R::Update:
         if (decoding::Update(index) == decoding::Update::Live && !Protocols::liveAvailable()) {
-            refused_ = "Live is not available yet: Complete";
+            refused_ = TextId::DecoderLiveRefused;
             return false;
         }
         s.update = decoding::Update(index);

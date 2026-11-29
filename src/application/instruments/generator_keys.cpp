@@ -1,4 +1,5 @@
 #include "openosc/application/controller.hpp"
+#include "openosc/i18n/text.hpp"
 #include "openosc/generator/capabilities.hpp"
 #include "openosc/generator/frequency.hpp"
 #include "openosc/generator/frequency_steps.hpp"
@@ -14,7 +15,7 @@ void ApplicationController::generatorKeys(uint32_t keys, uint32_t now) {
     if (keys & (Keypad::F2 | Keypad::Menu)) { openFrequencyEditor(); return; }
     if (keys & (Keypad::HoldSave | Keypad::F4)) {
         if (!requestGeneratorOutput(!output.enabled(), now) && !output.enabled()) // After a restart an AWG has nothing loaded.
-            view_.notify(Tooltip::Critical, output.settings().arbitrary() && !output.snapshot().arbitraryPoints ? "No AWG waveform loaded" : "Cannot enable output", now);
+            view_.notify(Tooltip::Critical, output.settings().arbitrary() && !output.snapshot().arbitraryPoints ? tr(TextId::MsgNoAwgWaveformLoaded) : tr(TextId::MsgCannotEnableOutput), now);
     }
     auto settings = output.settings();
     const uint32_t timerHz = output.snapshot().timerHz; // The DAC limits at the clock that runs.
@@ -46,7 +47,7 @@ void ApplicationController::generatorKeys(uint32_t keys, uint32_t now) {
     }
     if (Caps::Amplitude) settings.amplitudeMillivolts = std::min(settings.amplitudeMillivolts, Caps::amplitudeLimitMillivolts(settings.shape, frequency));
     if (keys & (Keypad::Left | Keypad::Right | Keypad::Up | Keypad::Down)) {
-        if (!applyGenerator(settings, now)) view_.notify(Tooltip::Unavailable, "Unsupported output settings", now);
+        if (!applyGenerator(settings, now)) view_.notify(Tooltip::Unavailable, tr(TextId::MsgUnsupportedOutputSettings), now);
     }
 }
 } // namespace openosc

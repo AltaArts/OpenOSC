@@ -1,4 +1,5 @@
 #include "openosc/ui/screens/scope_screen.hpp"
+#include "openosc/i18n/text.hpp"
 #include "openosc/ui/screens/screen_layout.hpp"
 #include "openosc/ui/scope/format.hpp"
 #include "openosc/ui/scope/display_scale.hpp"
@@ -14,12 +15,12 @@ void ScopeScreen::activate(const ApplicationState &state) {
     host_.scopeFooter().selection(measurements_);
     countersValid_=false; readoutsPainted_=false;
     valid_ = false;
-    status_ = "WAITING FOR DATA";
+    status_ = TextId::StatusWaitingForData;
     automatic_=calibrating_=false;
     host_.status(status_, StatusTone::Warning);
     // Closing a panel reactivates this screen: a trace still on display keeps its labels.
     const bool traced=host_.waveform().model().hasFrame();
-    host_.elements().text(ElementId::Measurements, traced ? "" : "No completed capture");
+    host_.elements().text(ElementId::Measurements, traced ? "" : tr(TextId::NoCompletedCapture));
     if (!traced) {
         host_.scopeFooter().clear();
         scope::FrameMetadata next;
@@ -53,7 +54,7 @@ void ScopeScreen::select(unsigned channel) {
 void ScopeScreen::generator(const generator::Snapshot &output, bool captureHalved) {
     if (focus_ == plot::Focus::Zoom) { zoomNote(); return; }
     auto &widget = host_.waveform();
-    char text[64], frequency[24]; // The view marker first, the GEN note after it: no buffer of its own (stack).
+    char text[128], frequency[24]; // The view marker first, the GEN note after it: no buffer of its own (stack).
     plot::ViewZoom::marker(widget.options(), widget.model(), text, sizeof text);
     const size_t view = std::strlen(text);
     const bool gen = output.enabled && output.applied.actualHz.valid() &&
@@ -64,8 +65,12 @@ void ScopeScreen::generator(const generator::Snapshot &output, bool captureHalve
     const int room = width - (plot::PlotFrame::Right + 30) - plot::PlotFrame::Left - 4;
     for (unsigned detail = 3; detail-- > 0;) { // GEN as it is, without ", ADC max /2", without the shape.
         if (!gen) break;
-        std::snprintf(text + view, sizeof text - view, "%sGEN %s%s%s%s", view ? "  " : "", detail < 1 ? "" : shape < generator::ShapeCount ? generator::ShapeNames[shape] : "?",
-                      detail >= 1 ? " " : "", frequency, detail >= 2 && captureHalved ? ", ADC max /2" : "");
+        const char *name = shape < generator::ShapeCount ? tr(generator::ShapeTexts[shape]) : "?";
+        char note[96];
+        if (detail >= 2 && captureHalved) i18n::format<TextId::GeneratorNoteHalved>(note, sizeof note, name, frequency);
+        else if (detail >= 1) i18n::format<TextId::GeneratorNoteShape>(note, sizeof note, name, frequency);
+        else i18n::format<TextId::GeneratorNote>(note, sizeof note, frequency);
+        std::snprintf(text + view, sizeof text - view, "%s%s", view ? "  " : "", note);
         if (!view || Elements::textWidth(text, 12) <= room) break;
     }
     widget.note(text, gen ? host_.theme().generator : host_.theme().cursor);
@@ -73,9 +78,9 @@ void ScopeScreen::generator(const generator::Snapshot &output, bool captureHalve
 // Zoom & Pan (issue #96): its factor and what the arrows do, in place of the GEN note.
 void ScopeScreen::zoomNote() {
     auto &widget = host_.waveform();
-    char factor[16], text[64];
+    char factor[16], text[128];
     plot::ViewZoom::shownFactor(widget.options(), widget.model(), factor, sizeof factor);
-    std::snprintf(text, sizeof text, "ZOOM %s  Up/Dn zoom  L/R %s", factor, panReverse_ ? "later/earlier" : "earlier/later");
+    i18n::format<TextId::ZoomNote>(text, sizeof text, factor, tr(panReverse_ ? TextId::ZoomLaterEarlier : TextId::ZoomEarlierLater));
     widget.note(text, host_.theme().cursor);
 }
 void ScopeScreen::cards() {
@@ -96,28 +101,33 @@ void ScopeScreen::cards() {
     const double secondsPerDivision = framed && !spectrum
         ? plot::DisplayScale::secondsPerDivision(model.viewport(), shown) : shown.timebaseNs / 1e9;
     plot::Format::quantity(secondsPerDivision, "s", time, sizeof time, 3);
-    char probe[24], next[48] = "";
+    char probe[24], next[64] = "";
     plot::DisplayScale::probe(selected, probe, sizeof probe);
-    if (mathSelected_) std::snprintf(title, sizeof title, "Scale MATH");
-    else std::snprintf(title, sizeof title, "Scale CH%u", view.number(channel_));
+    if (mathSelected_) i18n::format<TextId::ScaleOf>(title, sizeof title, "MATH");
+    else {
+        char channel[8];
+        std::snprintf(channel, sizeof channel, "CH%u", view.number(channel_));
+        i18n::format<TextId::ScaleOf>(title, sizeof title, channel);
+    }
     // Keep the value row at the plotted scale. A waiting record can still be on screen after its
     // range changes. Show the next setting in the title until a record at that scale arrives.
     if (framed && !mathSelected_) {
         const bool volts = plot::DisplayScale::voltsPending(shown, widget.options(), next_, channel_);
         const bool seconds = plot::DisplayScale::timePending(shown, widget.options(), next_);
-        char pendingVolts[16] = "", pendingTime[16] = "";
+        char pendingVolts[16] = "", pendingTime[16] = "", both[40];
         if (volts) {
             const auto scaleNext = plot::DisplayScale::channel(next_.channels[channel_], plot::ChannelOptions{});
             plot::Format::quantity(scaleNext.perDivision, scaleNext.unit, pendingVolts, sizeof pendingVolts, 3);
         }
         if (seconds) plot::Format::quantity(next_.timebaseNs / 1e9, "s", pendingTime, sizeof pendingTime, 3);
         if (volts || seconds) {
-            std::snprintf(next, sizeof next, "Next %s%s%s", pendingVolts, volts && seconds ? " " : "", pendingTime);
+            std::snprintf(both, sizeof both, "%s%s%s", pendingVolts, volts && seconds ? " " : "", pendingTime);
+            i18n::format<TextId::NextScale>(next, sizeof next, both);
             const char *first = volts ? pendingVolts : pendingTime;
             if (Elements::textWidth(next, 12) <= ScreenLayout::ButtonWidth - 8)
                 std::snprintf(title, sizeof title, "%s", next);
             else
-                std::snprintf(title, sizeof title, "Next %s", first);
+                i18n::format<TextId::NextScale>(title, sizeof title, first);
         }
     }
     const char *mathCoupling = widget.options().mathView.removeDc ? "AC" : "DC";
@@ -137,20 +147,21 @@ void ScopeScreen::cards() {
     const char *compactProbe = std::strcmp(probe, "x10000") == 0 ? "X10K" : probe;
     if (mathSelected_) std::snprintf(value, sizeof value, "MATH %s", mathCoupling);
     else std::snprintf(value, sizeof value, "CH%u %s %s", view.number(channel_), plot::DisplayScale::coupling(selected), compactProbe);
-    bar.item(1, "Position", value);
-    static constexpr const char *modes[] = {"AUTO", "NORM", "SNGL"};
-    static constexpr const char *types[] = {"Trigger", "Pulse width", "Runt", "Rise/Fall"};
+    bar.item(1, TextId::CardPosition, value);
+    static constexpr const char *modes[] = {"AUTO", "NORM", "SNGL"}; // Trigger mode annunciators.
+    static constexpr TextId types[] = {TextId::CardTrigger, TextId::TriggerPulseWidth, TextId::TriggerRunt, TextId::CardRiseFall};
     std::snprintf(value, sizeof value, "CH%u %s", view.number(unsigned(model.triggerChannel())), modes[unsigned(triggerMode_) % 3]);
     bar.item(2, types[unsigned(triggerType_)], value);
     if (focus_ == plot::Focus::Zoom) { // Zoom & Pan: F4 goes back to the card it came from.
         char factor[16];
         plot::ViewZoom::shownFactor(widget.options(), model, factor, sizeof factor);
-        std::snprintf(value, sizeof value, "Zoom %s", factor);
-        bar.item(3, "Back", value);
+        i18n::format<TextId::CardZoom>(value, sizeof value, factor);
+        bar.item(3, TextId::Back, value);
     } else if (focus_ == plot::Focus::Cursor && model.cursorFocus() != plot::CursorLine::None)
-        bar.item(3, "Cursor", plot::CursorControl::lineName(model.cursorFocus(), spectrum));
+        bar.item(3, TextId::CardCursor, plot::CursorControl::lineName(model.cursorFocus(), spectrum));
     else
-        bar.item(3, "Analyze", widget.options().mode == plot::Mode::XY ? "XY" : spectrum ? "FFT" : widget.options().mode == plot::Mode::SpectrumOverlay ? "Y-T+FFT" : "Display");
+        bar.item(3, TextId::CardAnalyze, widget.options().mode == plot::Mode::XY ? TextRef("XY") : spectrum ? TextRef("FFT")
+                 : widget.options().mode == plot::Mode::SpectrumOverlay ? TextRef("Y-T+FFT") : TextRef(TextId::AnalyzeDisplay));
     // Selected, each card takes the colour of what it acts on (issue #21): F1 Scale and F2 Position
     // the selected channel's, F3 Trigger the source channel's, F4 Analyze/Cursor neutral.
     using Tint = ParameterBar::Tint;

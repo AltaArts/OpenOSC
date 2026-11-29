@@ -1,4 +1,5 @@
 #include "openosc/ui/components/parameter_bar.hpp"
+#include "openosc/i18n/utf8.hpp"
 #include "openosc/settings/color_value.hpp"
 #include <algorithm>
 #include <cstdio>
@@ -51,7 +52,10 @@ lv_obj_t *ParameterBar::create(lv_obj_t *parent) {
     lv_obj_set_scrollable(root_, false);
     selected_ = screenSelected_ = Count;
     context_ = false;
-    for (unsigned i = 0; i < Count; ++i) { screen_[i] = {}; live_[i] = true; for (auto *&child : hidden_[i]) child = nullptr; }
+    for (unsigned i = 0; i < Count; ++i) {
+        screen_[i] = {}; live_[i] = true; shownIds_[i][0] = shownIds_[i][1] = TextId::Count;
+        for (auto *&child : hidden_[i]) child = nullptr;
+    }
     for (unsigned i = 0; i < Count; ++i) {
         cards_[i] = lv_obj_create(root_);
         lv_obj_remove_style_all(cards_[i]);
@@ -64,6 +68,7 @@ lv_obj_t *ParameterBar::create(lv_obj_t *parent) {
         lv_obj_set_style_text_font(titles_[i], Elements::font(12), 0);
         lv_obj_set_style_text_font(values_[i], Elements::font(12), 0);
     }
+    titleFace_ = valueFace_ = Elements::font(12);
     for (auto &t : tints_) t = Tint::Highlight;
     bottom_ = false;
     // On the bottom edge the cards reach Radius past the bar, so their lower corners fall outside
@@ -85,22 +90,39 @@ void ParameterBar::arrange() {
         lv_obj_set_size(cards_[i], w, height + (bottom_ ? Radius : 0));
         lv_obj_set_pos(titles_[i], 4, 1);
         lv_obj_set_size(titles_[i], std::max(1, w - 8), 14);
-        const int line = lv_font_get_line_height(lv_obj_get_style_text_font(values_[i], LV_PART_MAIN));
+        const int line = lv_font_get_line_height(valueFace_); // The set face's: a smaller one chosen by fit() moves nothing.
         const int top = height >= line + 16 ? 16 : 1;
         lv_obj_set_hidden(titles_[i], top == 1);
         lv_obj_set_pos(values_[i], 4, top);
-        lv_obj_set_size(values_[i], std::max(1, w - 8), std::max(1, std::min(line, height - top)));
+        heights_[i] = std::max(1, std::min(line, height - top));
+        lv_obj_set_size(values_[i], std::max(1, w - 8), heights_[i]);
         fit(i);
     }
 }
 void ParameterBar::fit(unsigned i) {
-    if (customFont_) return; // The DMM's Card text font is the user's choice.
-    for (auto *label : {titles_[i], values_[i]}) {
-        const auto *current = lv_obj_get_style_text_font(label, LV_PART_MAIN);
-        if (current != Elements::font(12) && current != Elements::font(11)) continue; // Another theme size: kept.
-        const bool condensed = label == values_[i] && !context_ && screen_[i].condensed;
-        const auto *font = !condensed && Elements::textWidth(lv_label_get_text(label), 12) <= widths_[i] - 8 ? Elements::font(12) : Elements::font(11);
-        if (current != font) lv_obj_set_style_text_font(label, font, 0);
+    for (unsigned part = 0; part < 2; ++part) {
+        auto *label = part ? values_[i] : titles_[i];
+        const auto *nominal = part ? valueFace_ : titleFace_;
+        const TextId id = shownIds_[i][part];
+        char text[ValueBytes];
+        if (id == TextId::Count) utf8::copy(text, sizeof text, lv_label_get_text(label)); // A run-time text: as set.
+        const auto candidates = id != TextId::Count ? TextCandidates::of(id) : TextCandidates::of(text);
+        // The DMM's Card text font (the user's choice) or another theme size: that face, and IBM Plex 12
+        // then the condensed 11 only for a text it cannot show whole.
+        const bool fixed = customFont_ || (nominal != Elements::font(12) && nominal != Elements::font(11));
+        const bool condensed = part && !context_ && screen_[i].condensed;
+        auto policy = fixed ? TextPolicy::faces(nominal, Elements::font(12), !part)
+                    : condensed ? TextPolicy::single(Elements::font(11)) : TextPolicy::faces(Elements::font(12), Elements::font(11), !part);
+        if (fixed && policy.fonts[policy.fontCount - 1] != Elements::font(11)) policy.fonts[policy.fontCount++] = Elements::font(11);
+        policy.critical = part != 0; // A value (a setting, a reading) is never cut; a title may end in an ellipsis.
+        const int width = widths_[i] - 8, height = part ? heights_[i] : 14;
+        if (widths_[i] <= 8) { // Not arranged yet: the text alone; arrange() fits it in its card.
+            TextFit::apply(label, {candidates.text[0], nominal});
+            continue;
+        }
+        const auto choice = TextFit::choose(candidates, policy, width, height); // The label as arranged: a shorter one takes a smaller face.
+        TextDiagnostics::report(part ? "ParameterBar.value" : "ParameterBar.title", candidates, policy, choice, width, height);
+        TextFit::apply(label, choice);
     }
 }
 void ParameterBar::resized(lv_event_t *event) {
@@ -116,6 +138,8 @@ void ParameterBar::palette(const Theme &theme, const ElementStyle &style) {
     neutral_ = theme.foreground;
     math_ = theme.math;
     selectedText_ = customFont_ = false;
+    titleFace_ = Elements::font(12);
+    valueFace_ = Elements::font(style.font);
     if (screenSelected_ >= Count) screenSelected_ = 0;
     if (!context_) selected_ = screenSelected_;
     for (unsigned i = 0; i < Count; ++i) {
@@ -129,6 +153,7 @@ void ParameterBar::text(const lv_font_t *font, uint32_t color, bool selected) {
     foreground_ = color;
     selectedText_ = selected;
     customFont_ = true;
+    titleFace_ = valueFace_ = font;
     for (unsigned i = 0; i < Count; ++i) {
         if (lv_obj_get_style_text_font(values_[i], LV_PART_MAIN) != font) lv_obj_set_style_text_font(values_[i], font, 0);
         if (lv_obj_get_style_text_font(titles_[i], LV_PART_MAIN) != font) lv_obj_set_style_text_font(titles_[i], font, 0);
@@ -189,19 +214,30 @@ void ParameterBar::select(unsigned index) {
     selected_ = index;
     paint();
 }
-void ParameterBar::show(unsigned index, const char *title, const char *value) {
-    if (std::strcmp(lv_label_get_text(titles_[index]), title)) { lv_label_set_text(titles_[index], title); fit(index); }
-    if (std::strcmp(lv_label_get_text(values_[index]), value)) { lv_label_set_text(values_[index], value); fit(index); }
+void ParameterBar::show(unsigned index, TextRef title, TextRef value) {
+    // Unchanged texts (the same TextIds, or the same run-time text on the label) are not fitted again.
+    const bool titleSame = title.localized() ? shownIds_[index][0] == title.id
+                                             : shownIds_[index][0] == TextId::Count && !std::strcmp(lv_label_get_text(titles_[index]), title.raw);
+    const bool valueSame = value.localized() ? shownIds_[index][1] == value.id
+                                             : shownIds_[index][1] == TextId::Count && !std::strcmp(lv_label_get_text(values_[index]), value.raw);
+    if (titleSame && valueSame) return;
+    shownIds_[index][0] = title.id;
+    shownIds_[index][1] = value.id;
+    if (!title.localized()) lv_label_set_text(titles_[index], title.raw);
+    if (!value.localized()) lv_label_set_text(values_[index], value.raw);
+    fit(index);
 }
-void ParameterBar::item(unsigned index, const char *title, const char *value, bool marked, bool condensed) {
+void ParameterBar::item(unsigned index, TextRef title, TextRef value, bool marked, bool condensed) {
     if (index >= Count) return;
     auto &card = screen_[index];
-    std::snprintf(card.title, sizeof card.title, "%s", title);
-    std::snprintf(card.value, sizeof card.value, "%s", value);
+    card.titleId = title.id;
+    card.valueId = value.id;
+    utf8::copy(card.title, sizeof card.title, title.localized() ? "" : title.raw);
+    utf8::copy(card.value, sizeof card.value, value.localized() ? "" : value.raw);
     const bool remark = card.marked != marked, refit = card.condensed != condensed;
     card.marked = marked; card.condensed = condensed;
     if (context_) return; // Kept for release().
-    show(index, card.title, card.value);
+    show(index, card.titleText(), card.valueText());
     if (refit) fit(index);
     if (remark) paint();
 }
@@ -251,7 +287,7 @@ void ParameterBar::release() {
     context_ = false;
     for (unsigned i = 0; i < Count; ++i) {
         live_[i] = true;
-        show(i, screen_[i].title, screen_[i].value);
+        show(i, screen_[i].titleText(), screen_[i].valueText());
         if (screen_[i].condensed) fit(i); // The same text as the context's keeps its face otherwise.
     }
     decorations(true);

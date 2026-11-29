@@ -1,4 +1,5 @@
 #include "openosc/application/run_mode_switch.hpp"
+#include "openosc/i18n/text.hpp"
 
 namespace openosc {
 RunModeSwitch::Result RunModeSwitch::change(Steps &steps, uint32_t target, Link &link) {
@@ -30,15 +31,15 @@ RunModeSwitch::Result RunModeSwitch::change(Steps &steps, uint32_t target, Link 
 }
 const char *RunModeSwitch::describe(Outcome outcome) {
     switch (outcome) {
-    case Outcome::Applied: return "Run mode applied";
-    case Outcome::Unchanged: return "Run mode already active";
-    case Outcome::Refused: return "Run mode busy: finish the current operation";
-    case Outcome::Disrupted: return "Run mode not changed; acquisition stopped";
-    case Outcome::Restored: return "Clock did not lock; previous mode restored";
-    case Outcome::Fallback: return "Clock did not lock; 200 MHz fallback";
-    case Outcome::Failed: return "Clock failure: running on HSI, restart";
-    case Outcome::ResumeFailed: return "Run mode applied; restart acquisition";
-    case Outcome::Unguarded: return "360 MHz not started: boot guard unavailable";
+    case Outcome::Applied: return tr(TextId::MsgRunModeApplied);
+    case Outcome::Unchanged: return tr(TextId::MsgRunModeAlreadyActive);
+    case Outcome::Refused: return tr(TextId::MsgRunModeBusyFinishTheCurrentOperation);
+    case Outcome::Disrupted: return tr(TextId::MsgRunModeNotChangedAcquisitionStopped);
+    case Outcome::Restored: return tr(TextId::MsgClockDidNotLockPreviousModeRestored);
+    case Outcome::Fallback: return tr(TextId::MsgClockDidNotLock200MhzFallback);
+    case Outcome::Failed: return tr(TextId::MsgClockFailureRunningOnHsiRestart);
+    case Outcome::ResumeFailed: return tr(TextId::MsgRunModeAppliedRestartAcquisition);
+    case Outcome::Unguarded: return tr(TextId::Msg360MhzNotStartedBootGuardUnavailable);
     }
     return "";
 }

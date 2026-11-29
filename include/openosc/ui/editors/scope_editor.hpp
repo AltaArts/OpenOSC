@@ -27,7 +27,8 @@ public:
     // the colour row only for Mono.
     enum Row : unsigned { Channel, Enabled, Coupling, Probe, Scale, Zero, Invert, TraceBrightness, Density, DensityColor, Fields };
     void channelView(plot::ChannelView view) { view_ = view; }
-    const char *title() const override { return "CHANNEL"; }
+    const char *title() const override { return tr(TextId::ChannelTitle); }
+    int softKey() const override { return 0; } // F1: the channel's card.
     void value(unsigned row, char *output, size_t capacity) const override;
     unsigned options(unsigned row) const override;
     unsigned option(unsigned row) const override;
@@ -38,7 +39,7 @@ public:
     void setNumber(unsigned row, int32_t value) override { if (row == Zero) request_.frontend.position[channel_] = value; }
     unsigned count() const override { return plot_.channels[channel_].grade == plot::Grade::Mono ? Fields : DensityColor; }
     PropertyKind kind(unsigned row) const override;
-    void name(unsigned row, char *output, size_t capacity) const override;
+    TextId nameId(unsigned row) const override;
     bool optionSwatch(unsigned row, unsigned option, uint32_t &rgb) const override;
     bool valueSwatch(unsigned row, uint32_t &rgb) const override { return optionSwatch(row, option(row), rgb); }
 private:
@@ -47,7 +48,7 @@ private:
 class AcquisitionEditor final : public ScopeEditor {
 public:
     enum Row : unsigned { Timebase, Memory, Captured, Rate, Rolling, DeepMemory, Fields };
-    const char *title() const override { return "ACQUISITION"; }
+    const char *title() const override { return tr(TextId::AcquisitionTitle); }
     void snapshot(const scope::FrameMetadata &metadata) { metadata_ = metadata; }
     void value(unsigned row, char *output, size_t capacity) const override;
     unsigned options(unsigned row) const override;
@@ -56,7 +57,7 @@ public:
     bool choose(unsigned row, unsigned index) override;
     unsigned count() const override { return Fields; }
     PropertyKind kind(unsigned row) const override;
-    void name(unsigned row, char *output, size_t capacity) const override;
+    TextId nameId(unsigned row) const override;
 private:
     scope::FrameMetadata metadata_;
 };

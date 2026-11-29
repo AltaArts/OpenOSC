@@ -1,4 +1,5 @@
 #include "openosc/ui/editors/scope_editor.hpp"
+#include "openosc/i18n/text.hpp"
 #include "openosc/acquisition/probe_attenuation.hpp"
 #include "openosc/ui/scope/format.hpp"
 #include "openosc/settings/color_value.hpp"
@@ -13,10 +14,10 @@ PropertyKind ChannelEditor::kind(unsigned row) const {
     default: return PropertyKind::Choice;
     }
 }
-void ChannelEditor::name(unsigned row, char *output, size_t capacity) const {
-    static constexpr const char *names[] = {"Channel", "Enabled", "Coupling", "Probe", "Scale / div", "Analog zero", "Invert",
-                                            "Trace brightness", "Density", "Density color"};
-    std::snprintf(output, capacity, "%s", row < Fields ? names[row] : "");
+TextId ChannelEditor::nameId(unsigned row) const {
+    static constexpr TextId names[] = {TextId::Channel, TextId::Enabled, TextId::Coupling, TextId::Probe, TextId::ScalePerDivision,
+                                       TextId::AnalogZero, TextId::Invert, TextId::TraceBrightness, TextId::Density, TextId::DensityColor};
+    return row < Fields ? names[row] : TextId::Count;
 }
 unsigned ChannelEditor::options(unsigned row) const {
     switch (row) {
@@ -66,12 +67,12 @@ void ChannelEditor::optionName(unsigned row, unsigned index, char *output, size_
         break;
     }
     case Density: {
-        static constexpr const char *grades[] = {"Off", "Colors", "Mono"};
-        std::snprintf(output, capacity, "%s", grades[index % 3]);
+        static constexpr TextId grades[] = {TextId::Off, TextId::DensityColors, TextId::DensityMono};
+        i18n::copy(output, capacity, grades[index % 3]);
         break;
     }
     case DensityColor:
-        std::snprintf(output, capacity, "%s", index ? ColorCatalog::swatch(index - 1).name : "Channel");
+        i18n::copy(output, capacity, index ? ColorCatalog::swatch(index - 1).name : TextId::Channel);
         break;
     default: PropertyList::optionName(row, index, output, capacity); break;
     }
@@ -88,8 +89,8 @@ void ChannelEditor::value(unsigned row, char *output, size_t capacity) const {
         // Shows where the record memory goes: this channel's points, or what the other one gets.
         char points[16];
         plot::Format::points(request_.depth(), points, sizeof points);
-        if (f.enabled[channel_]) std::snprintf(output, capacity, "On, %s pts", points);
-        else std::snprintf(output, capacity, "Off, CH%u %s pts", view_.number(channel_ ^ 1), points);
+        if (f.enabled[channel_]) i18n::format<TextId::ChannelOnPoints>(output, capacity, points);
+        else i18n::format<TextId::ChannelOffOtherPoints>(output, capacity, i18n::Integer(long(view_.number(channel_ ^ 1))), points);
         break;
     }
     case Probe: std::snprintf(output, capacity, "%lu:%lu", (unsigned long)request_.probeNumerator[channel_],
@@ -124,8 +125,8 @@ void ChannelEditor::adjust(unsigned row, int direction) {
     case Channel: channel_ ^= 1; break;
     case Enabled:
         // The record memory stays the same total: switching a channel redistributes it.
-        if (frontend.enabled[channel_] && plot_.mode == plot::Mode::XY && frontend.enabled[other]) { notice_ = "X-Y needs CH1 and CH2 on"; break; }
-        if (!request_.setChannel(channel_, !frontend.enabled[channel_])) notice_ = view_.slot(channel_) ? "CH2 is the last channel on" : "CH1 is the last channel on";
+        if (frontend.enabled[channel_] && plot_.mode == plot::Mode::XY && frontend.enabled[other]) { notice_ = tr(TextId::XyNeedsBoth); break; }
+        if (!request_.setChannel(channel_, !frontend.enabled[channel_])) notice_ = tr(view_.slot(channel_) ? TextId::Ch2LastOn : TextId::Ch1LastOn);
         break;
     case Coupling: frontend.coupling[channel_] = scope::Coupling(unsigned(frontend.coupling[channel_]) ^ 1); break;
     case Zero: frontend.position[channel_] = std::clamp(frontend.position[channel_] + (direction > 0 ? 1 : -1), 0, 160); break;

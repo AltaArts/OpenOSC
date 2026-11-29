@@ -1,4 +1,5 @@
 #include "openosc/application/controller.hpp"
+#include "openosc/i18n/text.hpp"
 #include "openosc/platform/power.hpp"
 #include "openosc/usb/instrument_usb.hpp"
 
@@ -37,7 +38,7 @@ bool ApplicationController::servicePower(uint32_t keys,uint32_t now,bool measure
     if (shutdown_!=Shutdown::None) return wake;
     if (measured) idle_.measured(now); // The backlight and the idle power-off restart; no key is taken.
     const auto low=lowBattery_.poll(battery_.state(),now);
-    if (low.warning && uiReady_) view_.notify(Tooltip::Critical, "Low battery: power off in 20 seconds",now);
+    if (low.warning && uiReady_) view_.notify(Tooltip::Critical, tr(TextId::MsgLowBatteryPowerOffIn20Seconds),now);
     if (low.powerOff) {
         confirmAction_=ShutdownAction::PowerOff; requestShutdown(now); return wake;
     }
@@ -53,7 +54,7 @@ bool ApplicationController::servicePower(uint32_t keys,uint32_t now,bool measure
         dimmed_=state.dimmed;
         applyBrightness();
     }
-    if (state.warning && uiReady_) view_.notify(Tooltip::Critical, "Idle power off in 20 seconds",now);
+    if (state.warning && uiReady_) view_.notify(Tooltip::Critical, tr(TextId::MsgIdlePowerOffIn20Seconds),now);
     if (state.powerOff) { confirmAction_=ShutdownAction::PowerOff; requestShutdown(now); }
     return wake;
 }

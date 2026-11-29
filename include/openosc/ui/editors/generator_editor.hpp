@@ -31,10 +31,11 @@ public:
     }
     const generator::Settings &settings() const { return draft_.settings; }
     bool wave() const { return wave_; }
-    const char *title() const override { return wave_ ? "WAVEFORM" : "PARAMETERS"; }
+    const char *title() const override { return tr(wave_ ? TextId::WaveformTitle : TextId::ParametersTitle); }
+    int softKey() const override { return wave_ ? 0 : 2; } // F1 Wave, F3 Params.
     const generator::Settings *preview() const override { return &draft_.settings; }
     const char *notice() const override {
-        return draft_.clamped ? "Frequency clamped to shape maximum" : draft_.amplitudeClamped ? "Amplitude clamped to shape limit" : nullptr;
+        return draft_.clamped ? tr(TextId::FrequencyClamped) : draft_.amplitudeClamped ? tr(TextId::AmplitudeClamped) : nullptr;
     }
     Row row(unsigned index) const;
     void value(unsigned row, char *output, size_t capacity) const override;
@@ -52,7 +53,7 @@ public:
     void cancelEdit(unsigned, int32_t) override { draft_ = checkpoint_; }
     unsigned count() const override;
     PropertyKind kind(unsigned row) const override;
-    void name(unsigned row, char *output, size_t capacity) const override;
+    TextId nameId(unsigned row) const override;
 private:
     void limit(); // Frequency and amplitude within what the shape allows.
     struct Draft {

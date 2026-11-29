@@ -1,4 +1,5 @@
 #include "openosc/application/awg_files.hpp"
+#include "openosc/i18n/text.hpp"
 #include "openosc/storage/directories.hpp"
 #include "openosc/storage/layout.hpp"
 #include <cstdio>
@@ -13,14 +14,14 @@ bool AwgFiles::supportedName(const char *name) {
 }
 bool AwgFiles::scan(unsigned first) {
     count_ = visible_ = 0; first_ = first;
-    if (!fs_.mounted()) return fail("Storage not available");
+    if (!fs_.mounted()) return fail(tr(TextId::MsgStorageNotAvailable));
     DIR directory{};
     FRESULT result = f_opendir(&directory, Layout::Awg);
     if (result == FR_NO_PATH) { // The first time: the directory a computer copies the files into.
-        if (storage::ensureDirectory(Layout::Awg) != FR_OK) return fail("Cannot create /openosc/AWG");
+        if (storage::ensureDirectory(Layout::Awg) != FR_OK) return fail(tr(TextId::MsgCannotCreateOpenoscAwg));
         return true;
     }
-    if (result != FR_OK) return fail("Cannot read /openosc/AWG");
+    if (result != FR_OK) return fail(tr(TextId::MsgCannotReadOpenoscAwg));
     FILINFO info{};
     while ((result = f_readdir(&directory, &info)) == FR_OK && info.fname[0]) {
         if ((info.fattrib & (AM_DIR | AM_HID | AM_SYS)) || !supportedName(info.fname)) continue;
@@ -31,7 +32,7 @@ bool AwgFiles::scan(unsigned first) {
         ++count_;
     }
     const FRESULT closed = f_closedir(&directory);
-    return result == FR_OK && closed == FR_OK ? true : fail("Cannot read /openosc/AWG");
+    return result == FR_OK && closed == FR_OK ? true : fail(tr(TextId::MsgCannotReadOpenoscAwg));
 }
 bool AwgFiles::refresh() {
     error_ = nullptr;
@@ -48,7 +49,7 @@ bool AwgFiles::move(int direction) {
 ui::ImageList AwgFiles::list() const {
     ui::ImageList page;
     page.visible = visible_; page.selected = selected_; page.first = first_; page.total = count_;
-    page.empty = "No CSV files"; page.location = Layout::Awg;
+    page.empty = tr(TextId::MsgNoCsvFiles); page.location = Layout::Awg;
     for (unsigned i = 0; i < visible_; ++i) {
         page.names[i] = names_[i];
         const uint32_t bytes = sizes_[i];
@@ -61,22 +62,22 @@ ui::ImageList AwgFiles::list() const {
 bool AwgFiles::open() {
     close();
     error_ = nullptr;
-    if (!name()[0]) return fail("No file selected");
-    if (sizes_[selected_ - first_] > generator::ArbitraryCsv::MaximumBytes) return fail("File larger than 64 KiB");
+    if (!name()[0]) return fail(tr(TextId::MsgNoFileSelected));
+    if (sizes_[selected_ - first_] > generator::ArbitraryCsv::MaximumBytes) return fail(tr(TextId::MsgFileLargerThan64Kib));
     char path[sizeof "/openosc/AWG/" + NameBytes];
     std::snprintf(path, sizeof path, "%s/%s", Layout::Awg, name());
-    if (!fs_.mounted() || f_open(&file_, path, FA_READ) != FR_OK) return fail("Cannot open file");
+    if (!fs_.mounted() || f_open(&file_, path, FA_READ) != FR_OK) return fail(tr(TextId::MsgCannotOpenFile));
     open_ = true;
     csv_.begin();
     return true;
 }
 AwgFiles::Step AwgFiles::read(generator::CodeSink &sink, uint32_t budget) {
-    if (!open_) { fail("No file open"); return Step::Failed; }
+    if (!open_) { fail(tr(TextId::MsgNoFileOpen)); return Step::Failed; }
     bool ok = true, end = false;
     while (ok && !end && budget) {
         UINT count = 0;
         const UINT want = UINT(budget < sizeof chunk_ ? budget : sizeof chunk_);
-        if (f_read(&file_, chunk_, want, &count) != FR_OK) { close(); fail("File read failed"); return Step::Failed; }
+        if (f_read(&file_, chunk_, want, &count) != FR_OK) { close(); fail(tr(TextId::MsgFileReadFailed)); return Step::Failed; }
         budget -= count;
         end = count < want;
         ok = csv_.feed(chunk_, count, sink);
@@ -85,8 +86,8 @@ AwgFiles::Step AwgFiles::read(generator::CodeSink &sink, uint32_t budget) {
     if (!ok) {
         const auto e = csv_.error();
         if (e == generator::ArbitraryCsv::Error::TooFew || e == generator::ArbitraryCsv::Error::Size || e == generator::ArbitraryCsv::Error::Stage)
-            std::snprintf(message_, sizeof message_, "Not loaded: %s", generator::ArbitraryCsv::text(e));
-        else std::snprintf(message_, sizeof message_, "Line %lu: %s", (unsigned long)csv_.line(), generator::ArbitraryCsv::text(e));
+            i18n::format<TextId::AwgNotLoaded>(message_, sizeof message_, tr(generator::ArbitraryCsv::text(e)));
+        else i18n::format<TextId::AwgLineError>(message_, sizeof message_, i18n::Integer(long(csv_.line())), tr(generator::ArbitraryCsv::text(e)));
         close();
         error_ = message_;
         return Step::Failed;

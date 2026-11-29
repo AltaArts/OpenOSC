@@ -1,5 +1,7 @@
 #include "openosc/ui/scope/painter.hpp"
+#include "openosc/i18n/text.hpp"
 #include "openosc/ui/components/elements.hpp"
+#include "openosc/ui/components/text_fit.hpp"
 #include <algorithm>
 
 namespace openosc::plot {
@@ -53,19 +55,20 @@ void Painter::recordGaps(const RecordGaps &gaps) {
 // Over the traces: what the part is, centred in it, only where the words fit inside it.
 void Painter::recordGapLabels(const RecordGaps &gaps) {
     if (!gaps.any() || lv_area_get_height(&area_) < TextHeight) return;
-    const auto label = [&](int x0, int x1, const char *full, const char *brief) {
-        for (const char *value : {full, brief}) {
-            const int width = ui::Elements::textWidth(value) + 4;
+    const auto label = [&](int x0, int x1, TextId id) { // Its full or short version, where one fits the part.
+        const auto words = ui::TextCandidates::of(id);
+        for (unsigned v = 0; v < words.count; ++v) {
+            const int width = ui::Elements::textWidth(words.text[v]) + 4;
             if (width > x1 - x0) continue;
-            text(value, x0 + (x1 - x0 - width) / 2, lv_area_get_height(&area_) / 2 - 6, palette_.readout, width, true);
+            text(words.text[v], x0 + (x1 - x0 - width) / 2, lv_area_get_height(&area_) / 2 - 6, palette_.readout, width, true);
             return;
         }
     };
     const int w = int(gaps.width);
-    if (gaps.whole()) label(0, w, "OUTSIDE RECORD", "OUTSIDE");
+    if (gaps.whole()) label(0, w, TextId::RecordOutside);
     else {
-        if (gaps.before) label(0, int(gaps.before), "START OF RECORD", "START");
-        if (gaps.after) label(w - int(gaps.after), w, "END OF RECORD", "END");
+        if (gaps.before) label(0, int(gaps.before), TextId::RecordStart);
+        if (gaps.after) label(w - int(gaps.after), w, TextId::RecordEnd);
     }
 }
 } // namespace openosc::plot

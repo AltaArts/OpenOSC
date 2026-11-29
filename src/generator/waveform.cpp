@@ -76,14 +76,6 @@ CodeRange Levels::codes(const Settings &s) {
 const char *Levels::label(Level level) {
     return level == Level::Low ? "1.0" : level == Level::Custom ? nullptr : "2.5";
 }
-void Levels::describe(const Settings &s, char *output, size_t capacity) {
-    if (!capacity) return;
-    const char *caption = label(s.level);
-    const auto range = codes(s);
-    if (!caption) std::snprintf(output, capacity, "Custom DAC %u-%u", range.minimum, range.maximum);
-    else if (pwm(s)) std::snprintf(output, capacity, "PWM logic level, factory label %sV", caption);
-    else std::snprintf(output, capacity, "DAC %u-%u, factory label %sV", range.minimum, range.maximum, caption);
-}
 bool WaveTable::build(const Settings &settings, uint16_t *samples, size_t count) {
     if (!settings.valid() || settings.arbitrary() || !samples || count < 2 || count > 4096)
         return false; // Arbitrary samples are loaded (ArbitraryBanks), never built.

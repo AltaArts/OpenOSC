@@ -1,12 +1,22 @@
 #include "openosc/ui/editors/meter_log_properties.hpp"
+#include "openosc/i18n/text.hpp"
+#include "openosc/i18n/utf8.hpp"
 #include <cstdio>
 
 namespace openosc::ui {
 using Settings = dmm::LogSettings;
 const char *MeterLogProperties::notice() const {
-    if (state_.recording) return "Recording: changes apply to the next session";
-    return settings_.mode() == dmm::LogMode::Event ? "A record each time the reading leaves its band"
-                                                 : "A row each interval: min, max, avg";
+    if (state_.recording) return tr(TextId::LogNoticeRecording);
+    return tr(settings_.mode() == dmm::LogMode::Event ? TextId::LogNoticeEvent : TextId::LogNoticeInterval);
+}
+const char *MeterLogProperties::endName(dmm::LogEnd end) {
+    static constexpr TextId names[] = {TextId::LogEndNone, TextId::LogEndManual, TextId::LogEndDuration, TextId::LogEndModeChange,
+                                       TextId::LogEndShutdown, TextId::LogEndStorageFull, TextId::LogEndError};
+    static_assert(sizeof names / sizeof *names == unsigned(dmm::LogEnd::Count));
+    return tr(names[unsigned(end) < unsigned(dmm::LogEnd::Count) ? unsigned(end) : 0]);
+}
+const char *MeterLogProperties::modeName(dmm::LogMode mode) {
+    return tr(mode == dmm::LogMode::Event ? TextId::LogEvent : TextId::LogInterval);
 }
 PropertyKind MeterLogProperties::kind(unsigned row) const {
     switch (row) {
@@ -16,11 +26,11 @@ PropertyKind MeterLogProperties::kind(unsigned row) const {
     default: return PropertyKind::Info;
     }
 }
-void MeterLogProperties::name(unsigned row, char *output, size_t capacity) const {
-    static constexpr const char *names[] = {"", "Mode", "Interval", "Duration", "Event band", "Estimate", "Saved sessions"};
-    if (row == Action)
-        std::snprintf(output, capacity, "%s", state_.recording ? "Stop session" : state_.committing ? "Saving session" : "Start session");
-    else std::snprintf(output, capacity, "%s", row < Count ? names[row] : "");
+TextId MeterLogProperties::nameId(unsigned row) const {
+    static constexpr TextId names[] = {TextId::Count, TextId::Mode, TextId::LogIntervalRow, TextId::LogDuration, TextId::LogEventBand,
+                                       TextId::LogEstimate, TextId::LogSavedSessions};
+    if (row == Action) return state_.recording ? TextId::LogStop : state_.committing ? TextId::LogSaving : TextId::LogStart;
+    return row < Count ? names[row] : TextId::Count;
 }
 unsigned MeterLogProperties::options(unsigned row) const {
     switch (row) {
@@ -42,7 +52,7 @@ unsigned MeterLogProperties::option(unsigned row) const {
 }
 void MeterLogProperties::optionName(unsigned row, unsigned index, char *output, size_t capacity) const {
     switch (row) {
-    case Mode: std::snprintf(output, capacity, "%s", Settings::name(dmm::LogMode(index < options(row) ? index : 0))); break;
+    case Mode: utf8::copy(output, capacity, modeName(dmm::LogMode(index < options(row) ? index : 0))); break;
     case Interval: span(Settings::Intervals[index < Settings::IntervalCount ? index : 0], output, capacity); break;
     case Duration: span(Settings::Durations[index < Settings::DurationCount ? index : 0], output, capacity); break;
     case Threshold: percent(Settings::Bands[index < Settings::BandCount ? index : 0], output, capacity); break;
@@ -53,24 +63,25 @@ void MeterLogProperties::value(unsigned row, char *output, size_t capacity) cons
     if (!capacity) return;
     switch (row) {
     case Action: {
-        if (!state_.recording && !state_.committing) { std::snprintf(output, capacity, "Ready"); break; }
+        if (!state_.recording && !state_.committing) { i18n::copy(output, capacity, TextId::Ready); break; }
         char time[24];
         clock(uint64_t(state_.elapsedS) * 1000000, time, sizeof time);
-        std::snprintf(output, capacity, "%s %s", state_.recording ? "REC" : "Saving", time);
+        if (state_.recording) i18n::format<TextId::LogRecordingTime>(output, capacity, time);
+        else i18n::format<TextId::LogSavingTime>(output, capacity, time);
         break;
     }
     case Estimate: {
         if (settings_.mode() == dmm::LogMode::Event) {
-            std::snprintf(output, capacity, "Up to %lu KB", static_cast<unsigned long>(settings_.reserveBytes() / 1024));
+            i18n::format<TextId::LogUpToKilobytes>(output, capacity, i18n::Integer(long(settings_.reserveBytes() / 1024)));
             break;
         }
         const uint32_t rows = settings_.plannedRows();
         if (!settings_.fits()) {
-            std::snprintf(output, capacity, "Too long: %lu rows max", static_cast<unsigned long>(Settings::MaximumRows));
+            i18n::format<TextId::LogTooLong>(output, capacity, i18n::Integer(long(Settings::MaximumRows)));
             break;
         }
-        std::snprintf(output, capacity, "%lu rows, %lu KB", static_cast<unsigned long>(rows),
-                      static_cast<unsigned long>((settings_.reserveBytes() + 1023) / 1024));
+        i18n::format<TextId::LogRowsKilobytes>(output, capacity, i18n::Integer(long(rows)),
+                                               i18n::Integer(long((settings_.reserveBytes() + 1023) / 1024)));
         break;
     }
     case Sessions: output[0] = 0; break;

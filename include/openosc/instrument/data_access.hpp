@@ -183,7 +183,7 @@ class DataAccess : private calibration::ZeroInstrument, private generator::BusCl
     uint32_t dmmRestarts() const { return watchdog_.restarts(); }
     uint32_t dmmReselects() const { return watchdog_.reselects(); } // Powered again in its default function, silently.
     DataStatus dmmCommandStatus() const { return dmm_.status(); }
-    const char *dmmCommandName() const { return dmm_.operation(); }
+    i18n::TextId dmmCommandName() const { return dmm_.operation(); }
     DataStatus dmmSelectionStatus() const { return dmm_.selectionStatus(); }
     bool recordScope(ScopeRecorder::Format format);
     ScopeRecorder &scopeRecorder() { return recorder_; }

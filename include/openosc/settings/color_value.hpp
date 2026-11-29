@@ -1,5 +1,6 @@
 #pragma once
 #include <cstddef>
+#include "openosc/i18n/text_id.hpp"
 #include <cstdint>
 
 namespace openosc {
@@ -24,7 +25,7 @@ static_assert(sizeof(ColorValue) == 4);
 
 // The one table of named colours, shared by the DMM (MeterAppearanceCatalog delegates to it, same
 // order and keys as before) and the Scope.
-struct NamedColor { const char *name, *key; uint32_t rgb; };
+struct NamedColor { i18n::TextId name; const char *key; uint32_t rgb; }; // name: the menus' (localized); key: settings.
 class ColorCatalog {
 public:
     static constexpr unsigned Swatches = 16;

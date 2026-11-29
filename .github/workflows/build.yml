@@ -38,8 +38,19 @@ jobs:
       - name: Install build tools
         run: python -m pip install platformio==6.1.19 esptool==4.11.0
 
+      - name: Check translations and font coverage
+        run: |
+          python scripts/i18n.py check
+          python scripts/build_fonts.py --check
+          python -m unittest discover -s scripts/tests
+
       - name: Run host unit tests
-        run: pio test -e native
+        run: |
+          pio test -e native
+          pio test -e native_ui
+
+      - name: Check the main screens in every language
+        run: python scripts/test_ui_screens.py
 
       - name: Build firmware packages
         id: packages

@@ -42,11 +42,7 @@ struct HoldSettings {
                rearmDigits == b.rearmDigits && minReadings == b.minReadings && zeroDigits == b.zeroDigits;
     }
     bool operator!=(const HoldSettings &b) const { return !(*this == b); }
-    // "Manual", "Delayed", "Stable", "Auto"; the keys "manual" ... "auto" (settings file, SCPI).
-    static const char *name(HoldMode mode) {
-        static constexpr const char *names[] = {"Manual", "Delayed", "Stable", "Auto"};
-        return unsigned(mode) < unsigned(HoldMode::Count) ? names[unsigned(mode)] : "";
-    }
+    // The keys "manual" ... "auto" (settings file, SCPI); the menus name the modes (MeterHoldProperties::modeName).
     static const char *key(HoldMode mode) {
         static constexpr const char *keys[] = {"manual", "delayed", "stable", "auto"};
         return unsigned(mode) < unsigned(HoldMode::Count) ? keys[unsigned(mode)] : "";

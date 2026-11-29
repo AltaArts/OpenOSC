@@ -1,4 +1,5 @@
 #include "openosc/ui/scope/cursor_control.hpp"
+#include "openosc/i18n/text.hpp"
 #include <algorithm>
 
 namespace openosc::plot {
@@ -21,10 +22,10 @@ void CursorControl::cycleMode(CursorOptions &c, int direction) {
 }
 const char *CursorControl::lineName(CursorLine line, bool spectrum) {
     switch (line) {
-    case CursorLine::TimeA: return spectrum ? "Freq A" : "Time A";
-    case CursorLine::TimeB: return spectrum ? "Freq B" : "Time B";
-    case CursorLine::LevelA: return "Level a";
-    case CursorLine::LevelB: return "Level b";
+    case CursorLine::TimeA: return tr(spectrum ? TextId::CursorFrequencyA : TextId::CursorTimeA);
+    case CursorLine::TimeB: return tr(spectrum ? TextId::CursorFrequencyB : TextId::CursorTimeB);
+    case CursorLine::LevelA: return tr(TextId::CursorLevelA);
+    case CursorLine::LevelB: return tr(TextId::CursorLevelB);
     default: return "";
     }
 }

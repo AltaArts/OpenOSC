@@ -1,4 +1,5 @@
 #include "openosc/application/controller.hpp"
+#include "openosc/i18n/text.hpp"
 #include "openosc/generator/capabilities.hpp"
 #include "openosc/generator/frequency.hpp"
 #include "openosc/platform/input.hpp"
@@ -21,7 +22,7 @@ void ApplicationController::generatorPanelKeys(uint32_t keys, uint32_t now) {
         openAwgFiles(now); return;
     }
     if (key != FieldKey::Committed) return;
-    if (!applyGenerator(generatorEditor_.settings(), now)) view_.notify(Tooltip::Unavailable, "Unsupported waveform/frequency/duty", now);
+    if (!applyGenerator(generatorEditor_.settings(), now)) view_.notify(Tooltip::Unavailable, tr(TextId::MsgUnsupportedWaveformFrequencyDuty), now);
     beginGeneratorEditor(generatorEditor_.wave());
     view_.properties(generatorEditor_, navigator_);
 }
@@ -51,7 +52,7 @@ bool ApplicationController::finishGeneratorField(uint32_t now) {
         generator::Tuning::set(settings, frequencyEditor_.value());
         if (settings.same(before)) return true;
         if (applyGenerator(settings, now)) return true;
-        view_.notify(Tooltip::Unavailable, settings.arbitrary() ? "Not applied: unsupported sample rate" : "Not applied: unsupported output frequency", now);
+        view_.notify(Tooltip::Unavailable, settings.arbitrary() ? tr(TextId::MsgNotAppliedUnsupportedSampleRate) : tr(TextId::MsgNotAppliedUnsupportedOutputFrequency), now);
         view_.frequencyEditor(frequencyEditor_);
         return false;
     }
@@ -62,11 +63,11 @@ bool ApplicationController::finishGeneratorField(uint32_t now) {
     auto navigator = navigator_;
     if (navigator.mode() != ui::PropertyNavigator::Mode::Browse &&
         navigator.keys(Keypad::Menu, editor) == ui::PropertyNavigator::Outcome::Refused) {
-        view_.notify(Tooltip::Unavailable, editor.notice() ? editor.notice() : "Not applied", now);
+        view_.notify(Tooltip::Unavailable, editor.notice() ? editor.notice() : tr(TextId::MsgNotApplied), now);
         return false;
     }
     if (editor.settings().same(data_.generator().settings()) || applyGenerator(editor.settings(), now)) return true;
-    view_.notify(Tooltip::Unavailable, "Not applied: unsupported waveform/frequency/duty", now);
+    view_.notify(Tooltip::Unavailable, tr(TextId::MsgNotAppliedUnsupportedWaveformFrequencyDuty), now);
     return false;
 }
 bool ApplicationController::switchGeneratorPanel(uint32_t keys, uint32_t now) {

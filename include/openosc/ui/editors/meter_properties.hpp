@@ -38,10 +38,10 @@ public:
     MeterProperties &temperature(dmm::TemperatureSettings settings) { temperature_ = settings; return *this; }
     MeterProperties &mcuJunction(std::optional<int16_t> reading) { mcuJunction_ = reading; return *this; }
     const char *notice() const override { return MeterText::function(result_); }
-    const char *title() const override { return "MEASUREMENT"; }
+    const char *title() const override { return tr(TextId::MeasurementTitle); }
     unsigned count() const override { return VisibleRows; }
     PropertyKind kind(unsigned row) const override;
-    void name(unsigned row, char *output, size_t capacity) const override;
+    TextId nameId(unsigned row) const override;
     void value(unsigned row, char *output, size_t capacity) const override;
     unsigned options(unsigned row) const override;
     unsigned option(unsigned row) const override;

@@ -1,4 +1,6 @@
 #include "openosc/ui/scope/painter.hpp"
+#include "openosc/ui/components/text_fit.hpp"
+#include "openosc/i18n/text.hpp"
 #include <algorithm>
 #include "openosc/ui/components/elements.hpp"
 
@@ -27,7 +29,7 @@ void Painter::draw() {
         recordGaps(gaps);
         grid();
         if (!model_.hasFrame())
-            text("NO DATA", std::max<int>(2, (lv_area_get_width(&area_) - 60) / 2),
+            text(tr(TextId::NoData), std::max<int>(2, (lv_area_get_width(&area_) - 60) / 2),
                  lv_area_get_height(&area_) / 2 - 6, palette_.readout);
         else if (spectrumOnly) spectrum();
         else traces();
@@ -88,6 +90,7 @@ void Painter::text(const char *value, int x, int y, uint32_t color, int width,bo
     descriptor.color = lv_color_hex(color);
     descriptor.text = value;
     descriptor.text_local = 1;
+    ui::TextDiagnostics::drawn("Plot", value, descriptor.font, width);
     lv_draw_label(layer_, &descriptor, &box);
 }
 void Painter::triangle(Point a, Point b, Point c, uint32_t color) {

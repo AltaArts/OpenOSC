@@ -513,17 +513,18 @@ const char *TableText::statusWord(DecodeStatus status, bool brief) {
     default: return "WAIT";
     }
 }
-const char *TableText::empty(const ResultSet *shown, bool decoding) {
-    if (!shown) return decoding ? "Decoding the record..." : "Waiting for a record";
+i18n::TextId TableText::empty(const ResultSet *shown, bool decoding) {
+    using T = i18n::TextId;
+    if (!shown) return decoding ? T::DecodeDecodingRecord : T::DecodeWaitingRecord;
     switch (shown->status) {
-    case DecodeStatus::Done: return "No events in this record";
-    case DecodeStatus::NoScale: return "Source not calibrated: no threshold";
-    case DecodeStatus::OutOfRange: return "Threshold outside the source's range";
-    case DecodeStatus::ChannelOff: return "A source channel is off or not recorded";
-    case DecodeStatus::Timing: return "Bit time out of range at this Fs";
-    case DecodeStatus::Unsupported: return "Not decoded by this firmware";
-    case DecodeStatus::Coupling: return "Source AC coupled: set DC on CH1 and CH2";
-    default: return "Waiting for a record";
+    case DecodeStatus::Done: return T::DecodeNoEvents;
+    case DecodeStatus::NoScale: return T::DecodeNoScale;
+    case DecodeStatus::OutOfRange: return T::DecodeThresholdOutside;
+    case DecodeStatus::ChannelOff: return T::DecodeChannelOff;
+    case DecodeStatus::Timing: return T::DecodeBitTime;
+    case DecodeStatus::Unsupported: return T::DecodeUnsupported;
+    case DecodeStatus::Coupling: return T::DecodeCoupling;
+    default: return T::DecodeWaitingRecord;
     }
 }
 } // namespace openosc::decoding

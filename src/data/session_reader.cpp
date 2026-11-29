@@ -1,4 +1,5 @@
 #include "openosc/data/session_reader.hpp"
+#include "openosc/i18n/text.hpp"
 #include "openosc/storage/layout.hpp"
 #include "openosc/storage/open_readers.hpp"
 #include <algorithm>
@@ -32,7 +33,7 @@ bool SessionScan::open(const char *path) {
     overlong_ = done_ = false;
     error_ = nullptr;
     trend_.begin(0, 1);
-    if (!path || f_open(&file_, path, FA_READ) != FR_OK) return fail("Cannot open session file");
+    if (!path || f_open(&file_, path, FA_READ) != FR_OK) return fail(tr(TextId::MsgCannotOpenSessionFile));
     open_ = true;
     ++storage::openReaders;
     size_ = uint32_t(f_size(&file_)); // FAT32: below 4 GiB.
@@ -44,7 +45,7 @@ bool SessionScan::window(uint64_t startUs, uint64_t endUs) {
     uint32_t offset = 0; // Before the first checkpoint: the file's start (its comments parse as such).
     for (unsigned i = 0; i < checkpointCount_ && uint64_t(checkpoints_[i].startMs) * 1000 <= startUs; ++i)
         offset = checkpoints_[i].offset;
-    if (f_lseek(&file_, offset) != FR_OK) return fail("Session file seek failed");
+    if (f_lseek(&file_, offset) != FR_OK) return fail(tr(TextId::MsgSessionFileSeekFailed));
     position_ = passStart_ = lineStart_ = offset;
     lineLength_ = 0;
     overlong_ = done_ = false;
@@ -61,7 +62,7 @@ unsigned SessionScan::progress() const {
 }
 void SessionScan::finishPass() {
     if (state_ == State::Indexing && (!info_.magic || !info_.header || !info_.context.valid())) {
-        fail("Not a session file");
+        fail(tr(TextId::MsgNotASessionFile));
         return;
     }
     state_ = State::Ready;
@@ -110,7 +111,7 @@ void SessionScan::step(uint32_t budget) {
         }
         const uint32_t want = std::min({size_ - position_, uint32_t(Chunk), budget});
         UINT count = 0;
-        if (f_read(&file_, chunk_, want, &count) != FR_OK || count != want) { fail("Session file read failed"); return; }
+        if (f_read(&file_, chunk_, want, &count) != FR_OK || count != want) { fail(tr(TextId::MsgSessionFileReadFailed)); return; }
         for (UINT i = 0; i < count && !done_; ++i) {
             const char c = chunk_[i];
             if (c == '\n') {
@@ -148,7 +149,7 @@ bool SessionCatalog::collect(Side side, uint32_t limit) {
     count_ = 0;
     const auto opened = f_opendir(&directory_, storage::Layout::Logs);
     if (opened == FR_NO_PATH) { visible_ = first_ = selected_ = 0; return true; }
-    if (opened != FR_OK) return fail("Cannot read the LOGS directory");
+    if (opened != FR_OK) return fail(tr(TextId::MsgCannotReadTheLogsDirectory));
     FRESULT result;
     while ((result = f_readdir(&directory_, &found_)) == FR_OK && found_.fname[0]) {
         uint32_t number;
@@ -171,7 +172,7 @@ bool SessionCatalog::collect(Side side, uint32_t limit) {
         if (found < PageSize) ++found;
     }
     const auto closed = f_closedir(&directory_);
-    if (result != FR_OK || closed != FR_OK) return fail("LOGS directory read failed");
+    if (result != FR_OK || closed != FR_OK) return fail(tr(TextId::MsgLogsDirectoryReadFailed));
     visible_ = found;
     for (unsigned i = 0; i < found; ++i) {
         const unsigned from = side == Side::Below ? i : found - 1 - i; // Newest first on the page.
@@ -220,7 +221,7 @@ void SessionCatalog::describeLines(Entry &entry, const char *text, size_t length
 bool SessionCatalog::refresh(uint32_t excluded) {
     excluded_ = excluded;
     error_ = nullptr;
-    if (!fs_.mounted()) { count_ = visible_ = first_ = selected_ = 0; return fail("Storage not available"); }
+    if (!fs_.mounted()) { count_ = visible_ = first_ = selected_ = 0; return fail(tr(TextId::MsgStorageNotAvailable)); }
     const uint32_t limit = first_ && visible_ ? key(entries_[0].number, entries_[0].temporary) + 1 : UINT32_MAX;
     if (!collect(Side::Below, limit)) return false;
     if (!visible_ && count_ && !collect(Side::Below, UINT32_MAX)) return false; // The page went: the newest again.
@@ -253,10 +254,10 @@ bool SessionCatalog::path(char *output, size_t capacity) const {
 }
 bool SessionCatalog::eraseSelected() {
     char target[PathBytes];
-    if (!fs_.mounted()) return fail("Storage not available");
+    if (!fs_.mounted()) return fail(tr(TextId::MsgStorageNotAvailable));
     if (!path(target, sizeof target)) return false;
-    if (storage::openReaders) return fail("A file is open over USB"); // FatFs does not lock: MMEM:DATA? may read it.
-    if (f_unlink(target) != FR_OK) return fail("Cannot delete session");
+    if (storage::openReaders) return fail(tr(TextId::MsgAFileIsOpenOverUsb)); // FatFs does not lock: MMEM:DATA? may read it.
+    if (f_unlink(target) != FR_OK) return fail(tr(TextId::MsgCannotDeleteSession));
     return refresh(excluded_);
 }
 } // namespace openosc::dmm
