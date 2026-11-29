@@ -200,7 +200,11 @@ class DataAccess : private calibration::ZeroInstrument, private generator::BusCl
     DmmSessionRecorder &meterSession() { return session_; }
     uint32_t scopeCaptures() const { return capture_.completed(); }
     bool companionWindow(bool stopping) {
-        return capture_.state() != scope::FrameMailbox::State::Capturing || (stopping && stopCapture(false));
+        if (capture_.state() != scope::FrameMailbox::State::Capturing) return true;
+        if (stopping) return stopCapture(false);
+        const auto &metadata = capture_.metadata();
+        return !holdPending_ && !internalCapture() &&
+               !fastTransfers(metadata.samplesPerSecond.value(), scope::pointsPerWord(metadata.layout));
     }
     // The newest frame a reader is given (acquireScope's rule): finite records and Roll snapshots
     // alike, once serviceScopeFrames accepted them (Auto, an edge, forced). Takes no lease.

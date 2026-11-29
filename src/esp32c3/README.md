@@ -15,11 +15,11 @@ Use 3.3 V logic. Connect the SuperMini's 3V3 pin directly to the instrument's VD
 
 Disconnect the SWD debug probe before enabling the companion. Restart the instrument with the probe disconnected if the menu still reports an attached debugger. The instrument returns the pins to SWD when the link closes. The companion leaves its TX pin as an input before the handshake and during sleep. Disconnect the companion from the SWD pins when debugging or programming the STM32 over SWD.
 
-PA13 and PA14 have no USART alternate function on the STM32H7B0. The instrument uses GPIO with LPTIM2/3 and BDMA2. The ESP uses UART1. The link runs at 500000 baud, 8N2. The PA14/GPIO4 wire idles low and a high pulse wakes the ESP32-C3. Install matching STM32 and ESP32-C3 builds together. [STM32H7B0 datasheet](https://www.st.com/resource/en/datasheet/stm32h7b0vb.pdf)
+PA13 and PA14 have no USART alternate function on the STM32H7B0. The instrument uses GPIO with LPTIM2/3 and BDMA2. The ESP uses UART1. The link starts at 500000 baud, 8N2, after each wake. Both sides can then negotiate up to 4000000 baud and step down when replies are missed. Earlier builds without speed negotiation run at 500000 baud. Update both firmwares to enable faster transfers. The PA14/GPIO4 wire idles low and a high pulse wakes the ESP32-C3. [STM32H7B0 datasheet](https://www.st.com/resource/en/datasheet/stm32h7b0vb.pdf)
 
 The default Wi-Fi transmit-power limit is 8.5 dBm. The **Wi-Fi TX power** row and web settings offer limits from 2 to 20 dBm. The same saved limit applies in Access point and Station modes. Recovery uses it during a browser update. A Recovery started by the physical pin uses the default limit.
 
-Only the instrument opens a reply window. The instrument lets wireless commands and data through in short gaps between records. A capture already in progress keeps its timing. With **Power** set to **Off**, no time is reserved for the link. Continuous Roll and a scope waiting for its trigger can defer wireless commands indefinitely. Use **HOLD** to release the bus in those cases. Ordinary companion functions use GPIO and support RDP1. The **Wireless SWD** menu item appears only on RDP0 development units.
+Only the instrument opens a reply window. Roll and other low-rate captures can continue during wireless exchanges. At higher capture rates the instrument schedules exchanges between records to protect acquisition timing. A high-rate capture waiting for a trigger can hold off wireless commands until it finishes. **HOLD** frees the bus. With **Power** set to **Off**, the link uses no acquisition time. Ordinary companion functions use GPIO and support RDP1. The **Wireless SWD** menu item appears only on RDP0 development units.
 
 ## Build and install
 
@@ -95,7 +95,7 @@ Enable **Wi-Fi SCPI** and connect to `ws://openosc.local:5026/scpi` or use the i
 - Open the socket without a WebSocket subprotocol and set `binaryType = "arraybuffer"`.
 - Send newline-terminated SCPI commands as text or binary. Keep client messages at or below 1,024 bytes.
 - Append each binary reply to the existing SCPI receive buffer. One reply can span several messages, and one message can contain parts of multiple replies. Parse line terminators and IEEE 488.2 binary block lengths from the accumulated bytes.
-- Start with `WAV:POIN 1024` and `WAV:FRAM?` for live waveforms. Wait for the complete reply before sending the next query.
+- For live waveforms, try `WAV:POIN:MODE PEAK`, `WAV:POIN 300` and `WAV:FRAM?`. Increase the point count for more detail. Wait for the complete reply before sending the next query.
 - After switching instrument profiles, poll `*IDN?` on the same connection until the expected identity appears. Reconnect if the socket closes.
 
 When a hosted page connects to the module, the browser may prompt for local network access. Enter the module's IPv4 address and allow the request if prompted. [Chrome local network access guide](https://developer.chrome.com/docs/modern-web-guidance/guides/security/local-network-access)

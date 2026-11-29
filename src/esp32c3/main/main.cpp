@@ -7,6 +7,7 @@
 #include "driver/uart.h"
 #include "esp_sleep.h"
 #include "esp_timer.h"
+#include "esp_rom_sys.h"
 #include "nvs_flash.h"
 #include "esp_system.h"
 #include "ota/boot.hpp"
@@ -51,6 +52,11 @@ bool recoveryRequested() {
     return !gpio_get_level(Recovery);
 }
 
+// The Speeds[] the UART's clock divides to within 1% (read back from its divider): a bit each.
+unsigned speedMask = 1;
+// The RX FIFO (SOC_UART_FIFO_LEN, 128 bytes) is drained from this level: room for the interrupt's
+// latency at the fastest speed (96 bytes, 264 us at 4 Mbaud).
+constexpr int RxFullThreshold = 32;
 void startUart() {
     uart_config_t config{};
     config.baud_rate = Baud;
@@ -63,8 +69,17 @@ void startUart() {
     ESP_ERROR_CHECK(uart_set_pin(Uart, UART_PIN_NO_CHANGE, Receive, UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE));
     ESP_ERROR_CHECK(uart_set_line_inverse(Uart, UART_SIGNAL_RXD_INV));
     gpio_set_pull_mode(Receive, GPIO_PULLDOWN_ONLY);
-    ESP_ERROR_CHECK(uart_driver_install(Uart, 512, 0, 0, nullptr, 0));
+    // Room for long frames (Stream) arriving while the loop serves the network.
+    ESP_ERROR_CHECK(uart_driver_install(Uart, 4096, 0, 0, nullptr, 0));
     ESP_ERROR_CHECK(uart_set_rx_timeout(Uart, 2));
+    ESP_ERROR_CHECK(uart_set_rx_full_threshold(Uart, RxFullThreshold));
+    speedMask = 1;
+    for (unsigned i = 1; i < SpeedCount; ++i) {
+        uint32_t actual = 0;
+        if (uart_set_baudrate(Uart, Speeds[i]) == ESP_OK && uart_get_baudrate(Uart, &actual) == ESP_OK &&
+            actual >= Speeds[i] - Speeds[i] / 100 && actual <= Speeds[i] + Speeds[i] / 100) speedMask |= 1u << i;
+    }
+    ESP_ERROR_CHECK(uart_set_baudrate(Uart, Baud));
 }
 
 class Controller {
@@ -95,7 +110,7 @@ public:
         }
         for (;;) {
             Watchdog::feed();
-            uint8_t input[128];
+            uint8_t input[512];
             int count = uart_read_bytes(Uart, input, 1, 1);
             if (count == 1) {
                 const int available = uart_read_bytes(Uart, input + 1, sizeof input - 1, 0);
@@ -115,15 +130,32 @@ public:
                                      portal_.hasClients() || portal_.updating() || files_.active() || bridge_.session());
                 if (!sleepTimer.pending() && reply_.data[0] == uint8_t(Result::Sleeping)) haveReply_ = false;
             }
+            // The agreed speed with no valid frame for a while: back to Baud, where the instrument
+            // returns after a failed transfer.
+            if (speed_ && now - lastFrame_ >= SpeedRevertMs) setSpeed(0, now);
             bool sleepConfirmed = false;
             for (int i = 0; i < count; ++i) {
                 Frame frame;
-                if (!wire_.feed(input[i], frame)) continue;
+                const auto kind = wire_.feed(input[i], frame, long_);
+                if (kind == Receiver::Kind::None) continue;
+                lastFrame_ = now;
+                if (kind == Receiver::Kind::Long) {
+                    if (linked) stream(sleepTimer);
+                    continue;
+                }
                 if (frame.command == Command::FetchReply) {
-                    if (frame.size || !haveReply_ || frame.sequence != reply_.sequence) continue;
-                    uint8_t encoded[Wire::Bytes];
-                    const size_t size = Wire::encode(reply_, encoded);
-                    uart_write_bytes(Uart, encoded, size);
+                    if (frame.size) continue;
+                    if (!haveReply_ || frame.sequence != reply_.sequence) { // Not held: the request never came.
+                        if (linked) sendReply({frame.sequence, Command::FetchReply, 1, {uint8_t(Result::Invalid)}});
+                        continue;
+                    }
+                    sendReply(reply_);
+                    repeatedFetch(frame.sequence, now);
+                    if (reply_.command == Command::Link && switchTo_ < SpeedCount) { // After its Ok has gone out.
+                        uart_wait_tx_done(Uart, pdMS_TO_TICKS(10) + 1);
+                        setSpeed(switchTo_, now);
+                        switchTo_ = SpeedCount;
+                    }
                     if (reply_.command == Command::ReleaseLink && reply_.data[0] == uint8_t(Result::Ok)) {
                         uart_wait_tx_done(Uart, pdMS_TO_TICKS(60) + 1);
                         gpio_reset_pin(Transmit);
@@ -131,6 +163,7 @@ public:
                         bridge_.close();
                         linked = haveReply_ = false;
                         reconnectAt = now;
+                        if (speed_) setSpeed(0, now); // The instrument comes back at Baud.
                     }
                     if (sleepTimer.pending() && reply_.data[0] == uint8_t(Result::Sleeping)) {
                         sleepConfirmed = true;
@@ -157,7 +190,9 @@ public:
                         vTaskDelay(25); // The STM32 restores both pins to SWD after sending the commit.
                         probe();
                         startUart();
-                        wire_ = {};
+                        wire_.reset();
+                        speed_ = fetches_ = 0;
+                        switchTo_ = SpeedCount;
                         linked = haveReply_ = false;
                         prepared_ = 0;
                         reconnectAt = now = milliseconds();
@@ -253,6 +288,42 @@ private:
         std::memcpy(reply_.data + offset, network, size);
         reply_.size = offset + size;
     }
+    // The instrument's output in a long frame: answered like any request (its reply cached by sequence).
+    void stream(SleepTimer &sleepTimer) {
+        if (haveReply_ && reply_.sequence == long_.sequence && reply_.command == long_.command) return;
+        reply_ = {long_.sequence, long_.command, 1, {uint8_t(Result::Ok)}};
+        if (sleepTimer.pending()) reply_.data[0] = uint8_t(Result::Sleeping);
+        else if (long_.command == Command::Stream) bridge_.stream(long_, reply_);
+        else reply_.data[0] = uint8_t(Result::Invalid);
+        haveReply_ = true;
+    }
+    void sendReply(const Frame &frame) {
+        uint8_t encoded[Wire::Bytes];
+        const size_t size = Wire::encode(frame, encoded);
+        // A FIFO interrupt can deliver the grant while the instrument is still turning its DMA
+        // around from transmit to receive. Give its receive timer time to start at the faster rates.
+        if (speed_) esp_rom_delay_us(50);
+        uart_write_bytes(Uart, encoded, size);
+    }
+    // Baud when the agreed speed cannot be set.
+    void setSpeed(unsigned index, uint32_t now) {
+        if (uart_set_baudrate(Uart, Speeds[index]) != ESP_OK) index = 0;
+        if (!index) uart_set_baudrate(Uart, Baud);
+        speed_ = index;
+        lastFrame_ = now;
+        fetches_ = 0;
+    }
+    // The same reply asked for again and again at an agreed speed (not one backlog read at once):
+    // it does not reach the instrument, which looks for it at Baud too.
+    void repeatedFetch(uint8_t sequence, uint32_t now) {
+        if (sequence != fetched_) { fetched_ = sequence; fetches_ = 0; fetchAt_ = now; return; }
+        if (!speed_ || now - fetchAt_ < FetchSpacingMs) return;
+        fetchAt_ = now;
+        if (++fetches_ >= RepeatedFetches) {
+            uart_wait_tx_done(Uart, pdMS_TO_TICKS(10) + 1);
+            setSpeed(0, now);
+        }
+    }
     void apply(const PortalRequest &request, uint32_t now) {
         switch (request.action) {
         case PortalRequest::Action::Join: network_.join(request.ssid, request.password, now); break;
@@ -336,6 +407,10 @@ private:
             put32(reply_.data + 1, Network::utc()); reply_.size = 5; break;
         case Command::FileExchange: files_.exchange(r, reply_); break;
         case Command::Exchange: bridge_.exchange(r, reply_); break;
+        case Command::Link: // The speed takes effect once this reply is fetched.
+            ok = r.size == 2 && r.data[0] == LinkVersion && r.data[1] < SpeedCount && (speedMask & (1u << r.data[1]));
+            if (ok) { reply_.data[1] = LinkVersion; reply_.data[2] = r.data[1]; reply_.size = 3; switchTo_ = r.data[1]; }
+            break;
         case Command::PrepareSwd:
             ok = !portal_.updating() && r.size == 0 && (network_.ipv4() || bluetooth_.enabled());
             if (ok) prepared_ = now + 5000;
@@ -349,8 +424,12 @@ private:
     FileMailbox files_;
     Portal portal_{network_, files_};
     Bluetooth bluetooth_{bridge_};
-    Wire wire_;
+    Receiver wire_;
+    LongFrame long_{};
     Frame reply_{};
+    unsigned speed_ = 0, switchTo_ = SpeedCount, fetches_ = 0; // Speeds[] indices (SpeedCount: none); repeated fetches.
+    uint32_t lastFrame_ = 0, fetchAt_ = 0;
+    uint8_t fetched_ = 0;
     bool haveReply_ = false;
     uint32_t prepared_ = 0, developmentStatusAt_ = 0;
 };

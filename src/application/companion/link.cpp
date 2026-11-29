@@ -5,12 +5,30 @@
 #include "openosc/companion/wifi_power.hpp"
 #include "openosc/companion/file_storage.hpp"
 #include "openosc/scpi/engine.hpp"
+#include "lvgl.h"
 #include <algorithm>
 #include <new>
 
 namespace openosc::companion {
 namespace {
 constexpr TextId SleepUnconfirmed = TextId::MsgCompanionSleepUnconfirmed;
+// A reply in time (Retry adds the module's return to Baud after a fallback).
+constexpr unsigned TimeoutMs = 2000, HelloTimeoutMs = 3000, LinkTimeoutMs = 500;
+unsigned speedIndex(unsigned baud) {
+    for (unsigned i = 0; i < SpeedCount; ++i) if (Speeds[i] == baud) return i;
+    return 0;
+}
+}
+
+unsigned Link::streamCapacity() {
+    const unsigned encoded = Uart::capacity() - Wire::Overhead; // The FetchReply grant after the request.
+    unsigned payload = encoded - LongWire::Overhead;
+    while (payload && CobsWriter::bound(payload + LongWire::Overhead) > encoded) --payload;
+    return std::min(payload, LongPayload);
+}
+bool Link::streaming() const { return speed_ == Speed::Fast && session_ && !reject_; }
+void Link::releaseStream() {
+    if (stream_ && pending_ != Command::Stream && !parked_) { lv_free(stream_); stream_ = nullptr; streamSize_ = 0; }
 }
 
 Link &link() {
@@ -35,7 +53,7 @@ bool Link::fileDue(uint32_t now) const {
 bool Link::workDue(uint32_t now) const {
     if (state_ == State::Off || state_ == State::Unavailable || state_ == State::Debug) return false;
     if (wakePending_ || pulsing_) return true;
-    if (pending_ != Command{}) return transferActive_ || int32_t(now - nextTransfer_) >= 0;
+    if (pending_ != Command{}) return transferActive_ || retry_.due(now) || retry_.expired(now);
     if (state_ == State::Starting) return int32_t(now - deadline_) >= 0;
     return state_ == State::Stopping || queuedCommand_ || int32_t(now - statusAt_) >= 0 ||
            (loadingNetworks_ && !(status_.flags & Flag::Scanning) && networkCount_ < status_.networks && networkCount_ < Networks) ||
@@ -97,47 +115,59 @@ void Link::launch(Command command, const uint8_t *data, unsigned size, uint32_t 
     Frame request{++sequence_, command, uint8_t(size)};
     if (size) std::memcpy(request.data, data, size);
     outputSize_ = Wire::encode(request, output_);
-    nextTransfer_ = now;
     pending_ = command;
-    tries_ = 0;
-    fetching_ = transferActive_ = false;
+    const auto kind = command == Command::Link ? Retry::Kind::Link : command == Command::Stream ? Retry::Kind::Long : Retry::Kind::Ordinary;
+    retry_.start(kind, speedIndex(uart_.baud()), now,
+                 command == Command::Hello ? HelloTimeoutMs : command == Command::Link ? LinkTimeoutMs : TimeoutMs, ceiling_);
+    // The caller already has a bus window. Start DMA before the next capture or display flush.
+    transferActive_ = transmit(true);
 }
 const char *Link::notice() const { return notice_ == TextId::Count ? nullptr : tr(notice_); }
 void Link::finish(InstrumentUsb &usb, State next, TextId notice) {
     captureWindow_ = {};
+    speed_ = Speed::Untried;
+    ceiling_ = PreferredSpeed;
     releaseFileStorage();
     fileReply_ = {};
     if (session_ && !reject_) usb.releaseCompanionSerial();
     uart_.close();
     pending_ = {};
+    parked_ = false;
+    releaseStream();
     state_ = next;
     if (next != State::Debug) status_ = {};
     queuedCommand_ = pulsing_ = wakePending_ = waitingForCapture_ = loadingNetworks_ = false;
-    transferActive_ = fetching_ = false;
+    transferActive_ = false;
     session_ = credit_ = inputAt_ = inputSize_ = networkCount_ = 0;
     reject_ = false;
     notice_ = notice;
     ++revision_;
 }
-void Link::exchange(const Frame &frame, InstrumentUsb &usb) {
-    if (frame.size < 3) return;
+// Exchange's reply: {result, session, credit, input}; Stream's: the credit in two bytes.
+void Link::exchange(const Frame &frame, unsigned creditBytes, InstrumentUsb &usb) {
+    const unsigned head = 2 + creditBytes;
+    if (frame.size < head || frame.size - head > sizeof input_) return;
     const uint8_t session = frame.data[1];
     if (session_ != session) {
         if (session_ && !reject_) usb.releaseCompanionSerial();
         inputAt_ = inputSize_ = 0;
         session_ = session;
         reject_ = session && !usb.takeCompanionSerial();
+        parked_ = false; // Output of the session gone.
+        releaseStream();
     }
-    credit_ = frame.data[2];
-    if (!reject_ && session_ && frame.size > 3 && inputAt_ == inputSize_) {
+    credit_ = creditBytes == 2 ? uint16_t(frame.data[2] | frame.data[3] << 8) : frame.data[2];
+    if (!reject_ && session_ && frame.size > head && inputAt_ == inputSize_) {
         inputAt_ = 0;
-        inputSize_ = frame.size - 3;
-        std::memcpy(input_, frame.data + 3, inputSize_);
+        inputSize_ = uint8_t(frame.size - head);
+        std::memcpy(input_, frame.data + head, inputSize_);
+        statistics_.inputBytes += inputSize_;
     }
 }
 void Link::accept(const Frame &frame, uint32_t now, InstrumentUsb &usb) {
-    captureWindow_.release();
+    if (!streaming()) captureWindow_.release();
     pending_ = {};
+    ++statistics_.replies;
     if (frame.command == Command::Sleep && frame.data[0] == uint8_t(Result::DevelopmentActive)) {
         state_ = State::On;
         status_.developmentEnabled = true;
@@ -157,6 +187,16 @@ void Link::accept(const Frame &frame, uint32_t now, InstrumentUsb &usb) {
         return;
     }
     if (frame.data[0] == uint8_t(Result::Sleeping)) { finish(usb, State::Off, TextId::MsgCompanionAsleepAfterInactivity); return; }
+    if (frame.command == Command::Link) { // Not known to an older module (Failed): the link stays at Baud.
+        // Its reply can come at either speed (the retries alternate them): the agreed one from here.
+        // Refused, the module stays at the speed it answered at: a lower index next, if any.
+        const bool agreed = frame.data[0] == uint8_t(Result::Ok) && frame.size == 3 && frame.data[1] == LinkVersion &&
+                            frame.data[2] < SpeedCount && uart_.speed(Speeds[frame.data[2]]);
+        if (agreed) ceiling_ = frame.data[2];
+        else if (frame.data[0] == uint8_t(Result::Failed) && ceiling_) { --ceiling_; speed_ = Speed::Untried; return; }
+        speed_ = uart_.baud() != Baud ? Speed::Fast : Speed::Refused;
+        return;
+    }
     if (frame.data[0] != uint8_t(Result::Ok)) {
         if (frame.command == Command::Network || frame.command == Command::Scan) loadingNetworks_ = false;
         notice_ = frame.data[0] == uint8_t(Result::NoSavedNetwork)
@@ -228,7 +268,8 @@ void Link::accept(const Frame &frame, uint32_t now, InstrumentUsb &usb) {
         } else notice_ = TextId::MsgWaitingForNetworkOrBrowserTime;
         ++revision_;
         break;
-    case Command::Exchange: exchange(frame, usb); break;
+    case Command::Exchange: exchange(frame, 1, usb); break;
+    case Command::Stream: exchange(frame, 2, usb); break;
     case Command::FileExchange:
         if (frame.size < 2 || !frame.data[1]) fileReply_.size = 0;
         else if (!fileReply_.size || fileReply_.data[0] != frame.data[1]) answerFileStorage(frame, fileReply_, now);
@@ -252,8 +293,30 @@ void Link::serviceStream(uint32_t now, InstrumentUsb &usb, scpi::Engine &engine)
     while (inputAt_ != inputSize_ && engine.feed(input_[inputAt_], now)) ++inputAt_;
     engine.poll(now);
     engine.refill();
+    if (streaming() && credit_ && engine.available()) exchangeAt_ = now;
     // A command can reboot or power off through the shared backend. The ordinary controller
     // shutdown and recovery paths still own those operations.
+}
+
+// One transaction: the request (unless only its reply is still owed) and the FetchReply grant after
+// it, the reply sampled right after them. EnterSwd alone: the module hands the lines over at once.
+bool Link::transmit(bool withRequest) {
+    if (!uart_.begin()) return false;
+    const bool grant = pending_ != Command::EnterSwd;
+    uint8_t *area = uart_.area(Uart::capacity());
+    unsigned bytes = 0;
+    if (withRequest && pending_ == Command::Stream) bytes = unsigned(LongWire::encode(sequence_, Command::Stream, stream_, streamSize_, area));
+    else if (withRequest) { std::memcpy(area, output_, outputSize_); bytes = outputSize_; }
+    if (grant) {
+        uint8_t fetch[Wire::Bytes];
+        const auto size = Wire::encode({sequence_, Command::FetchReply}, fetch);
+        std::memcpy(area + bytes, fetch, size);
+        bytes += unsigned(size);
+    }
+    // The encoded bytes go to the end of the scratch, where send() expects them.
+    std::memmove(uart_.area(bytes), area, bytes);
+    ++statistics_.transactions;
+    return uart_.send(bytes, grant);
 }
 
 void Link::serviceTransfer(uint32_t now, InstrumentUsb &usb) {
@@ -262,39 +325,104 @@ void Link::serviceTransfer(uint32_t now, InstrumentUsb &usb) {
         const auto result = uart_.poll(reply);
         if (result == Uart::Result::Busy) return;
         transferActive_ = false;
-        if (result == Uart::Result::Fault) {
-            finish(usb, State::Unavailable, TextId::MsgCompanionDmaError);
-            return;
+        if (result == Uart::Result::Fault || result == Uart::Result::PinConflict) {
+            ++statistics_.faults;
+            if (result == Uart::Result::PinConflict || pending_ == Command::EnterSwd) {
+                finish(usb, State::Unavailable, TextId::MsgCompanionDmaError);
+                return;
+            }
+            missed(now); // Keep the sequence and payload until the receiver acknowledges them.
         }
+        if (result == Uart::Result::Interrupted) ++statistics_.interrupted; // The same transaction again.
         if (result == Uart::Result::Done) {
             if (pending_ == Command::EnterSwd) {
                 finish(usb, State::Debug, TextId::MsgHandingLinesOverToSwd);
                 deadline_ = now + 5000;
                 return;
             }
-            if (!fetching_) {
-                fetching_ = true;
-                deadline_ = now + 900;
-                nextTransfer_ = now;
-            } else if (reply.size && reply.sequence == sequence_ && reply.command == pending_) {
+            if (reply.size == 1 && reply.sequence == sequence_ && reply.command == Command::FetchReply &&
+                reply.data[0] == uint8_t(Result::Invalid)) {
+                notHeld(now);
+                return;
+            }
+            if (reply.size && reply.sequence == sequence_ && reply.command == pending_) {
+                if (pending_ != Command::Link && retry_.alternate()) settleSpeed();
                 accept(reply, now, usb);
                 return;
-            } else nextTransfer_ = now + 8;
+            }
+            ++statistics_.missed;
+            missed(now);
         }
     }
-    if (fetching_ && int32_t(now - deadline_) >= 0) {
-        if (++tries_ >= (pending_ == Command::Hello ? 3u : 2u)) {
-            finish(usb, State::Unavailable, pending_ == Command::Sleep ? SleepUnconfirmed : TextId::MsgCompanionLinkTimedOut);
-            return;
-        }
-        fetching_ = false;
+    if (retry_.expired(now)) { expire(now, usb); return; }
+    if (!retry_.due(now)) return;
+    transferActive_ = transmit(retry_.full());
+}
+// The reply came at Baud: Link one step lower, or at the same speed again when it ends a verification
+// (the module lagged; its "not held" answers were stale).
+void Link::settleSpeed() {
+    if (uart_.baud() == Baud) {
+        ceiling_ = uint8_t(retry_.alternate() - (retry_.verifying() ? 0 : 1));
+        speed_ = ceiling_ ? Speed::Untried : Speed::Refused;
     }
-    if (int32_t(now - nextTransfer_) < 0) return;
-    if (fetching_) {
-        uint8_t grant[Wire::Bytes];
-        const auto size = Wire::encode({sequence_, Command::FetchReply}, grant);
-        transferActive_ = uart_.start(grant, size, true);
-    } else transferActive_ = uart_.start(output_, outputSize_);
+}
+
+// The module holds no reply (Retry::notHeld): the request goes again where it answered; a Stream
+// refused at Baud never arrived and waits for a lower speed; one refused again and again at an agreed
+// speed is asked for at Baud once the module has returned there, its output kept meanwhile.
+void Link::notHeld(uint32_t now) {
+    ++statistics_.notHeld;
+    switch (retry_.notHeld(now)) {
+    case Retry::Refusal::Park: park(); return;
+    case Retry::Refusal::Verify: ++statistics_.verified; break;
+    case Retry::Refusal::Again: ++statistics_.resent; break;
+    }
+    uart_.speed(Speeds[retry_.speed()]);
+}
+// Link from the speed the module answered at, one step below it (or below the one in doubt).
+void Link::park() {
+    const unsigned at = speedIndex(uart_.baud());
+    ceiling_ = uint8_t(at ? at - 1 : retry_.alternate() ? retry_.alternate() - 1 : 0);
+    speed_ = ceiling_ || at ? Speed::Untried : Speed::Refused;
+    parked_ = true;
+    parkedAt_ = 0;
+    pending_ = {};
+    captureWindow_.release();
+    ++statistics_.parked;
+}
+
+void Link::missed(uint32_t now) {
+    const bool doubted = retry_.alternate();
+    retry_.missed(now);
+    if (!doubted && retry_.alternate()) ++statistics_.fallbacks;
+    if (retry_.full()) ++statistics_.resent;
+    uart_.speed(Speeds[retry_.speed()]);
+}
+
+// No reply in time. Link: Baud stays. Stream: its output may or may not have reached the module and
+// the input of its reply is gone, so the session closes. Anything else: the module is unavailable.
+void Link::expire(uint32_t now, InstrumentUsb &usb) {
+    if (pending_ != Command::Link && pending_ != Command::Stream) {
+        finish(usb, State::Unavailable, pending_ == Command::Sleep ? SleepUnconfirmed : TextId::MsgCompanionLinkTimedOut);
+        return;
+    }
+    if (pending_ == Command::Stream) abortSession(usb);
+    uart_.speed(Baud);
+    ceiling_ = pending_ == Command::Link || !retry_.alternate() ? 0 : uint8_t(retry_.alternate() - 1);
+    speed_ = ceiling_ ? Speed::Untried : Speed::Refused;
+    pending_ = {};
+    releaseStream();
+    captureWindow_.release();
+    statusAt_ = now;
+}
+// The next request carries the reject flag, which ends the module's session (its client sees the
+// connection close and can connect again); the engine drops what it had for that session.
+void Link::abortSession(InstrumentUsb &usb) {
+    if (!session_ || reject_) return;
+    usb.releaseCompanionSerial();
+    reject_ = true;
+    inputAt_ = inputSize_ = 0;
+    ++statistics_.aborted;
 }
 
 void Link::poll(uint32_t now, bool busWindow, InstrumentUsb &usb, scpi::Engine &engine) {
@@ -334,7 +462,7 @@ void Link::pollWire(uint32_t now, bool busWindow, InstrumentUsb &usb, scpi::Engi
     if (waitingForCapture_ == busWindow) {
         waitingForCapture_ = !busWindow;
         if (waitingForCapture_) blockedAt_ = now;
-        else if (fetching_) deadline_ += now - blockedAt_;
+        else if (pending_ != Command{}) retry_.pause(now - blockedAt_);
         ++revision_;
     }
     if (!busWindow) return;
@@ -349,12 +477,19 @@ void Link::pollWire(uint32_t now, bool busWindow, InstrumentUsb &usb, scpi::Engi
     }
     if (pending_ != Command{}) {
         serviceTransfer(now, usb);
-        return;
+        if (pending_ != Command{} || state_ == State::Debug || !engaged() || inputAt_ != inputSize_) return;
     }
     if (state_ == State::Starting) {
         if (int32_t(now - deadline_) >= 0) launch(Command::Hello, reinterpret_cast<const uint8_t *>("OSC1"), 4, now);
     } else if (state_ == State::Stopping) launch(stopCommand_, nullptr, 0, now);
-    else if (queuedCommand_) {
+    else if (speed_ == Speed::Untried) {
+        speed_ = Speed::Refused; // Until the module agrees.
+        while (ceiling_ && !uart_.supports(Speeds[ceiling_])) --ceiling_;
+        if (ceiling_ || uart_.baud() != Baud) { // Down to Baud too, from an agreed speed.
+            const uint8_t request[] = {LinkVersion, ceiling_};
+            launch(Command::Link, request, sizeof request, now);
+        }
+    } else if (queuedCommand_) {
         launch(queued_.command, queued_.data, queued_.size, now); queuedCommand_ = false;
         std::memset(queued_.data, 0, sizeof queued_.data);
     } else if (int32_t(now - statusAt_) >= 0) {
@@ -371,9 +506,41 @@ void Link::pollWire(uint32_t now, bool busWindow, InstrumentUsb &usb, scpi::Engi
         preferFiles_ = false;
     } else if (exchangeDue(now)) {
         preferFiles_ = true;
-        uint8_t request[Payload]{session_, uint8_t(inputAt_ == inputSize_ ? Stream : 0), uint8_t(reject_)};
+        const uint8_t allowance = uint8_t(inputAt_ == inputSize_ ? Stream : 0);
+        if (parked_ && streaming()) { // The output the module never received, under a new sequence.
+            parked_ = false;
+            const unsigned left = streamSize_ - StreamHead - parkedAt_;
+            std::memmove(stream_ + StreamHead, stream_ + StreamHead + parkedAt_, left);
+            streamSize_ = uint16_t(StreamHead + left);
+            stream_[0] = session_; stream_[1] = std::min<uint8_t>(allowance, StreamInput);
+            launch(Command::Stream, nullptr, 0, now);
+            ++statistics_.streams;
+            exchangeAt_ = now;
+            return;
+        }
+        if (streaming() && !stream_) stream_ = static_cast<uint8_t *>(lv_malloc(StreamHead + streamCapacity()));
+        if (streaming() && stream_) { // The agreed speed: up to a scratch of output a transaction.
+            stream_[0] = session_; stream_[1] = std::min<uint8_t>(allowance, StreamInput); stream_[2] = 0;
+            unsigned bytes = 0;
+            if (credit_ && engine.available()) bytes = engine.readBurst(stream_ + StreamHead, std::min<unsigned>(streamCapacity() - StreamHead, credit_));
+            streamSize_ = uint16_t(StreamHead + bytes);
+            launch(Command::Stream, nullptr, 0, now);
+            ++statistics_.streams;
+            statistics_.streamBytes += bytes;
+            // More waiting and room for it: the next one at once; otherwise the usual pace.
+            exchangeAt_ = now + (bytes && engine.available() && credit_ > bytes ? 0u : 8u);
+            return;
+        }
+        uint8_t request[Payload]{session_, allowance, uint8_t(reject_)};
         unsigned bytes = 0;
-        if (session_ && !reject_ && credit_ && engine.available()) bytes = engine.read(request + 3, std::min<unsigned>(Stream, credit_));
+        if (parked_ && (reject_ || !session_)) { parked_ = false; releaseStream(); }
+        if (parked_) { // Baud: the parked output first, in Exchange-sized parts.
+            bytes = std::min<unsigned>({unsigned(streamSize_ - StreamHead - parkedAt_), Stream, credit_});
+            std::memcpy(request + 3, stream_ + StreamHead + parkedAt_, bytes);
+            parkedAt_ = uint16_t(parkedAt_ + bytes);
+            if (StreamHead + parkedAt_ == streamSize_) { parked_ = false; releaseStream(); }
+        } else if (session_ && !reject_ && credit_ && engine.available()) bytes = engine.read(request + 3, std::min<unsigned>(Stream, credit_));
+        statistics_.exchangeBytes += bytes;
         launch(Command::Exchange, request, bytes + 3, now);
         exchangeAt_ = now + (session_ ? 8u : 100u);
     }

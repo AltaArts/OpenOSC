@@ -43,6 +43,11 @@ bool Engine::common(const Command &c) {
                 static_cast<unsigned long>(p.captures),static_cast<unsigned long>(p.projections),
                 static_cast<unsigned long>(p.flushes),elapsed,ui);
         }
+    } else if (match("SYSTem:WIRE:STATus")) {
+        char text[16 * 11]; // Each uint32_t field needs at most ten digits and a comma or terminator.
+        if (!c.query || *c.argument) error(-108, c.query);
+        else if (!backend_.wirelessStatus(text, sizeof text)) error(-241, true);
+        else reply("%s", text);
     } else if (match("SYSTem:MEMory")) {
         // valid,total,used,peak,free,largest_free,fragmentation_pct (bytes): the GUI heap, walked once
         // per query. Without one (headless, display not initialized): 0 and NAN, nothing invented.

@@ -69,7 +69,7 @@ struct ScreenJob {
         return column == width;
     }
 };
-// One job for every session in ITCM: the record's readouts or the Screen series, never both.
+// One workspace in ITCM: record readouts, screen readouts or a complete preview.
 constexpr size_t MeasureBytes = std::max(sizeof(scope::RecordReadouts), sizeof(ScreenJob));
 alignas(8) __attribute__((section(".scpi_measure"))) unsigned char measureStorage[MeasureBytes];
 static_assert(alignof(scope::RecordReadouts) <= 8 && alignof(ScreenJob) <= 8);
@@ -77,9 +77,11 @@ scope::RecordReadouts *recordJob = nullptr; // The running job: one of these two
 ScreenJob *screenJob = nullptr;
 const void *measureOwner = nullptr;          // The engine whose WAV:MEAS? runs it,
 uint32_t measureUntil = 0;                   // its bound (an owner not polled 1 s past it loses the job).
+const Engine *previewOwner = nullptr;
 void dropJob() { if (recordJob) recordJob->cancel(); recordJob = nullptr; screenJob = nullptr; measureOwner = nullptr; }
 // Another session's job still running (taken over 1 s past its bound); a query waits to ownerUntil_, then -230.
 bool otherOwner(const void *self, uint32_t now) {
+    if (previewOwner) return true; // Only the preview's output or its timeout can return the buffer.
     if (!measureOwner || measureOwner == self) return false;
     if (int32_t(now - measureUntil) < 1000) return true;
     dropJob(); return false; // Its owner's stepMeasure sees the job gone (-230).
@@ -115,7 +117,8 @@ void Engine::lostBlock() {
     backend_.releaseFrame();
 }
 void Engine::endWave() {
-    if (waveStage_) releaseStage(this);
+    if (previewOwner == this) previewOwner = nullptr;
+    else if (waveStage_) releaseStage(this);
     waveStage_ = nullptr; waveAt_ = waveEnd_ = 0;
 }
 // Foreground only (poll, refill): the next min/max pairs of a peak block, once read() emptied the
@@ -124,13 +127,15 @@ void Engine::endWave() {
 void Engine::fillWave() {
     if (!waveMore()) return;
     const size_t ready = waveEnd_ - waveAt_;
-    if (ready > StageBytes / 2) return;
+    const bool preview = previewOwner == this;
+    const size_t capacity = preview ? MeasureBytes : StageBytes;
+    if (!preview && ready > capacity / 2) return;
     const auto *f = backend_.frame(false);
     if (!pinned(f)) { lostBlock(); return; }
     if (ready && waveAt_) std::memmove(waveStage_, waveStage_ + waveAt_, ready);
     waveAt_ = 0;
     waveEnd_ = uint16_t(ready);
-    for (uint32_t scanned = 0; size_t(waveEnd_) + 2 <= StageBytes && segmentAt_ < segmentCount_ && scanned < WaveSliceSamples;) {
+    for (uint32_t scanned = 0; size_t(waveEnd_) + 2 <= capacity && segmentAt_ < segmentCount_ && scanned < WaveSliceSamples;) {
         const auto &segment = segments_[segmentAt_];
         if (pointAt_ == segment.count) { ++segmentAt_; pointAt_ = 0; continue; }
         const uint32_t at = segment.first + pointAt_ * segment.stride, end = std::min(at + segment.stride, segment.end);
@@ -152,14 +157,22 @@ void Engine::fillWave() {
         waveStage_[waveEnd_++] = uint8_t(low + 128); waveStage_[waveEnd_++] = uint8_t(high + 128);
         ++pointAt_;
     }
+    if (preview && !waveMore()) backend_.releaseFrame(); // The transport now has all its own data.
 }
-// A block from the leased record (segments_, binaryBytes_ and peakStream_ set): the record is
-// pinned and a peak block claims its stage. False: no stage free (-200 queued and NAN sent).
-bool Engine::prepareBlock(const scope::FrameMetadata &m) {
+// A preview stages the whole envelope so a slow client does not keep the capture leased.
+bool Engine::prepareBlock(const scope::FrameMetadata &m, bool preview) {
+    static_assert(4 * MaxPreviewBuckets <= MeasureBytes, "two channels of min/max pairs fit the preview");
     pin(m);
     segmentAt_ = 0; pointAt_ = 0; binarySent_ = 0;
     endWave();
-    if (peakStream_ && !(waveStage_ = claimStage(this))) { error(-200, true); return false; } // Both stages stream.
+    if (preview) {
+        if (previewOwner || measureOwner) { backend_.releaseFrame(); error(-200, true); return false; }
+        previewOwner = this;
+        measureUntil = now_ + MeasureMs;
+        waveStage_ = measureStorage;
+    } else if (peakStream_ && !(waveStage_ = claimStage(this))) {
+        error(-200, true); return false;
+    }
     return true;
 }
 // After the header's reply (which ends any earlier output): the block follows it, a peak block with
@@ -169,18 +182,21 @@ void Engine::openBlock() {
     fillWave();
 }
 // The whole record (WAV:POIN 0, RAW) unless `exact` or WAV:POIN n: then exactly the block sent (type 1: peak).
-bool Engine::preamble(const scope::FrameMetadata &m, unsigned channel, bool exact, char *out, size_t size, uint32_t envelope) const {
+bool Engine::preamble(const scope::FrameMetadata &m, unsigned channel, bool exact, char *out, size_t size,
+                      WaveQuery query) const {
     const auto &ch = m.channels[channel];
-    const auto s = envelope ? span(1, 0, envelope, m.samples) : span(waveStart_, waveStop_, wavePoints_, m.samples);
+    const auto s = query == WaveQuery::Envelope ? span(1, 0, waveBuckets_, m.samples)
+        : span(waveStart_, waveStop_, query == WaveQuery::Preview ? waveBuckets_ : wavePoints_, m.samples);
     const double interval = double(m.samplesPerSecond.denominator) / m.samplesPerSecond.numerator;
     const double origin0 = m.triggered ? -interval * m.triggerIndex : 0.;
-    const bool thinned = exact || wavePoints_ != 0 || envelope;
+    const bool peak = query != WaveQuery::Data || (wavePeak_ && wavePoints_);
+    const bool thinned = exact || wavePoints_ != 0 || query != WaveQuery::Data;
     char increment[40], origin[40], gain[40], zero[40];
     if (!Decimal::number(interval * s.stride,increment,sizeof increment) ||
         !Decimal::number(thinned ? origin0 + interval * s.first : origin0,origin,sizeof origin) ||
         !Decimal::number(ch.voltsPerCode * ch.probeNumerator / ch.probeDenominator,gain,sizeof gain) ||
         !Decimal::number(ch.zeroCode,zero,sizeof zero)) return false;
-    const int n = std::snprintf(out, size, "0,%u,%lu,1,%s,%s,0,%s,%s,128", envelope || (wavePeak_ && wavePoints_) ? 1U : 0U,
+    const int n = std::snprintf(out, size, "0,%u,%lu,1,%s,%s,0,%s,%s,128", peak ? 1U : 0U,
                                 (unsigned long)(thinned ? s.sent : m.samples), increment, origin, gain, zero);
     return n > 0 && size_t(n) < size;
 }
@@ -361,42 +377,46 @@ bool Engine::waveformCommand(const Command &c) {
             reply("#%u%s", unsigned(std::strlen(count)), count);
             openBlock();
         }
-    } else if (match("WAVeform:FRAMe") || match("WAVeform:ENVelope")) {
+    } else if (match("WAVeform:FRAMe") || match("WAVeform:ENVelope") || match("WAVeform:VIEW")) {
         // One block: "seq,channels\n", "CHANn,<exact preamble>\n" per displayed channel, then their points.
         // ENV? [buckets]: the whole record as min/max pairs (type 1), START/STOP/POIN aside; default EnvelopeBuckets.
         if (!c.query) { error(-109); return true; }
         const bool envelope = match("WAVeform:ENVelope");
-        if (envelope && !waitingWaveform_) { // A replay carries no argument: the first call's count stays.
-            double number = EnvelopeBuckets;
+        const bool preview = match("WAVeform:VIEW");
+        if ((envelope || preview) && !waitingWaveform_) { // A replay carries no argument.
+            double number = preview ? PreviewBuckets : EnvelopeBuckets;
             if (*c.argument && !argument(c, number)) return true;
-            if (number < 100 || number > scope::RecordDepth::Maximum || number != uint32_t(number)) { error(-222, true); return true; }
-            waveEnvelope_ = uint32_t(number);
+            const uint32_t maximum = preview ? MaxPreviewBuckets : scope::RecordDepth::Maximum;
+            if (number < 100 || number > maximum || number != uint32_t(number)) { error(-222, true); return true; }
+            waveBuckets_ = uint32_t(number);
         }
         // RUN waits for a new record. HOLD and completed Single repeat their own.
         if (!waitingWaveform_) preambleChannels_ = 0; // The lease moves: PRE?'s no longer applies.
         const auto *f = frame(!waitingWaveform_);
-        if (!f) { waitFrame(envelope ? "ENV" : "FRAM", true); return true; }
+        if (!f) { waitFrame(preview ? "VIEW" : envelope ? "ENV" : "FRAM", true); return true; }
         waitingWaveform_ = false;
         const auto &m = f->metadata();
-        const auto s = envelope ? span(1, 0, waveEnvelope_, m.samples) : span(waveStart_, waveStop_, wavePoints_, m.samples);
+        const auto s = envelope ? span(1, 0, waveBuckets_, m.samples)
+            : span(waveStart_, waveStop_, preview ? waveBuckets_ : wavePoints_, m.samples);
         if (!s.range) { error(-222, true); return true; }
         char text[232]; int used = 0; unsigned shown = 0;
         for (unsigned ch = 0; ch < 2; ++ch) shown += m.channels[ch].enabled && m.channels[ch].calibrated;
         if (!shown || !m.samplesPerSecond.valid()) { error(-230, true); return true; }
         used = std::snprintf(text, sizeof text, "%lu,%u\n", (unsigned long)m.sequence, shown);
-        peakStream_ = envelope || (wavePeak_ && wavePoints_); segmentCount_ = 0;
+        const auto query = preview ? WaveQuery::Preview : envelope ? WaveQuery::Envelope : WaveQuery::Data;
+        peakStream_ = query != WaveQuery::Data || (wavePeak_ && wavePoints_); segmentCount_ = 0;
         for (unsigned ch = 0; ch < 2; ++ch) {
             if (!m.channels[ch].enabled || !m.channels[ch].calibrated) continue;
             char line[200];
-            if (!this->preamble(m, ch, true, line, sizeof line, envelope ? waveEnvelope_ : 0)) { error(-230, true); return true; }
+            if (!this->preamble(m, ch, true, line, sizeof line, query)) { error(-230, true); return true; }
             const int n = std::snprintf(text + used, sizeof text - size_t(used), "CHAN%u,%s\n", ch + 1, line);
             if (n < 0 || size_t(n) >= sizeof text - size_t(used)) { error(-230, true); return true; }
             used += n;
             segments_[segmentCount_++] = {s.first, s.stride, s.sent, s.end, ch};
-            preambleChannels_ |= 1U << ch;
+            if (!preview) preambleChannels_ |= 1U << ch;
         }
         binaryBytes_ = segmentCount_ * s.sent * (peakStream_ ? 2 : 1);
-        if (!prepareBlock(m)) return true;
+        if (!prepareBlock(m, preview)) return true;
         reply("#9%09lu%s", (unsigned long)(binaryBytes_ + uint32_t(used)), text);
         openBlock();
     } else return false;

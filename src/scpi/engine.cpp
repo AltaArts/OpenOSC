@@ -140,6 +140,12 @@ size_t Engine::read(uint8_t *output, size_t capacity) {
     if (!available()) responseSize_ = responseAt_ = 0;
     outputAt_ = now_; return used;
 }
+size_t Engine::readBurst(uint8_t *output, size_t capacity) {
+    const size_t used = read(output, capacity);
+    if (!output || used == capacity || !waveMore()) return used;
+    fillWave();
+    return used + read(output + used, capacity - used);
+}
 bool Engine::expire(uint32_t now) {
     if (!available() && fileDone() && !waveMore()) return false;
     if (int32_t(now - outputAt_) >= 10000) { discardOutput(); errors_.push(-410); } // The output only: the session stays.
@@ -222,6 +228,7 @@ void Engine::dispatch(const Command &c) {
     if (c.error) { error(c.error, c.query); return; }
     if (c.block) { arbitraryCommand(c); return; } // Only SOUR:ARB:DATA takes a block (blockBegin).
     const bool queryArgument = Header::matches(c.header, "WAVeform:MEASure") || Header::matches(c.header, "WAVeform:ENVelope") ||
+                               Header::matches(c.header, "WAVeform:VIEW") ||
                                Header::matches(c.header, "MMEMory:CATalog") ||
                                Header::matches(c.header, "MMEMory:DATA");
     if (c.query && *c.argument && !queryArgument) { error(-108,true); return; }

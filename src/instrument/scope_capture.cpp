@@ -587,7 +587,10 @@ bool DataAccess::startCapture() {
     }
 #endif
 #if defined(__arm__)
-    companion::Uart::yieldBus();
+    // Roll and other low-rate records can keep running through GPIO transfers, just as they do
+    // through storage and USB. High-rate captures still get exclusive use of the bus.
+    if (holdPending_ || internalCapture() || fastTransfers(plan.rate.value(), buffer.pointsPerTransfer()))
+        companion::Uart::yieldBus();
 #endif
     usbtrace::mark(usbtrace::Tag::CaptureBegin);
     const bool captureStarted = capture_.start(metadata, frontend, buffer, rolling, trigger.comparatorLevel(), zeroTrial() ? nullptr : &trigger);
@@ -786,7 +789,14 @@ void DataAccess::serviceScopeCapture(uint32_t now) {
     if (!mayCapture || capture_.state() != scope::FrameMailbox::State::Idle || captureFailed_ ||
         uint32_t(now - configuredAt_) < ConfigQuietMs || capturePaused_) return;
 #if defined(__arm__)
-    if (!holdPending_ && !internalCapture() && companion::link().deferCapture(now)) return;
+    auto &link = companion::link();
+    if (!holdPending_ && !internalCapture() && link.deferCapture(now)) {
+        scope::SamplePlan plan;
+        scope::CaptureBuffer buffer;
+        bool rolling = false;
+        if (link.state() == companion::Link::State::Stopping || !planCapture(plan, buffer, rolling) ||
+            fastTransfers(plan.rate.value(), buffer.pointsPerTransfer())) return;
+    }
 #endif
     startCapture();
 }

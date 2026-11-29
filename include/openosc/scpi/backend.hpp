@@ -106,6 +106,7 @@ public:
     virtual bool remote() const = 0;
     virtual bool remote(bool enabled) = 0;
     virtual bool performance(PerformanceSnapshot &) const { return false; }
+    virtual bool wirelessStatus(char *, size_t) const { return false; }
     // Interleave CH1 (ZT703S, ACQ:INTerleave): whether the board has the choice, the choice (saved like
     // the menu's), whether the request in force interleaves now and what keeps it from it
     // (InterleaveConditions bits). Without a backend for it: unsupported, off accepted.

@@ -12,6 +12,7 @@
 #include <iterator>
 #include <strings.h>
 #include "openosc/storage/open_readers.hpp"
+#include "openosc/companion/link.hpp"
 
 namespace openosc {
 InstrumentBackend::InstrumentBackend(ApplicationController &application)
@@ -332,6 +333,22 @@ bool InstrumentBackend::performance(PerformanceSnapshot &p) const {
         a.uiReady_ ? a.view_.waveform().model().statistics().projections : 0,
         a.display_.flushes(),a.performance_.elapsed(),a.performance_.ui()};
     return true;
+}
+bool InstrumentBackend::wirelessStatus(char *out, size_t size) const {
+#if defined(__arm__)
+    const auto &link = companion::link();
+    const auto &s = link.statistics();
+    const int count = std::snprintf(out, size, "%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u",
+        unsigned(link.active() ? link.baud() : 0), unsigned(s.transactions), unsigned(s.replies),
+        unsigned(s.missed), unsigned(s.interrupted), unsigned(s.faults), unsigned(s.streams),
+        unsigned(s.streamBytes), unsigned(s.exchangeBytes), unsigned(s.inputBytes), unsigned(s.fallbacks),
+        unsigned(s.resent), unsigned(s.aborted), unsigned(s.notHeld), unsigned(s.parked), unsigned(s.verified));
+    return count > 0 && size_t(count) < size;
+#else
+    (void)out;
+    (void)size;
+    return false;
+#endif
 }
 bool InstrumentBackend::memory(MemorySnapshot &m) const { return application_.uiReady_ && GuiHeap::read(m); }
 size_t InstrumentBackend::stalls(char *out, size_t size) const { return application_.stalls_.text(out, size); }

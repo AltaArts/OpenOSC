@@ -20,6 +20,7 @@ public:
     bool endMessage(uint32_t now);
     void poll(uint32_t now);
     size_t read(uint8_t *output, size_t capacity);
+    size_t readBurst(uint8_t *output, size_t capacity); // Foreground: may fill one additional waveform slice.
     size_t available() const;
     void reset(); // Bus clear/disconnect drops the session, never the acquisition.
     // USBTMC aborts drop one direction only: the command being received, or the pending output
@@ -83,7 +84,7 @@ private:
     uint32_t generation_ = 0;
     char response_[256]{};
     size_t responseSize_ = 0, responseAt_ = 0;
-    // WAV:DATA?/FRAMe?/ENVelope?: a channel's every stride-th point from first, or (peak) a min/max per bucket.
+    // WAV:DATA?/FRAMe?/ENVelope?/VIEW?: stride samples or a min/max pair per bucket.
     struct Segment { uint32_t first = 0, stride = 1, count = 0, end = 0; unsigned channel = 0; };
     Segment segments_[2];
     unsigned segmentCount_ = 0, segmentAt_ = 0;
@@ -102,10 +103,11 @@ private:
     void pin(const scope::FrameMetadata &m) { pinnedSequence_ = m.sequence; pinnedTimestamp_ = m.timestampUs; }
     bool pinned(const scope::FrameView *f) const { return f && f->valid() && f->metadata().sequence == pinnedSequence_ && f->metadata().timestampUs == pinnedTimestamp_; }
     void lostBlock(); // The pinned record went mid-block: zeros complete it, -230, the lease goes.
-    bool prepareBlock(const scope::FrameMetadata &m); // Before the header: pin the record, claim a peak stage.
+    bool prepareBlock(const scope::FrameMetadata &m, bool preview = false);
     void openBlock();                                 // After it: the block follows, its first pairs staged.
-    // envelope: WAV:ENV?'s buckets over the whole record (type 1), not START/STOP/POIN.
-    bool preamble(const scope::FrameMetadata &m, unsigned channel, bool exact, char *out, size_t size, uint32_t envelope = 0) const;
+    enum class WaveQuery { Data, Envelope, Preview };
+    bool preamble(const scope::FrameMetadata &m, unsigned channel, bool exact, char *out, size_t size,
+                  WaveQuery query = WaveQuery::Data) const;
     bool measured(const scope::Measurements &values, bool clipped, unsigned channel, char *out, size_t size); // WAV:MEAS?'s reply.
     void counterFallback(scope::Measurements &values, const scope::FrameMetadata &metadata, uint32_t points) const; // GitHub #171.
     // WAV:MEAS?: one shared job (SCReen or RECord, any session) on the leased record, in bounded
@@ -115,8 +117,8 @@ private:
     uint32_t ownerUntil_ = 0; // A wait for another session's job ends here (0: none this query).
     void stepMeasure();
     void endMeasure();
-    static constexpr uint32_t EnvelopeBuckets = 1500; // WAV:ENV? without a count.
-    uint32_t waveEnvelope_ = EnvelopeBuckets; // WAV:ENV? buckets of the query being served.
+    static constexpr uint32_t EnvelopeBuckets = 1500, PreviewBuckets = 320, MaxPreviewBuckets = 1024;
+    uint32_t waveBuckets_ = 0; // WAV:ENV?/VIEW? buckets of the query being served.
     bool wavePeak_ = false; // WAV:POIN:MODE PEAK (only with WAV:POIN n).
     uint32_t padding_ = 0; // Zeros still owed to an announced block whose source went (then -230).
     uint32_t waveStart_ = 1, waveStop_ = 0, wavePoints_ = 0; // wavePoints_: WAV:POIN (0: every point).
@@ -126,7 +128,7 @@ private:
     Completion completion_ = Completion::None;
     bool waitingOperation_ = false, waitingReading_ = false, secondary_ = false;
     bool waitingWaveform_ = false, waitingGenerator_ = false;
-    const char *pendingWave_ = "DATA"; // The WAV query waiting for its frame: PRE, DATA, FRAM, ENV, MEAS, SEQ, TIM, KEY, EVEN, STAR or STOP.
+    const char *pendingWave_ = "DATA"; // Short header of the WAV query waiting for a frame.
     void waitFrame(const char *query, bool fresh = false); // On expiry send NAN and queue -230.
     uint32_t generatorDeadline_ = 0;
     uint32_t readingSequence_ = 0, deadline_ = 0, now_ = 0, inputAt_ = 0, frameAt_ = 0, outputAt_ = 0;

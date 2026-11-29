@@ -74,24 +74,34 @@ public:
     }
     // Request: session, receive allowance, flags, output. Reply: result, session, credit, input.
     void exchange(const Frame &request, Frame &response) {
-        if (request.size < 3) { response.data[0] = uint8_t(Result::Invalid); return; }
-        Lock lock(mutex_);
-        const auto seen = request.data[0];
-        if (seen && seen == session_) {
-            if (request.data[2] || outbound_.append(request.data + 3, request.size - 3) != request.size - 3u)
-                reset();
-        }
-        response.data[1] = session_;
-        response.data[2] = uint8_t(std::min<size_t>(Stream, outbound_.free()));
-        response.size = 3;
-        if (session_ && seen == session_) {
-            const auto got = inbound_.peek(response.data + 3, std::min<unsigned>(Stream, request.data[1]));
-            inbound_.consume(got);
-            response.size += got;
-        }
+        transfer(request.data, request.size, response, 1);
+    }
+    // The same for a long frame (Link agreed on it): its credit takes two bytes.
+    void stream(const LongFrame &request, Frame &response) {
+        transfer(request.data, request.size, response, 2);
     }
 
 private:
+    void transfer(const uint8_t *data, size_t size, Frame &response, unsigned creditBytes) {
+        if (size < 3) { response.data[0] = uint8_t(Result::Invalid); return; }
+        Lock lock(mutex_);
+        const auto seen = data[0];
+        if (seen && seen == session_) {
+            if (data[2] || outbound_.append(data + 3, size - 3) != size - 3u)
+                reset();
+        }
+        response.data[1] = session_;
+        const size_t credit = std::min<size_t>(creditBytes == 2 ? 0xffff : Stream, outbound_.free());
+        response.data[2] = uint8_t(credit);
+        if (creditBytes == 2) response.data[3] = uint8_t(credit >> 8);
+        const unsigned head = 2 + creditBytes;
+        response.size = uint8_t(head);
+        if (session_ && seen == session_) {
+            const auto got = inbound_.peek(response.data + head, std::min<unsigned>(Payload - head, data[1]));
+            inbound_.consume(got);
+            response.size = uint8_t(response.size + got);
+        }
+    }
     class Lock {
     public:
         explicit Lock(SemaphoreHandle_t mutex) : mutex_(mutex) { xSemaphoreTake(mutex_, portMAX_DELAY); }
@@ -99,7 +109,7 @@ private:
     private:
         SemaphoreHandle_t mutex_;
     };
-    class Queue {
+    template <size_t Capacity> class Queue {
     public:
         void clear() { head_ = count_ = 0; }
         bool empty() const { return count_ == 0; }
@@ -117,13 +127,15 @@ private:
         }
         void consume(size_t size) { size = std::min(size, count_); head_ = (head_ + size) % bytes_.size(); count_ -= size; }
     private:
-        std::array<uint8_t, 2048> bytes_{};
+        std::array<uint8_t, Capacity> bytes_{};
         size_t head_ = 0, count_ = 0;
     };
     void reset() { session_ = 0; inbound_.clear(); outbound_.clear(); }
     StaticSemaphore_t storage_{};
     SemaphoreHandle_t mutex_;
-    Queue inbound_, outbound_;
+    // Outbound: the instrument's output on its way to the computer, room for several Stream frames.
+    Queue<2048> inbound_;
+    Queue<8192> outbound_;
     Owner owner_ = Owner::Tcp;
     uint8_t session_ = 0, generation_ = 0;
     std::atomic<uint32_t> lastActivity_{0};

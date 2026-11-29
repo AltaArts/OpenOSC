@@ -16,7 +16,7 @@ public:
     }
     void release() { open_ = false; }
 private:
-    // A full request takes up to 2.7 ms. The DMA receive window takes 4.8 ms.
+    // Several short exchanges can share a window. The next capture still gets its turn at WindowMs.
     static constexpr uint32_t WindowMs = 12, StreamIntervalMs = 24, IdleIntervalMs = 120;
     uint32_t started_ = 0;
     bool open_ = false, granted_ = false;

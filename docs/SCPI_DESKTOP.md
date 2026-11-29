@@ -8,11 +8,12 @@ These commands work over USBTMC and the virtual COM port. The existing
 | Command | Result |
 | --- | --- |
 | `WAV:FRAM?` | Fetch the enabled, calibrated channels from one acquisition. Uses the session's `WAV:STAR`, `WAV:STOP`, `WAV:POIN` and `WAV:POIN:MODE` settings. |
+| `WAV:VIEW? [buckets]` | Fetch a min/max preview of the window selected by `WAV:STAR` and `WAV:STOP`. The default is 320 buckets. The range is 100 to 1024. |
 | `WAV:POIN:MODE STR` | Send every stride-th sample when `WAV:POIN` is nonzero. This is the default. |
 | `WAV:POIN:MODE PEAK` | Send the minimum and maximum of each bucket when `WAV:POIN` is nonzero. The bucket size is the stride used by `STR`. A narrow pulse within a bucket contributes to its extrema. |
 | `WAV:ENV? [buckets]` | Fetch min/max pairs for the entire acquisition. The default is 1500 buckets. The valid range is 100 to 524288. Leaves the session's waveform settings unchanged. |
 
-`WAV:FRAM?` and `WAV:ENV?` return an IEEE 488.2 definite-length block
+`WAV:FRAM?`, `WAV:VIEW?` and `WAV:ENV?` return an IEEE 488.2 definite-length block
 with a nine-digit size field. The payload begins with an ASCII line
 `sequence,channel_count`. The next line for each included channel is
 `CHANn,<preamble>`, where the preamble describes that channel's payload.
@@ -29,7 +30,22 @@ In RUN, each frame or envelope query waits for a fresh acquisition.
 Set the host read timeout above one second plus the configured record
 duration, up to 201 seconds on the slowest acquisition. If no new record
 arrives in that time, the reply is `NAN` and the error queue reports `-230`.
-In HOLD or after a completed Single, both queries return the held record.
+In HOLD or after a completed Single, each query returns the held record.
+
+`WAV:VIEW?` prepares the min/max pairs in a small buffer and releases the source record
+before the client finishes reading the block. This lets the scope continue acquiring over
+a slow connection. The preview has its own bucket count and leaves the session's other
+waveform settings in place. The record is released after staging, so use `WAV:FRAM?` to
+read measurements or raw samples tied to the frame just received. A preview uses the
+workspace shared with `WAV:MEAS?`, and a busy workspace yields `NAN` with `-200`.
+
+`SYST:WIRE:STAT?` reports the GPIO link to the Wireless Module. The comma-separated fields
+are baud (0 when the link is off), transactions, accepted replies,
+missing replies, interrupted transactions, DMA faults, stream requests, stream output
+bytes, legacy exchange output bytes, SCPI input bytes, speed fallbacks, full request
+retries, aborted SCPI sessions, requests missing from the module's reply cache,
+streams saved for retry after a rate change, and confirmations requested at 500 kbaud before replay.
+Counters accumulate since the instrument started.
 
 ## Measurements
 
