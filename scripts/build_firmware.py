@@ -22,6 +22,7 @@ ESP_BUILD = ESP / ".pio/build"
 OUTPUT = ROOT / "build/esp32c3"
 RECOVERY = "esp32c3-recovery"
 APP = "esp32c3-supermini"
+PANEL_APP = "esp32c3-supermini-panel"
 STM32_BUILDS = (
     ("zt703s", "recovery", "firmware"),
     ("zt706s", "zt706s_recovery", "zt706s_firmware"),
@@ -54,12 +55,12 @@ def esp_image(path, version):
     return image
 
 
-def package(build, output, version):
+def package(build, output, version, app_environment=APP):
     layout = partitions()
-    app = esp_image(build / APP / "firmware.bin", version)
+    app = esp_image(build / app_environment / "firmware.bin", version)
     recovery = esp_image(build / RECOVERY / "firmware.bin", version)
     table = (build / RECOVERY / "partitions.bin").read_bytes()
-    if table != (build / APP / "partitions.bin").read_bytes():
+    if table != (build / app_environment / "partitions.bin").read_bytes():
         raise RuntimeError("The two ESP32-C3 builds used different partition tables")
     regions = [
         (0x0000, 0x8000, (build / RECOVERY / "bootloader.bin").read_bytes()),
@@ -118,21 +119,31 @@ def stage_release(version, esp_images):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--esp32-only", action="store_true", help="Build and package only the ESP32-C3 companion")
+    parser.add_argument("--panel", action="store_true", help="Include the OpenOSC Panel bundle in the ESP32-C3 companion")
     options = parser.parse_args()
     version = (ROOT / "VERSION").read_text(encoding="ascii").strip()
     if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version):
         parser.error("VERSION must have the form MAJOR.MINOR.PATCH")
-    if not options.esp32_only:
+    esp_only = options.esp32_only
+    app_environment = PANEL_APP if options.panel else APP
+    output = OUTPUT / "panel" if options.panel else OUTPUT
+    if options.panel:
+        panel = ROOT / "private/openosc-panel"
+        if not (panel / "package.json").is_file():
+            parser.error("place an OpenOSC Panel checkout with build:bundle in private/openosc-panel first")
+        subprocess.run(["npm", "ci"], cwd=panel, check=True)
+        subprocess.run(["npm", "run", "build:bundle"], cwd=panel, check=True)
+    if not esp_only:
         subprocess.run(["pio", "run"], cwd=ROOT, check=True)
-    for environment in (APP, RECOVERY):
+    for environment in (app_environment, RECOVERY):
         build = ESP_BUILD / environment
         description = build / "project_description.json"
         # PlatformIO reuses its CMake results when only the shared VERSION file changes.
         if description.is_file() and json.loads(description.read_text(encoding="utf-8")).get("project_version") != version:
             (build / "CMakeCache.txt").unlink(missing_ok=True)
-    subprocess.run(["pio", "run", "-d", str(ESP), "-e", APP, "-e", RECOVERY], cwd=ROOT, check=True)
-    esp_images = package(ESP_BUILD, OUTPUT, version)
-    if not options.esp32_only:
+    subprocess.run(["pio", "run", "-d", str(ESP), "-e", app_environment, "-e", RECOVERY], cwd=ROOT, check=True)
+    esp_images = package(ESP_BUILD, output, version, app_environment)
+    if not esp_only:
         stage_release(version, esp_images)
 
 

@@ -15,6 +15,22 @@
 namespace openosc::companion {
 using web::field;
 using web::number;
+
+#if OPENOSC_PANEL_BUNDLE
+namespace {
+extern const char panelStart[] asm("_binary_openosc_panel_html_gz_start");
+extern const char panelEnd[] asm("_binary_openosc_panel_html_gz_end");
+
+esp_err_t panelPage(httpd_req_t *req, bool download) {
+    httpd_resp_set_type(req, "text/html; charset=utf-8");
+    httpd_resp_set_hdr(req, "Content-Encoding", "gzip");
+    httpd_resp_set_hdr(req, "Cache-Control", "no-store");
+    if (download) httpd_resp_set_hdr(req, "Content-Disposition", "attachment; filename=\"openosc-panel.html\"");
+    return httpd_resp_send(req, panelStart, panelEnd - panelStart);
+}
+}
+#endif
+
 esp_err_t Portal::connect(httpd_handle_t server, int) {
     ++static_cast<Portal *>(httpd_get_global_user_ctx(server))->clients_;
     return ESP_OK;
@@ -34,9 +50,14 @@ esp_err_t Portal::redirect(httpd_req_t *req, httpd_err_code_t) {
     return httpd_resp_send_err(req, HTTPD_404_NOT_FOUND, "Page not found");
 }
 esp_err_t Portal::serve(httpd_req_t *req) {
-    if (req->method == HTTP_GET)
+    if (req->method == HTTP_GET) {
+#if OPENOSC_PANEL_BUNDLE
+        if (!std::strcmp(req->uri, "/panel/")) return panelPage(req, false);
+        if (!std::strcmp(req->uri, "/panel/download")) return panelPage(req, true);
+#endif
         return std::strcmp(req->uri, "/") ? ota::updateStatus(req, "application") :
             web::settings(req, network_.wifiPower(), network_.developmentAllowed(), network_.developmentEnabled());
+    }
     if (!httpSameOrigin(req)) return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Invalid origin");
     if (!std::strcmp(req->uri, "/files")) return serveFiles(req, files_);
     if (!std::strcmp(req->uri, "/update")) return update(req, false);
@@ -137,7 +158,10 @@ void Portal::poll(bool up) {
     if (!up) { stop(); return; }
     if (server_) return;
     static constexpr const char *Paths[] = {
-        "/", "/mode", "/join", "/services", "/development", "/time", "/tx-power", "/ap-password", "/files", "/update", "/update/recovery", "/update/status"
+        "/", "/mode", "/join", "/services", "/development", "/time", "/tx-power", "/ap-password", "/files", "/update", "/update/recovery", "/update/status",
+#if OPENOSC_PANEL_BUNDLE
+        "/panel/", "/panel/download",
+#endif
     };
     httpd_config_t config = HTTPD_DEFAULT_CONFIG();
     config.max_uri_handlers = std::size(Paths);
@@ -155,7 +179,7 @@ void Portal::poll(bool up) {
     if (httpd_start(&server_, &config) != ESP_OK) return;
     for (const char *path : Paths) {
         httpd_uri_t route{};
-        const bool read = !std::strcmp(path, "/") || !std::strcmp(path, "/update/status");
+        const bool read = !std::strcmp(path, "/") || !std::strcmp(path, "/update/status") || !std::strncmp(path, "/panel/", 7);
         route.uri = path; route.method = read ? HTTP_GET : HTTP_POST;
         route.handler = request; route.user_ctx = this;
         if (httpd_register_uri_handler(server_, &route) != ESP_OK) { stop(); return; }

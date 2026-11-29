@@ -74,6 +74,20 @@ and delete empty folders. An upload uses a temporary file until it is complete. 
 that already exists is rejected. If the scope is continuously rolling or waiting for a trigger, pause
 acquisition before using **Files**.
 
+## Built-in OpenOSC Panel
+
+Enable **Wi-Fi SCPI** and open **OpenOSC Panel** in the web admin. It runs locally in Access point
+or Station mode. Use **Wireless Module → Power** on the instrument if the link needs to reconnect
+after upgrading. For Bluetooth LE, enable that service, download the panel and open the HTML file
+in a browser with Web Bluetooth support. Pair with the PIN shown on the instrument. The downloaded
+panel can connect over Bluetooth with Wi-Fi off.
+
+The ESP32-C3 USB installer and application update include the bundle starting with v0.22.8.
+For a local build, place a compatible [OpenOSC Panel](https://github.com/Fyfar/openosc-panel) checkout
+with the `build:bundle` script in `private/openosc-panel`. Run
+`python3 scripts/build_firmware.py --esp32-only --panel` with Node.js 22.18 or later. The
+ESP32-C3 images are written under `build/esp32c3/panel/`. Omit `--esp32-only` to stage a full release.
+
 ## SCPI over Wi-Fi and Bluetooth LE
 
 - Enable **Wi-Fi SCPI**, then connect to the displayed IPv4 address on TCP port **5025**. Use a raw socket (VISA resource `TCPIP0::<address>::5025::SOCKET`) and newline-terminated commands such as `*IDN?\n`. The AP and STA modes both support this socket. Use it on a trusted network. The raw SCPI socket itself uses plain TCP.

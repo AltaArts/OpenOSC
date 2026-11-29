@@ -9,6 +9,11 @@ namespace openosc::companion::web {
 inline constexpr char SettingsStart[] = R"html(
 <nav aria-label="Settings sections">
 <a href="#network">Wi-Fi</a><a href="#services">Services</a><a href="#files">Files</a><a href="#firmware">ESP32-C3 Update</a>
+)html"
+#if OPENOSC_PANEL_BUNDLE
+R"html(<a href="/panel/">OpenOSC Panel</a>)html"
+#endif
+R"html(
 </nav>
 <main>
 <section id="network" aria-labelledby="network-heading">

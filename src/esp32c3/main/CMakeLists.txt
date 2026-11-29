@@ -11,5 +11,14 @@ else()
              "swd/dap_probe.cpp" "swd/swd_service.cpp" "swd/arm/DAP.c" "swd/arm/SW_DP.c"
         INCLUDE_DIRS "." "../../../include" "swd" "swd/arm"
         REQUIRES ${common_requires} esp_driver_uart bt)
+    if(OPENOSC_PANEL_BUNDLE)
+        set(panel "${CMAKE_CURRENT_LIST_DIR}/../../../private/openosc-panel/dist/bundle/openosc-panel.html.gz")
+        if(NOT EXISTS "${panel}")
+            message(FATAL_ERROR "Build the OpenOSC Panel bundle with scripts/build_firmware.py --panel")
+        endif()
+        # PlatformIO generates the assembly from board_build.embed_files.
+        target_add_binary_data(${COMPONENT_LIB} "${panel}" BINARY)
+        target_compile_definitions(${COMPONENT_LIB} PRIVATE OPENOSC_PANEL_BUNDLE=1)
+    endif()
 endif()
 target_compile_features(${COMPONENT_LIB} PRIVATE cxx_std_17)
