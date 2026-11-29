@@ -22,9 +22,10 @@ namespace openosc::usb {
 // While a split works, the pipe holds the TMC directions it affects (holdsBulkOut/In): no
 // input is fed or dispatched, no OUT buffer re-armed, no new IN data generated. epoch()
 // changes on every accepted INITIATE.
-// A NAK not effective (or a completion still pending) within NakTimeoutMs fails closed: the NAK
-// is released, CHECK answers STATUS_FAILED and the TMC pipe stays held (OUT halted, nothing
-// re-armed or generated) until a CLEAR succeeds or the bus is reset/reconfigured.
+// A NAK not effective (or a completion still pending) for NakTimeoutMs of watched time (each
+// poll counts at most NakGapMs since the last) fails closed: the NAK is released, CHECK
+// answers STATUS_FAILED and the TMC pipe stays held (OUT halted, nothing re-armed or
+// generated) until a CLEAR succeeds or the bus is reset/reconfigured.
 class TmcRecovery {
 public:
     enum Status : uint8_t {
@@ -58,10 +59,12 @@ public:
         virtual bool effective() const = 0;         // It is effective.
         virtual bool completionPending() const = 0; // A TMC OUT transfer-complete not yet handled.
         virtual bool bulkInBusy() const = 0;        // The TMC IN endpoint still holds a transfer (EPENA).
+        virtual uint32_t milliseconds() const = 0;  // The current time; a pass's now can be stale.
     protected:
         ~Port() = default;
     };
-    static constexpr uint32_t NakTimeoutMs = 10;
+    static constexpr uint32_t NakTimeoutMs = 10, NakGapMs = 5;
+    static_assert(NakGapMs > 0 && NakGapMs < NakTimeoutMs, "One late poll must not use up the timeout.");
 
     // EP0, USB interrupt. INITIATE_*: `tag` is the transfer to abort, `outQueued` that the
     // Bulk-OUT buffer holds unread bytes (Tables 20 and 26); `replyTag` the current or most
@@ -86,7 +89,7 @@ public:
     // A short packet is now pending / was queued: published inside the caller's critical
     // section together with the queuing, so that EP0 never sees one without the other.
     void shortPending(bool pending, uint32_t generation) { if (generation == generation_) shortPending_ = pending; }
-    void poll(uint32_t now, Port &port, Target &target, uint32_t generation);
+    void poll(Port &port, Target &target, uint32_t generation);
     void release(Port &port); // Before the controller is stopped.
     bool idle() const { return kind_ == Kind::None; }
     bool holdsBulkOut() const { return working() || failed_; }
@@ -105,7 +108,8 @@ private:
     volatile bool shortPending_ = false, failed_ = false;
     const Port *port_ = nullptr; // Set by poll(), which runs before any split can be accepted.
     bool inBusy() const { return port_ && port_->bulkInBusy(); }
-    uint32_t since_ = 0, seenCancels_ = 0;
+    uint32_t seenCancels_ = 0;
+    uint32_t lookedAt_ = 0, watched_ = 0;
     bool nakHeld_ = false;
 };
 extern TmcRecovery tmcRecovery;

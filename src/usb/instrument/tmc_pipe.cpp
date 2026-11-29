@@ -14,7 +14,7 @@ bool TmcPipe::begin(uint32_t now, uint32_t generation, TmcRecovery::Port &port, 
     // A pass for an older session (a reset or new configuration since synchronize()) does
     // nothing: it would feed, dispatch or answer with the old Tmc on the new session's pipe.
     if (!current(generation)) return false;
-    recovery_.poll(now, port, *this, generation);
+    recovery_.poll(port, *this, generation);
     epoch = recovery_.epoch();
     if (!recovery_.holdsBulkOut()) tmc_.poll(now);
     return true;

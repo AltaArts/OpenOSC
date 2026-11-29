@@ -1,5 +1,6 @@
 #include "openosc/usb/tmc_recovery.hpp"
 #include "openosc/platform/critical_section.hpp"
+#include <algorithm>
 
 namespace openosc::usb {
 TmcRecovery tmcRecovery;
@@ -70,7 +71,7 @@ void TmcRecovery::finish(Status result, uint32_t count) {
 void TmcRecovery::release(Port &port) {
     if (nakHeld_) { port.request(false); nakHeld_ = false; }
 }
-void TmcRecovery::poll(uint32_t now, Port &port, Target &target, uint32_t generation) {
+void TmcRecovery::poll(Port &port, Target &target, uint32_t generation) {
     CriticalSection lock; // Each step is a few register accesses; EP0 cannot interleave.
     port_ = &port;
     if (generation != generation_) return; // A pass for an older session: no work, no publication.
@@ -82,7 +83,7 @@ void TmcRecovery::poll(uint32_t now, Port &port, Target &target, uint32_t genera
     const Kind kind = kind_;
     switch (phase_) {
     case Phase::OutDrain:
-        if (!nakHeld_) { port.request(true); nakHeld_ = true; since_ = now; return; }
+        if (!nakHeld_) { port.request(true); nakHeld_ = true; lookedAt_ = port.milliseconds(); watched_ = 0; return; }
         // Effective: packets received before it are in memory. Their DataOut may still be
         // pending behind this critical section: act only on a later poll.
         if (port.effective()) { phase_ = Phase::Fence; return; }
@@ -97,7 +98,10 @@ void TmcRecovery::poll(uint32_t now, Port &port, Target &target, uint32_t genera
     default: return;
     }
     if (phase_ != Phase::Act) {
-        if (uint32_t(now - since_) >= NakTimeoutMs) { // Fail closed: OUT stays halted, nothing re-armed.
+        const uint32_t ms = port.milliseconds();
+        const int32_t gap = int32_t(ms - lookedAt_);
+        lookedAt_ = ms; watched_ += gap > 0 ? std::min<uint32_t>(uint32_t(gap), NakGapMs) : 0;
+        if (watched_ >= NakTimeoutMs) { // Fail closed: OUT stays halted, nothing re-armed.
             release(port);
             finish(Failed, 0);
         }

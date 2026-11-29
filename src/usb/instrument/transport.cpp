@@ -2,6 +2,7 @@
 #include "openosc/usb/instrument_class.hpp"
 #include "openosc/usb/usb_device.hpp"
 #include "openosc/platform/critical_section.hpp"
+#include "openosc/platform/board.hpp"
 
 namespace openosc {
 namespace {
@@ -16,6 +17,7 @@ public:
     bool effective() const override { return usbPcd.Instance->GINTSTS & USB_OTG_GINTSTS_BOUTNAKEFF; }
     bool completionPending() const override { return out1()->DOEPINT & USB_OTG_DOEPINT_XFRC; }
     bool bulkInBusy() const override { return in1()->DIEPCTL & USB_OTG_DIEPCTL_EPENA; }
+    uint32_t milliseconds() const override { return Board::milliseconds(); }
 private:
     static uintptr_t base() { return reinterpret_cast<uintptr_t>(usbPcd.Instance); }
     static USB_OTG_DeviceTypeDef *device() { return reinterpret_cast<USB_OTG_DeviceTypeDef*>(base() + USB_OTG_DEVICE_BASE); }
