@@ -4,6 +4,7 @@
 import argparse
 import csv
 from hashlib import sha256
+import json
 from pathlib import Path
 import re
 from shutil import copyfile
@@ -17,6 +18,7 @@ import package_image
 
 ROOT = Path(__file__).resolve().parents[1]
 ESP = ROOT / "src/esp32c3"
+ESP_BUILD = ESP / ".pio/build"
 OUTPUT = ROOT / "build/esp32c3"
 RECOVERY = "esp32c3-recovery"
 APP = "esp32c3-supermini"
@@ -40,10 +42,22 @@ def ota_selection(size):
     return entry.ljust(size, b"\xff")
 
 
-def package(build, output):
+def esp_image(path, version):
+    image = path.read_bytes()
+    # esp_app_desc_t follows the 24-byte image header and the 8-byte segment header.
+    descriptor = image[32:80]
+    if image[:1] != b"\xe9" or len(descriptor) != 48 or descriptor[:4] != struct.pack("<I", 0xABCD5432):
+        raise ValueError(f"{path} has no ESP application descriptor")
+    embedded = descriptor[16:48].split(b"\0", 1)[0]
+    if embedded != version.encode("ascii"):
+        raise ValueError(f"{path} has version {embedded!r}, expected {version}")
+    return image
+
+
+def package(build, output, version):
     layout = partitions()
-    app = (build / APP / "firmware.bin").read_bytes()
-    recovery = (build / RECOVERY / "firmware.bin").read_bytes()
+    app = esp_image(build / APP / "firmware.bin", version)
+    recovery = esp_image(build / RECOVERY / "firmware.bin", version)
     table = (build / RECOVERY / "partitions.bin").read_bytes()
     if table != (build / APP / "partitions.bin").read_bytes():
         raise RuntimeError("The two ESP32-C3 builds used different partition tables")
@@ -110,8 +124,14 @@ def main():
         parser.error("VERSION must have the form MAJOR.MINOR.PATCH")
     if not options.esp32_only:
         subprocess.run(["pio", "run"], cwd=ROOT, check=True)
+    for environment in (APP, RECOVERY):
+        build = ESP_BUILD / environment
+        description = build / "project_description.json"
+        # PlatformIO reuses its CMake results when only the shared VERSION file changes.
+        if description.is_file() and json.loads(description.read_text(encoding="utf-8")).get("project_version") != version:
+            (build / "CMakeCache.txt").unlink(missing_ok=True)
     subprocess.run(["pio", "run", "-d", str(ESP), "-e", APP, "-e", RECOVERY], cwd=ROOT, check=True)
-    esp_images = package(ESP / ".pio/build", OUTPUT)
+    esp_images = package(ESP_BUILD, OUTPUT, version)
     if not options.esp32_only:
         stage_release(version, esp_images)
 
