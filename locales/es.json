@@ -626,6 +626,8 @@
         "msg_range_command_busy": "Comando de rango ocupado",
         "msg_rel_needs_a_valid_current_reading": "REL requiere una lectura actual válida",
         "msg_release_hold_to_change_function": "Suelte HOLD para cambiar de función",
+        "msg_trend_longest_window": "Ventana de tendencia máxima",
+        "msg_trend_shortest_window": "Ventana de tendencia mínima",
         "msg_measurement_command_busy": "Comando de medición ocupado",
         "msg_type_k_set_manual_junction_in_menu": "Tipo K: ajuste la unión manual en MENU",
         "msg_center_trigger_needs_y_t": "Centrar el disparo requiere Y-T",
@@ -1375,6 +1377,7 @@
         "meter_serial": "Serie 115200",
         "meter_primary": "Principal",
         "meter_trend": "Tendencia",
+        "trend_now": "Ahora",
         "meter_analog": "Analógico",
         "manual": "Manual",
         "junction_mcu_startup": {

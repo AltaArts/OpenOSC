@@ -33,10 +33,13 @@ public:
     // number alone, ending at its notch. Relabels at once, without a new reading.
     void unit(bool shown);
     static constexpr int Top = 63;
+    static constexpr int Rows = 25; // From top(): the segments, then the numbers' 13 rows from 12 below.
     // Tests: a number's label (0..labels - 1 of the scale on show).
     lv_obj_t *tick(int index) const { return index >= 0 && index < dmm::MaxScaleLabels ? ticks_[index] : nullptr; }
     lv_obj_t *segments() const { return bar_; } // Tests: the segments' area.
-    static constexpr int Segments = 48, Pitch = 6, SegmentWidth = 5, BarX = 8;
+    // The segments centred in their 296 px block (MeterSummary::Width): (296 - 287) / 2. The minus
+    // before them, SignWidth wide, reaches left of the block (its parents let it overflow).
+    static constexpr int Segments = 48, Pitch = 6, SegmentWidth = 5, BarX = 4, SignWidth = 8;
     // The segments' rows, then the notches' protrusion below them: the bar's 10 rows down to the numbers'
     // label box, its top rows blank above the glyphs' ink (a gap of two rows in the scale font).
     static constexpr int SegmentHeight = 8, NotchDepth = 2, Height = SegmentHeight + NotchDepth;

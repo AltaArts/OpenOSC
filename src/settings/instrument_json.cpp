@@ -35,6 +35,7 @@ constexpr const char *junctionSources[] = {"manual", "startup", "live"};
 constexpr const char *factoryRecordFormats[] = {"auto", "long", "compact", "mkr"}; // FactoryRecordPolicy.
 constexpr const char *displays[] = {"primary", "statistics", "trend", "analog"};
 constexpr const char *faces[] = {"ibm", "mono", "segment"}, *palettes[] = {"dark", "amber", "paper"};
+constexpr uint32_t trendSpans[] = {10, 30, 60, 120, 300, 600, 1800, 3600}; // dmm::History::SpanSeconds.
 constexpr const char *presets[] = {"custom", "hybrid"}; // meter.appearance_preset (MeterPreferences::preset).
 // scope.keys (ScopeKeys): AUTO and the F2/F4 holds, in the order of their enums.
 constexpr const char *autoKeys[] = {"quick", "classic"}, *resetHolds[] = {"home_view", "reset_zoom_pan"};
@@ -346,6 +347,8 @@ bool InstrumentJson::parse(JsonObjectConst scope, JsonObjectConst meter, Prefere
         !boolean(meter, "bar_scale_unit", output.meter.barUnit) || !boolean(meter,"auto",output.meter.automatic) ||
         !number(meter,"range_index",output.meter.range) || !choice(meter, "face", output.meter.face, faces) ||
         !choice(meter, "palette", output.meter.palette, palettes) || !choice(meter, "appearance_preset", output.meter.preset, presets)) return false;
+    // A Statistics display saved with the statistics on (no longer offered) opens as Primary.
+    if (!MeterPreferences::displayOffered(output.meter.display, output.meter.statistics)) output.meter.display = 0;
     if (meter["appearance"].is<JsonObjectConst>()) appearance(meter["appearance"].as<JsonObjectConst>(), output.meter.appearance);
     // Files before the preset (GitHub #68): choosing Hybrid wrote its look over the Custom one. That exact
     // look is Hybrid, its Custom the base (the one before it is gone); any other look stays the Custom.
@@ -355,6 +358,15 @@ bool InstrumentJson::parse(JsonObjectConst scope, JsonObjectConst meter, Prefere
         look.face == MeterAppearanceCatalog::HybridFace && look.appearance == MeterAppearanceCatalog::hybrid()) {
         look.preset = MeterPreferences::HybridPreset;
         look.appearance = MeterAppearance();
+    }
+    // meter.trend_span_s: the live trend's window in seconds, one of trendSpans (files before it: 1 min).
+    if (meter.containsKey("trend_span_s")) {
+        if (!meter["trend_span_s"].is<uint32_t>()) return false;
+        const uint32_t seconds = meter["trend_span_s"].as<uint32_t>();
+        unsigned index = 0;
+        while (index < MeterPreferences::TrendSpans && trendSpans[index] != seconds) ++index;
+        if (index == MeterPreferences::TrendSpans) return false;
+        output.meter.trendSpan = uint8_t(index);
     }
     if (meter["hold"].is<JsonObjectConst>()) hold(meter["hold"].as<JsonObjectConst>(), output.meter.hold);
     if (meter["log"].is<JsonArrayConst>()) sessionLog(meter["log"].as<JsonArrayConst>(), output.meter.log);
@@ -479,6 +491,7 @@ void InstrumentJson::encode(JsonObject scope, JsonObject meter, const Preference
     meter["display"] = displays[values.meter.display]; meter["statistics"] = bool(values.meter.statistics); meter["bar_graph"] = bool(values.meter.bar);
     meter["large_reading"] = values.meter.largeReading;
     meter["bar_scale_unit"] = values.meter.barUnit;
+    meter["trend_span_s"] = trendSpans[values.meter.trendSpan < MeterPreferences::TrendSpans ? values.meter.trendSpan : MeterPreferences::DefaultTrendSpan];
     meter["auto"] = bool(values.meter.automatic); meter["range_index"] = values.meter.range;
     meter["face"] = faces[values.meter.face]; meter["palette"] = palettes[values.meter.palette];
     meter["appearance_preset"] = presets[values.meter.preset]; // Always: without it a Custom equal to Hybrid would migrate.

@@ -13,7 +13,7 @@ namespace openosc::dmm {
 enum class Function : unsigned; // function.hpp
 // Running statistics over valid readings since the last reset. Values are SI, so a range change
 // keeps the period. Overload and other readings without a number pause it (GitHub #218).
-// The trend's 260 slots are separate.
+// The trend's History is separate.
 // Each value also keeps the quantum it is known to (GitHub #168: DisplayPrefix::exponent of the
 // readings' Resolution): MIN and MAX their own reading's, AVG the coarsest of the period's (Unknown
 // when any reading had none), so the screen never shows them finer than the readings across a range
@@ -55,17 +55,58 @@ struct StatisticsView {
            averageExponent = DisplayPrefix::Unknown; // Statistics' quanta.
     static StatisticsView of(const Statistics &statistics, Quantity shown, double offset);
 };
+// The live trend (ui::MeterTrend): the valid readings of the last span() reduced to Columns time
+// columns, the newest at the right, each the min/max envelope of its readings. The
+// columns are slots of absolute time (us * Columns / span), so the plot starts empty and fills from
+// the right at a fixed time per column. 8 bytes a column: the firmware's DTCM keeps 48 KiB of stack.
+// No slot is kept with a column: push() empties the columns of the slots it passes, so the array
+// always holds exactly the Columns slots ending at the newest reading's.
+// A new span (Up/Down on the trend) re-buckets what is kept:
+// coarser columns merge the finer ones; finer: each coarser column is one point at its middle.
 class History {
 public:
-    static constexpr size_t Capacity = 260;
-    void push(double value);
-    bool value(size_t oldestIndex, double &output) const;
-    size_t size() const { return size_; }
-    void reset() { cursor_ = size_ = 0; }
+    static constexpr unsigned Columns = 240;
+    static constexpr unsigned SpanCount = 8, DefaultSpan = 2;
+    static constexpr uint32_t SpanSeconds[SpanCount] = {10, 30, 60, 120, 300, 600, 1800, 3600};
+    struct Column {
+        float minimum = 1, maximum = 0; // Empty while minimum > maximum.
+        bool empty() const { return minimum > maximum; }
+    };
+    void push(double value, uint64_t timeUs);
+    bool span(unsigned index); // Clamped to SpanCount; true when it changed (the columns re-bucketed).
+    unsigned span() const { return span_; }
+    uint64_t spanUs() const { return uint64_t(SpanSeconds[span_]) * 1000000; }
+    // Column `index` (0 oldest .. Columns-1 newest) of the window ending at endUs (or at the newest
+    // reading, when that is later); false without readings in it.
+    bool column(unsigned index, uint64_t endUs, Column &output) const;
+    bool empty() const { return !any_; }
+    void reset() {
+        any_ = false; latestUs_ = 0; for (auto &column : columns_) column = Column{};
+        for (auto &mark : marks_) mark = 0;
+    }
+    // A HOLD's marks: after one the trend's clock goes on MarkGapColumns later (gapUs) and marks the
+    // gap's middle; the trend draws the mark and breaks its curve there. The last MaxMarks are kept.
+    static constexpr unsigned MaxMarks = 8, MarkGapColumns = 6;
+    uint64_t gapUs() const { return spanUs() * MarkGapColumns / Columns; }
+    void mark(uint64_t timeUs) { marks_[nextMark_++ % MaxMarks] = timeUs + 1; }
+    // Mark `index` (0..MaxMarks-1) as a column of the window ending at endUs (as column()); false: none there.
+    bool markColumn(unsigned index, uint64_t endUs, unsigned &column) const {
+        if (index >= MaxMarks || !marks_[index]) return false;
+        const uint32_t end = slotOf(endUs > latestUs_ ? endUs : latestUs_), slot = slotOf(marks_[index] - 1);
+        if (slot > end || end - slot >= Columns) return false;
+        column = Columns - 1 - (end - slot);
+        return true;
+    }
 
 private:
-    double samples_[Capacity]{};
-    size_t cursor_ = 0, size_ = 0;
+    uint32_t slotOf(uint64_t us) const { return uint32_t(us * Columns / spanUs()); }
+    static void merge(Column &into, const Column &from);
+    Column columns_[Columns]; // By slot % Columns.
+    uint64_t marks_[MaxMarks]{}; // Trend times + 1 (0: none), a ring from nextMark_.
+    unsigned nextMark_ = 0;
+    uint64_t latestUs_ = 0;
+    unsigned span_ = DefaultSpan;
+    bool any_ = false;
 };
 // The factory's resistance settling after an overload (dmm_update_display 703S 0803C514 / 706S
 // 0803CDB0, flag 0x20001026 / 0x20001056, counter 0x20001027 / 0x20001057): an overload in an Ohm unit
@@ -133,7 +174,7 @@ public:
     void configureHold(const HoldSettings &settings) { detector_.configure(settings); }
     bool armHold(uint64_t nowUs) { return detector_.arm(nowUs); }
     void cancelHold() { detector_.cancel(); }
-    void service(uint64_t nowUs) { detector_.service(nowUs); }
+    void service(uint64_t nowUs) { detector_.service(nowUs); trendClock(nowUs); }
     // An accepted range command (RANGE, AUTO): a new scale, the mode's window starts again; a
     // snapshot stays (Stable/Delayed keep it, Auto compares it in SI).
     void rangeCommand() { detector_.restartWindow(); }
@@ -163,6 +204,13 @@ public:
         }
         resetStatistics(); return true;
     }
+    bool trendSpan(unsigned index) { return history_.span(index); } // History::SpanSeconds index.
+    // The trend's clock: it stops under HOLD (the manual or the DMM's own) and resumes where it
+    // stopped (a mark's gap later), so the plot neither scrolls while held nor jumps by the held time.
+    uint64_t trendTime(uint64_t nowUs) const {
+        const uint64_t at = trendPaused_ ? pausedAtUs_ : nowUs;
+        return at > pausedUs_ ? at - pausedUs_ : 0;
+    }
     void resetStatistics() {
         stats_.reset();
         history_.reset();
@@ -180,6 +228,18 @@ public:
 
 private:
     void resetTemperatureReading(uint64_t nowUs);
+    void trendClock(uint64_t nowUs) {
+        const bool paused = held();
+        if (paused == trendPaused_) return;
+        if (paused) pausedAtUs_ = nowUs;
+        else { // Resumed where it stopped, a gap later, the HOLD marked in the gap's middle.
+            const uint64_t held = nowUs > pausedAtUs_ ? nowUs - pausedAtUs_ : 0, gap = history_.gapUs();
+            const uint64_t at = pausedAtUs_ > pausedUs_ ? pausedAtUs_ - pausedUs_ : 0; // Trend time at the HOLD.
+            pausedUs_ = pausedUs_ + held > gap ? pausedUs_ + held - gap : 0;
+            if (!history_.empty()) history_.mark(at + gap / 2);
+        }
+        trendPaused_ = paused;
+    }
     Result latest_, shown_, held_;
     uint8_t raw_[18]{}, rawBytes_ = 0; // Packet::Bytes.
     OverloadSettle settle_;
@@ -199,6 +259,8 @@ private:
     uint32_t sequence_ = 0;
     bool userHold_ = false, frozen_ = false, awaiting_ = false;
     bool typeK_ = false;
+    uint64_t pausedAtUs_ = 0, pausedUs_ = 0; // trendClock: when the HOLD began, the time held in all.
+    bool trendPaused_ = false;
 };
 // The controller's two-byte commands. AUTO/RANGE is the factory's KEY5 stroke (RangeStroke): NextRange
 // 20 20 (press), RangeRelease 21 21 (short release), AutoRange 22 22 (hold).

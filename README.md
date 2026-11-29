@@ -261,6 +261,7 @@ Captured on a ZT703S running OpenOSC. The Bode screens replay a recorded twin-T 
   resumes with the next valid reading in the same measurement context, including after an AUTO
   range change. A function change, REL and **Reset statistics** start a new period.
   **MENU → Display → Statistics** shows the current reading in large digits with MIN/MAX/AVG below it.
+  It is offered only while the **Statistics** setting is off; with it on, Primary already shows them.
 - Resistance and capacitance use Ω, kΩ, MΩ and pF, nF, µF on the display, including for REL
   and MIN/MAX/AVG. The displayed precision follows the meter resolution. For example,
   0.6700 MΩ appears as 670.0 kΩ, 0.090 nF as 90 pF, and 22.00 mF as 22000 µF. **Range** shows

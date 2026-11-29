@@ -14,16 +14,22 @@ namespace openosc::ui {
 // of magnitude. For other readings, like the bar, the needle shows the magnitude and a separate
 // minus at the lower left, before the scale in reading order, marks a negative reading; OL pegs it
 // right in the alert colour; no data lets it fall back to zero; stale and HOLD keep it where it is and say so (after the minus).
-// The input jacks (and RMS) are its marking, as on a panel meter's face: right-aligned in the top
-// right corner, which the arc, the ticks and the needle never reach and the numbers leave free.
+// Its marking is the secondary reading (AC frequency, charge), right-aligned in the top right corner,
+// which the arc, the ticks and the needle never reach and the numbers leave free (the jacks are the
+// screen's text above it).
 // service() advances the needle by the real elapsed time and invalidates only the needle's
 // old and new strip, at most once per FrameMs; hidden or settled, it costs nothing.
 class AnalogDial {
 public:
     static constexpr int HalfAngle = 46, TopMargin = 22;   // Degrees each side of vertical; arc top below the face's top.
+    static constexpr float ArcLead = .5f; // Degrees the arc runs on past its zero tick (its left end).
     static constexpr int SideMargin = 18, LabelOffset = 11; // The arc's ends from the sides; numbers above the arc.
     static constexpr int SignX = SideMargin + 12, SignWidth = 24; // The minus at the bottom left, inside the arc's end; the caption after it.
     static constexpr int MarkingY = 6, MarkingHeight = 15, MarkingFont = 12; // The marking's row in the top right corner.
+    // The needle: a NeedleLength body (px), then a NeedleTip point ending NeedleClear before the arc's
+    // inner edge (its stroke, or the overload zone's past full scale).
+    static constexpr float NeedleLength = 50, NeedleTip = 6, NeedleClear = 1;
+    float needleTip(float fraction) const; // The point's distance from the pivot.
     static constexpr uint32_t FrameMs = 13;                 // Two LTDC scans (6.5 ms each): even needle steps.
     enum class State : uint8_t { Live, Overload, NoData, Stale };
     lv_obj_t *create(lv_obj_t *parent);
@@ -40,9 +46,15 @@ public:
     dmm::CountScale counts() const { return counts_; }
     const char *label(unsigned major) const { return labels_[major]; } // 0..counts().labels() - 1
     const char *legend() const { return legend_; }
-    // The jacks and RMS ("RMS COM+10A"); "" for none.
-    void marking(const char *text);
+    // The secondary reading ("60.00Hz"), in `color`; "" for none.
+    void marking(const char *text, uint32_t color);
+    // The marking's row from the face's top (default MarkingY): just under the jacks above it.
+    void markingRow(int y) { if (y != markingY_) { markingY_ = y; if (shown()) lv_obj_invalidate(object_); } }
     const char *marking() const { return marking_; }
+    // The range mode (AUTO/MANUAL) and the range centred under the unit as one row, each in its own
+    // colour (MeterSummary's meta texts), the REL reference centred under them; "" for none.
+    void range(const char *mode, uint32_t modeColor, const char *range, uint32_t rangeColor, const char *relative = "");
+    static constexpr int RangeGap = 5, RangeFont = 12, RangeHeight = 14;
     lv_area_t markingArea() const;           // Its text's extent on the screen (empty text: zero width).
     // A number's label box (its text's width and line height, drawn centred) and the ink of its glyphs
     // in it (GitHub #112). The ink stays inside the face and outside clearRadius(): clear of the arc,
@@ -54,9 +66,15 @@ public:
     bool service(uint32_t now); // True if a redraw was requested.
     const NeedleMotion &motion() const { return motion_; }
     State state() const { return state_; }
-    // The caption at the bottom left (OL, NO VALUE, STALE..., else HOLD) and whether it is in the alert colour.
-    const char *caption() const { return !caption_ ? tr(TextId::NoData) : *caption_ ? caption_ : held_ ? "HOLD" : ""; }
-    bool captionAlert() const { return alert_ || held_; }
+    // The caption at the bottom left (OL, NO VALUE, STALE...) and whether it is in the alert colour.
+    // HOLD is not one: it has its own label at the top left (holdPlace).
+    const char *caption() const { return !caption_ ? tr(TextId::NoData) : caption_; }
+    bool captionAlert() const { return alert_; }
+    // HOLD's label over the dial (the screen's coordinates: right of the function sign, its capitals'
+    // top on the sign's), shown while the dial shows and the reading is held.
+    void holdPlace(int x, int y);
+    lv_obj_t *holdLabel() const { return hold_; }
+    static constexpr unsigned HoldFont = 14;
     bool negative() const { return negative_; }
     // The needle's angle (degrees clockwise from vertical) at a scale fraction.
     static float angle(float fraction) { return (fraction * 2 - 1) * HalfAngle; }
@@ -75,6 +93,8 @@ private:
     NeedleMotion motion_;
     MeterLook look_{};
     State state_ = State::NoData;
+    void showHold();
+    lv_obj_t *hold_ = nullptr;
     const char *caption_ = nullptr; // MeterText::caption and ::alert of the reading's status (null: no data yet).
     bool alert_ = false;
     bool negative_ = false, held_ = false;
@@ -83,6 +103,9 @@ private:
     dmm::CountScale counts_ = dmm::BoardScale;
     // The supported counts and up to six decimal places fit within ten characters, including a sign.
     char labels_[dmm::MaxScaleLabels][11]{}, legend_[16]{}, marking_[24]{};
+    char mode_[12]{}, range_[48]{}, relative_[48]{};
+    uint32_t modeColor_ = 0, rangeColor_ = 0, markingColor_ = 0xffffff;
+    int markingY_ = MarkingY;
     Extent extents_[dmm::MaxScaleLabels]{};
     uint32_t drawnAt_ = 0;
 };

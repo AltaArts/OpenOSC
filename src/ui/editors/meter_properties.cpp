@@ -11,6 +11,15 @@
 #include <algorithm>
 
 namespace openosc::ui {
+namespace {
+// The Display row lists only the offered displays: these convert between its index and the display.
+unsigned displayAt(unsigned index, bool statistics) {
+    return statistics && index >= MeterPreferences::StatisticsDisplay ? index + 1 : index;
+}
+unsigned displayIndex(unsigned display, bool statistics) {
+    return statistics && display > MeterPreferences::StatisticsDisplay ? display - 1 : display;
+}
+} // namespace
 PropertyKind MeterProperties::kind(unsigned row) const {
     if (row == Range && !ranged()) return PropertyKind::Info; // Diode, continuity: nothing to choose.
     switch (row) {
@@ -33,7 +42,7 @@ unsigned MeterProperties::options(unsigned row) const {
     switch (row) {
     case Range: case TemperatureUnit: return 2;
     case JunctionSource: return unsigned(dmm::JunctionSource::Count);
-    case Display: return MeterPreferences::Displays;
+    case Display: return MeterPreferences::Displays - (statistics_ ? 1 : 0);
     case Colors: return MeterPreferences::Palettes;
     case Digits: return MeterPreferences::Faces;
     default: return kind(row) == PropertyKind::Toggle ? 2 : 0;
@@ -42,7 +51,7 @@ unsigned MeterProperties::options(unsigned row) const {
 unsigned MeterProperties::option(unsigned row) const {
     switch (row) {
     case Range: return automatic() ? 0 : 1;
-    case Display: return display_;
+    case Display: return displayIndex(display_, statistics_);
     case Colors: return palette_;
     case Digits: return face_;
     case Statistics: return statistics_;
@@ -60,7 +69,7 @@ void MeterProperties::optionName(unsigned row, unsigned index, char *output, siz
     static constexpr TextId displays[] = {TextId::MeterPrimary, TextId::MeterStatistics, TextId::MeterTrend, TextId::MeterAnalog};
     switch (row) {
     case Range: i18n::copy(output, capacity, index ? TextId::Manual : TextId::Auto); break;
-    case Display: i18n::copy(output, capacity, displays[index < MeterPreferences::Displays ? index : 0]); break;
+    case Display: i18n::copy(output, capacity, displays[index < options(row) ? displayAt(index, statistics_) : 0]); break;
     case Colors: std::snprintf(output, capacity, "%s", MeterStyles::paletteName(index)); break;
     case Digits: std::snprintf(output, capacity, "%s", MeterStyles::faceName(index)); break;
     case JunctionSource: {
@@ -100,10 +109,13 @@ bool MeterProperties::choose(unsigned row, unsigned index) {
     if (row == Range && !ranged()) return false;
     switch (row) {
     case Range: result_.range = index ? dmm::RangeMode::Manual : dmm::RangeMode::Auto; break;
-    case Display: display_ = index; break;
+    case Display: display_ = displayAt(index, statistics_); break;
     case Colors: palette_ = index; break;
     case Digits: face_ = index; break;
-    case Statistics: statistics_ = index; break;
+    case Statistics:
+        statistics_ = index;
+        if (!MeterPreferences::displayOffered(display_, statistics_)) display_ = 0;
+        break;
     case BarGraph: bar_ = index; break;
     case BarUnit: barUnit_ = index; break;
     case Relative: relative_ = index; break;

@@ -21,5 +21,6 @@ struct MeterContext {
     const dmm::ChargeCounter *charge = nullptr;
     bool showBarUnit = true; // The unit after the bar scale's last number (MeterBar::unit).
     bool largeReading = true;
+    uint64_t nowUs = 0; // The packets' clock: the trend's window ends here.
 };
 } // namespace openosc::ui

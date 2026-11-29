@@ -4,6 +4,7 @@
 #include "openosc/ui/editors/meter_properties.hpp"
 
 namespace openosc {
+static_assert(MeterPreferences::TrendSpans == dmm::History::SpanCount && MeterPreferences::DefaultTrendSpan == dmm::History::DefaultSpan);
 void ApplicationController::meterKeys(uint32_t keys, uint32_t now) {
     constexpr uint32_t FunctionKeys = Keypad::F1 | Keypad::F2 | Keypad::F3 | Keypad::F4;
     const auto &meter = data_.meter();
@@ -13,12 +14,25 @@ void ApplicationController::meterKeys(uint32_t keys, uint32_t now) {
     // ranges (diode, continuity, no reading yet; DataAccess::dmmRanged): the range keys are ignored,
     // nothing sent, nothing said.
     const bool ranged = data_.dmmRanged();
-    if (ranged && (keys & (Keypad::Up | Keypad::Down)) && data_.meter().latest().range == dmm::RangeMode::Manual &&
+    // On the trend, Up/Down lengthen and shorten its window (the manual range stays on AUTO/RANGE).
+    const bool trend = prefs_.meter.display == 2;
+    if (trend && (keys & (Keypad::Up | Keypad::Down))) {
+        const unsigned span = prefs_.meter.trendSpan;
+        const unsigned next = keys & Keypad::Up ? (span + 1 < MeterPreferences::TrendSpans ? span + 1 : span) : (span ? span - 1 : 0);
+        if (next == span) view_.notify(Tooltip::Unavailable, tr(keys & Keypad::Up ? TextId::MsgTrendLongestWindow : TextId::MsgTrendShortestWindow), now);
+        else {
+            prefs_.meter.trendSpan = uint8_t(next);
+            data_.meter().trendSpan(next);
+            changed(now); dataRefresh_ = true;
+        }
+    }
+    if (!trend && ranged && (keys & (Keypad::Up | Keypad::Down)) && data_.meter().latest().range == dmm::RangeMode::Manual &&
         !meterCommand(data_.stepDmmRange(keys & Keypad::Up ? 1 : -1)))
         view_.notify(Tooltip::Unavailable, tr(TextId::MsgRangeCommandBusy), now);
     if (keys & (Keypad::Left | Keypad::Right)) {
         constexpr uint32_t n = MeterPreferences::Displays;
-        prefs_.meter.display = (prefs_.meter.display + (keys & Keypad::Right ? 1 : n - 1)) % n;
+        do prefs_.meter.display = (prefs_.meter.display + (keys & Keypad::Right ? 1 : n - 1)) % n;
+        while (!MeterPreferences::displayOffered(prefs_.meter.display, prefs_.meter.statistics));
         changed(now); dataRefresh_ = true;
     }
     if (keys & Keypad::Relative) {
@@ -94,7 +108,7 @@ ui::MeterProperties ApplicationController::meterProperties() const {
     return ui::MeterProperties(meter.displayed(),prefs_.meter.display,prefs_.meter.statistics,
         meter.relative().active() || meter.latest().peerRelative,
         data_.meterLogger().active(),data_.meterSerial().enabled(),data_.generator().enabled(),
-        prefs_.meter.shownFace(), prefs_.meter.shownPalette(), &themes_.theme(), prefs_.meter.hold.mode)
+        prefs_.meter.readingFace(), prefs_.meter.shownPalette(), &themes_.theme(), prefs_.meter.hold.mode)
         .barGraph(prefs_.meter.bar).barUnit(prefs_.meter.barUnit).temperature(prefs_.meter.temperature).mcuJunction(meter.mcuJunction())
         .session(data_.meterSession().recording());
 }
@@ -192,14 +206,18 @@ void ApplicationController::meterChanged(unsigned row, uint32_t now) {
         serialWatched_=data_.meterSerial().enabled();
         return;
     case Row::Display: prefs_.meter.display=meterEditor_.display(); break;
-    case Row::Statistics: prefs_.meter.statistics=meterEditor_.statistics(); break;
+    case Row::Statistics: // Turning it on leaves the Statistics display (MeterProperties::choose).
+        prefs_.meter.statistics=meterEditor_.statistics(); prefs_.meter.display=meterEditor_.display(); break;
     case Row::BarGraph: prefs_.meter.bar=meterEditor_.barGraph(); break;
     case Row::BarUnit: prefs_.meter.barUnit=meterEditor_.barUnit(); break;
     // Base digits and colours: a manual edit of the look in force (while Hybrid shows, the Custom look
     // starts from it, MeterPreferences::custom); the value in force again changes nothing.
+    // Base digits is the digits' face: it also clears a Reading font override (Hybrid's IBM, kept by
+    // custom()), which would otherwise win over it.
     case Row::Digits:
-        if (meterEditor_.face() == prefs_.meter.shownFace()) return;
-        prefs_.meter.custom(); prefs_.meter.face=meterEditor_.face(); break;
+        if (meterEditor_.face() == prefs_.meter.readingFace()) return;
+        prefs_.meter.custom(); prefs_.meter.face=meterEditor_.face();
+        prefs_.meter.appearance[MeterRole::Reading].font = MeterRoleStyle::Inherit; break;
     case Row::Colors:
         if (meterEditor_.palette() == prefs_.meter.shownPalette()) return;
         prefs_.meter.custom(); prefs_.meter.palette=meterEditor_.palette(); break;
