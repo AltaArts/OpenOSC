@@ -84,6 +84,9 @@ void Controls::adjust(unsigned row, int direction, bool fine) {
     case GridBrightness:
         options.gridBrightness = Brightness::step(options.gridBrightness, direction, Brightness::LowestGrid);
         break;
+    case SquareGrid:
+        options.squareGrid = !options.squareGrid;
+        break;
     case Persistence:
         cycle(options.persistenceMs, direction, persist);
         break;

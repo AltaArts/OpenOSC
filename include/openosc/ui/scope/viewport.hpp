@@ -1,6 +1,7 @@
 #pragma once
 #include "openosc/acquisition/frame.hpp"
 #include "openosc/ui/scope/options.hpp"
+#include "openosc/ui/scope/plot_frame.hpp"
 
 namespace openosc::plot {
 struct Viewport {
@@ -65,8 +66,10 @@ struct Axis {
     // Pixels per Q8 code in Q32: exact to well under a pixel at any V/div a held record is shown at
     // (issue #93: up to 500 times its own, 20 mV to 10 V; Q16 lost a quarter of the scale there).
     int64_t factor = 0;
-    bool configure(const scope::ChannelMetadata &metadata, const ChannelOptions &options, unsigned height);
-    void configureMath(double divisionQ8, const MathView &options, unsigned height);
+    bool configure(const scope::ChannelMetadata &metadata, const ChannelOptions &options, unsigned height,
+                   int divisions = PlotFrame::DefaultVerticalDivisions);
+    void configureMath(double divisionQ8, const MathView &options, unsigned height,
+                       int divisions = PlotFrame::DefaultVerticalDivisions);
     // Whether a held record is drawn at the next capture's V/div (ChannelOptions::heldMillivoltsAtTip): a
     // calibrated record whose codes can be drawn at it; otherwise at its own.
     static bool held(const scope::ChannelMetadata &metadata, const ChannelOptions &options);

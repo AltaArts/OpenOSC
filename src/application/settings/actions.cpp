@@ -4,6 +4,15 @@
 #include <cstdio>
 
 namespace openosc {
+// Keep the message buffers off the stack while settings and theme files are loaded.
+[[gnu::noinline]] void ApplicationController::reloadPreferencesNotice(const PreferencesResult &applied, bool discarded, uint32_t now) {
+    char result[112]; applied.text(result, sizeof result);
+    char text[160];
+    if (discarded) i18n::format<TextId::UnsavedDiscarded>(text, sizeof text, result);
+    else utf8::copy(text, sizeof text, result);
+    view_.notify(!applied.ok() ? Tooltip::Critical : discarded ? Tooltip::Advisory : Tooltip::Done, text, now);
+}
+
 void ApplicationController::settingsAction(ui::SettingsAction action, uint32_t now) {
     switch (action) {
 #if defined(__arm__)
@@ -52,11 +61,7 @@ void ApplicationController::settingsAction(ui::SettingsAction action, uint32_t n
         if (prefs_.useBuiltinTheme) themes_.defaults();
         else themes_.reload();
         buildView();
-        char result[112]; applied.text(result, sizeof result);
-        char text[160];
-        if (discarded) i18n::format<TextId::UnsavedDiscarded>(text, sizeof text, result);
-        else utf8::copy(text, sizeof text, result);
-        view_.notify(!applied.ok() ? Tooltip::Critical : discarded ? Tooltip::Advisory : Tooltip::Done, text, now);
+        reloadPreferencesNotice(applied, discarded, now);
         break;
     }
     case ui::SettingsAction::ReloadTheme:

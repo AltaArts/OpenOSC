@@ -6,6 +6,12 @@ namespace openosc::scope {
 bool AutoSetup::vertical(const FrameView &frame,SignalSummary (&summaries)[2],uint8_t &usable) {
     bool change=false;
     uint8_t clipped=0;
+    const double height = verticalDivisions_ / 8.0;
+    const auto rangeFor = [height](double peakMillivolts) {
+        unsigned next = 0;
+        while (next + 1 < VoltageRanges::Count && VoltageRanges::millivolts(next) < peakMillivolts / (3 * height)) ++next;
+        return next;
+    };
     for (unsigned c=0;c<2;++c) {
         if (!trial_.frontend.enabled[c]) continue;
         const auto &channel=frame.metadata().channels[c];
@@ -21,14 +27,9 @@ bool AutoSetup::vertical(const FrameView &frame,SignalSummary (&summaries)[2],ui
             continue;
         }
         const double peak=std::max(std::abs(s.minimum-channel.zeroCode),std::abs(s.maximum-channel.zeroCode));
-        const auto rangeFor=[](double peakMillivolts) { // The smallest range showing the peak within 3 divisions.
-            unsigned next=0;
-            while (next+1<VoltageRanges::Count && VoltageRanges::millivolts(next)<peakMillivolts/3) ++next;
-            return next;
-        };
         if (s.maximum-s.minimum<4 && peak<4) {
             // Below 4 codes the signal is under 4 codes' worth: go straight to the range that would
-            // show that much within 3 divisions (10 V/div to 500 mV/div to 40 mV/div), not one step.
+            // show that much within the display's target height, not one step.
             if (adjust && range) { range=std::min(range-1,rangeFor(4*channel.voltsPerCode*1000)); change=true; }
             continue;
         }
@@ -37,7 +38,7 @@ bool AutoSetup::vertical(const FrameView &frame,SignalSummary (&summaries)[2],ui
         const double peakMillivolts=peak*channel.voltsPerCode*1000;
         const double divisions=peakMillivolts/VoltageRanges::millivolts(range);
         // Hysteresis avoids alternating ranges because of one noisy ADC code.
-        if (divisions>=1.8 && divisions<=3.5) continue;
+        if (divisions >= 1.8 * height && divisions <= 3.5 * height) continue;
         const unsigned next=rangeFor(peakMillivolts);
         if (next!=range) { range=next; change=true; }
     }

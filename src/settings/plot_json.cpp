@@ -33,6 +33,7 @@ void PlotJson::encode(JsonObject root, const plot::Options &o) {
     root["peak_hold"] = o.peakHold;
     root["show_scale"] = o.showScale;
     root["grid_brightness"] = o.gridBrightness;
+    if (o.squareGrid) root["square_grid"] = true; // GitHub #223: older themes and firmware read 10 x 8.
     auto spectrum=root.createNestedObject("fft");
     constexpr const char *windows[]={"rectangular","hann","hamming","blackman"};
     spectrum["channel"]=o.spectrum.channel;

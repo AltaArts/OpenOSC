@@ -18,17 +18,19 @@ void Painter::draw() {
     if (empty(margins)) return;
     layer_->_clip_area = margins;
     fill(frame_, palette_.background);
+    const auto &view = model_.viewport();
+    const bool ready = model_.hasFrame() && view.width == lv_area_get_width(&area_) && view.height == lv_area_get_height(&area_);
     const bool plot = !empty(clipped), spectrumOnly = model_.options().mode == Mode::Spectrum;
     if (plot) {
         layer_->_clip_area = clipped;
         model_.statistics().drawBatches = 0;
         // Time traces only: X-Y and the spectrum have no time axis to run off the record.
         const auto mode = model_.options().mode;
-        const RecordGaps gaps = model_.hasFrame() && (mode == Mode::Time || mode == Mode::SpectrumOverlay)
+        const RecordGaps gaps = ready && (mode == Mode::Time || mode == Mode::SpectrumOverlay)
             ? RecordGaps::of(model_.viewport(), model_.metadata().samples) : RecordGaps{};
         recordGaps(gaps);
         grid();
-        if (!model_.hasFrame())
+        if (!ready)
             text(tr(TextId::NoData), std::max<int>(2, (lv_area_get_width(&area_) - 60) / 2),
                  lv_area_get_height(&area_) / 2 - 6, palette_.readout);
         else if (spectrumOnly) spectrum();
@@ -37,7 +39,7 @@ void Painter::draw() {
         // would read as if it ended there, so it keeps only the tint and the edge.
         if (mode == Mode::Time) recordGapLabels(gaps);
     }
-    if (model_.hasFrame() && !spectrumOnly) {
+    if (ready && !spectrumOnly) {
         // The markers live in the margins around the plot (their dashed guides inside it).
         if (!empty(margins)) { layer_->_clip_area = margins; markers(); }
         if (plot) {

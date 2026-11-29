@@ -60,10 +60,14 @@ bool Model::configure(const Options &options) {
 }
 bool Model::project(const scope::FrameView &frame, unsigned width, unsigned height, uint32_t now,
                     const ColumnCache *cache) {
-    if (!frame.valid()) {
+    if (!frame.valid() || width > MaximumWidth || height > MaximumHeight) {
         clear();
         return false;
     }
+    const unsigned readoutWidth = width;
+    const bool square = options_.usesSquareGrid();
+    const auto area = PlotFrame::fit(int(width), int(height), square);
+    width = unsigned(area.width); height = unsigned(area.height);
     Viewport next;
     if (!next.calculate(frame.metadata(), options_, width, height)) {
         clear();
@@ -91,7 +95,7 @@ bool Model::project(const scope::FrameView &frame, unsigned width, unsigned heig
                            edge.channel != before.channel;
     const bool fftMarkerChanged = options_.spectrum.fullRate && !m.triggered && !m.rolling &&
         (m.pretriggerKnown != metadata_.pretriggerKnown || (m.pretriggerKnown && m.pretrigger != metadata_.pretrigger));
-    if (!fresh && !dirty_ && !reset && !alignment && !fftMarkerChanged)
+    if (!fresh && !dirty_ && !reset && !alignment && !fftMarkerChanged && readoutWidth_ == readoutWidth)
         return true;
     if (!fresh && alignment)
         reset = true;
@@ -112,10 +116,11 @@ bool Model::project(const scope::FrameView &frame, unsigned width, unsigned heig
     if (next.phased(m, options_))
         if (const uint32_t phase = TriggerPhase::before(frame, options_)) next.calculate(m, options_, width, height, phase);
     viewport_ = next;
+    readoutWidth_ = uint16_t(readoutWidth);
     metadata_ = m;
     statistics_.sourceReads = statistics_.columns = 0;
     for (unsigned c = 0; c < 2; ++c)
-        if (!axes_[c].configure(m.channels[c], options_.channels[c], height)) {
+        if (!axes_[c].configure(m.channels[c], options_.channels[c], height, PlotFrame::verticalDivisions(square))) {
             clear();
             return false;
         }
@@ -123,7 +128,7 @@ bool Model::project(const scope::FrameView &frame, unsigned width, unsigned heig
     if (fresh && held_) resetAdaptive(); // A record taken while held (Single) has no stream behind it.
     bool success = true;
     if (options_.mode == Mode::XY) success = projectXY(frame);
-    else if (options_.mode != Mode::Spectrum) success = projectTime(frame,fresh,now,cache);
+    else if (options_.mode != Mode::Spectrum) success = projectTime(frame, fresh, now, cache);
     if (options_.mode == Mode::Spectrum || options_.mode == Mode::SpectrumOverlay)
         success = success && projectSpectrum(frame,spectrumDirty_);
     storage_.persistence.resize(width,height);

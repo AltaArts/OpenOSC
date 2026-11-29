@@ -46,6 +46,7 @@ public:
         GridBrightness,
         CounterEstimate, // No edges counted: No signal, Trace f (~) (GitHub #172).
         CounterTimed,    // CH1 below 5 kHz: Gate, Timed edges (GitHub #173).
+        SquareGrid,      // GitHub #223: 10 x 5 square divisions instead of 10 x 8.
         Section,
         Count
     };

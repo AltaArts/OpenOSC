@@ -13,6 +13,19 @@ struct PlotFrame {
     // Never negative: a custom object smaller than its margins has an empty plot.
     static constexpr int plotWidth(int objectWidth) { return objectWidth > Left + Right ? objectWidth - Left - Right : 0; }
     static constexpr int plotHeight(int objectHeight) { return objectHeight > Top + Bottom ? objectHeight - Top - Bottom : 0; }
+    static constexpr int HorizontalDivisions = 10, DefaultVerticalDivisions = 8, SquareVerticalDivisions = 5;
+    static constexpr int verticalDivisions(bool square) { return square ? SquareVerticalDivisions : DefaultVerticalDivisions; }
+    struct Area { int x, y, width, height; }; // Relative to the space inside the marker margins.
+    static constexpr Area fit(int width, int height, bool square) {
+        if (!square || width <= 1 || height <= 1) return {0, 0, width, height};
+        const int horizontal = (width - 1) / HorizontalDivisions;
+        const int vertical = (height - 1) / SquareVerticalDivisions;
+        const int pitch = horizontal < vertical ? horizontal : vertical;
+        // The end lines use a pixel too. Place the whole number of squares inside the available space.
+        if (!pitch) return {0, 0, 0, 0};
+        const int w = pitch * HorizontalDivisions + 1, h = pitch * SquareVerticalDivisions + 1;
+        return {(width - w) / 2, (height - h) / 2, w, h};
+    }
     // A zero tag: a box with the channel digit, Tag pixels high, and a tip to the plot edge.
     static constexpr int TagWidth = 9, TagHeight = 11, TagGap = 1, TipWidth = Left - TagWidth;
     static constexpr int ArrowHeight = 4; // A zero above/below the plot: an arrow beyond its tag.

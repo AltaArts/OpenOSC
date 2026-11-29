@@ -17,7 +17,7 @@ template <class T, size_t N> unsigned indexOf(T value, const T (&choices)[N]) {
 Kind Controls::kind(unsigned row) const {
     switch (row) {
     case PeakHold: case Glow: case Visible: case Invert: case TimeCursors: case VoltageCursors:
-    case FftDc: case FftFullRate: return Kind::Toggle;
+    case FftDc: case FftFullRate: case SquareGrid: return Kind::Toggle;
     case Pan: case Gain: case Position: case CursorAX: case CursorBX: case CursorAY: case CursorBY: case CounterPpm: return Kind::Number;
     case CenterTrigger: case Reference: case Clear: return Kind::Action;
     default: return Kind::Choice;
@@ -33,6 +33,7 @@ TextId Controls::nameId(unsigned row) const {
     case TraceStyle: return T::ControlsTrace;
     case GridStyle: return T::ControlsGrid;
     case GridBrightness: return T::ControlsGridBrightness;
+    case SquareGrid: return T::ControlsSquareGrid;
     case Persistence: return T::ControlsPersistence;
     case Average: return T::ControlsAverage;
     case PeakHold: return T::ControlsPeakHold;
@@ -97,6 +98,7 @@ unsigned Controls::choice(unsigned row) const {
     case TraceStyle: return unsigned(o.style);
     case GridStyle: return unsigned(o.grid);
     case GridBrightness: return Brightness::choice(o.gridBrightness, Brightness::LowestGrid);
+    case SquareGrid: return o.squareGrid;
     case Persistence: return indexOf(o.persistenceMs, Persistences);
     case Average: return indexOf(o.averaging, Averages);
     case Zoom: return o.zoomOut > 1 ? choices(row) : indexOf(o.zoom, Zooms); // Below 1x: none of the list.

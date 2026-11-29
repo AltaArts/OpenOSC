@@ -1371,6 +1371,7 @@
         "controls_trace": "Луч",
         "controls_grid": "Сетка",
         "controls_grid_brightness": "Яркость сетки",
+        "controls_square_grid": "Квадратная сетка",
         "controls_persistence": "Послесвечение",
         "controls_average": "Усреднение",
         "controls_peak_hold": "Удержание пиков",

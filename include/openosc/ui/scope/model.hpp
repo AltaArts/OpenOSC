@@ -74,6 +74,7 @@ public:
     CursorReadout cursors() const;
     const Options &options() const { return options_; }
     const Viewport &viewport() const { return viewport_; }
+    bool sharesReadoutColumns() const { return readoutWidth_ == viewport_.width; }
     const scope::FrameMetadata &metadata() const { return metadata_; }
     const Axis &axis(unsigned channel) const { return axes_[channel <= MathView::TraceIndex ? channel : 0]; }
     const Storage &storage() const { return storage_; }
@@ -113,7 +114,7 @@ private:
     // swing or a narrow excursion (excursion: the largest high - low - |last - first| of a column).
     void adapt(const int32_t (&excursion)[2], bool fresh, uint32_t now);
     // bands: the robust estimate of each channel, from the columns when aggregated; completed here.
-    void screenSeries(const scope::FrameView &frame, bool aggregate, const Source &source, scope::BandEstimate (&bands)[2]);
+    void screenSeries(const scope::FrameView &frame, const Viewport &window, const Source &source, scope::BandEstimate (&bands)[2]);
     bool projectXY(const scope::FrameView &frame);
     bool projectSpectrum(const scope::FrameView &frame, bool recalculate);
     void accumulate(uint32_t now);
@@ -125,6 +126,7 @@ private:
     scope::FrameMetadata metadata_;
     Statistics statistics_;
     unsigned xyCount_ = 0;
+    uint16_t readoutWidth_ = 0;
     bool spectrumDirty_ = true;
     double firstBin_=0,binSpan_=0;
     scope::Channel triggerChannel_ = scope::Channel::Ch1;

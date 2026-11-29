@@ -2,8 +2,9 @@
 #include <algorithm>
 
 namespace openosc::scope {
-void AutoSetup::begin(const ScopeRequest &request,unsigned channel,uint32_t now) {
+void AutoSetup::begin(const ScopeRequest &request,unsigned channel,uint32_t now,uint8_t verticalDivisions) {
     original_=trial_=request;
+    verticalDivisions_ = std::max<uint8_t>(2, verticalDivisions);
     // The source: the trigger's own channel while it is enabled (the one the user triggers on, whatever
     // channel the keys select now), else the selected one, else the enabled one.
     const unsigned source=unsigned(request.trigger.channel);

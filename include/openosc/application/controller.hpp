@@ -99,6 +99,7 @@ private:
     void showSettings();
     void closeSettings();
     void settingsAction(ui::SettingsAction action, uint32_t now);
+    void reloadPreferencesNotice(const PreferencesResult &applied, bool discarded, uint32_t now);
     // The run mode (core clock) changed in place (RunModeSwitch); the menu, SCPI and Remote share it.
     // With `persist` the setting is stored when the target runs; Remote's changes are transient.
     RunModeSwitch::Result changeRunMode(uint32_t mode, uint32_t now, bool persist = true);

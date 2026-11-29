@@ -64,6 +64,7 @@ private:
     // under it (its parents' backgrounds are skipped). Anything else keeps LVGL's own answer.
     static void cover(lv_event_t *event);
     static void geometry(lv_event_t *event);
+    void placeLabels();
     void triggerMark(plot::TriggerMark mark); // Repaints the right margin when it changes.
     lv_obj_t *object_ = nullptr, *note_ = nullptr, *counter_ = nullptr;
     bool noteLow_ = false; // The note in the plot's bottom left: Y-T+FFT has its header on the top line.

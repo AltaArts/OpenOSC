@@ -115,8 +115,14 @@ double heldMillivolts(const scope::ChannelMetadata &m, const ChannelOptions &o) 
     return double(o.heldMillivoltsAtTip) * m.probeDenominator / m.probeNumerator;
 }
 bool drawable(double scale) { return std::isfinite(scale) && scale >= 1 && scale <= 16777216; }
-int64_t axisFactor(unsigned height, unsigned gain, double scale) {
-    return std::llround(double(height - 1) * 4294967296.0 * gain / (800 * scale));
+int64_t axisFactor(unsigned height, unsigned gain, double scale, int divisions) {
+    return std::llround(double(height - 1) * 4294967296.0 * gain / (100 * divisions * scale));
+}
+int16_t axisOrigin(unsigned height, int position, int divisions) {
+    const int span = int(height) - 1;
+    if (divisions == PlotFrame::DefaultVerticalDivisions) return int16_t(span * position / 1000);
+    // Position is stored in legacy plot units. Keep the same offset in divisions about the centre.
+    return int16_t(span / 2 + span * (position - 500) * PlotFrame::DefaultVerticalDivisions / (1000 * divisions));
 }
 } // namespace
 bool Axis::held(const scope::ChannelMetadata &m, const ChannelOptions &o) {
@@ -126,7 +132,7 @@ bool Axis::held(const scope::ChannelMetadata &m, const ChannelOptions &o) {
 double Axis::millivolts(const scope::ChannelMetadata &m, const ChannelOptions &o) {
     return held(m, o) ? heldMillivolts(m, o) : m.millivoltsPerDivision;
 }
-bool Axis::configure(const scope::ChannelMetadata &m, const ChannelOptions &o, unsigned height) {
+bool Axis::configure(const scope::ChannelMetadata &m, const ChannelOptions &o, unsigned height, int divisions) {
     zeroQ8 = 0;
     codesPerDivisionQ8 = 8192;
     double scale = codesPerDivisionQ8;
@@ -138,19 +144,19 @@ bool Axis::configure(const scope::ChannelMetadata &m, const ChannelOptions &o, u
         zeroQ8 = int32_t(std::lround(m.zeroCode * 256));
     }
     basePermille = base(m);
-    origin = int16_t(int32_t(height - 1) * (basePermille + o.positionPermille - 500) / 1000);
+    origin = axisOrigin(height, basePermille + o.positionPermille - 500, divisions);
     // The pixel transform is evaluated on projected points and extrema. From the unrounded codes per
     // division: a held V/div far finer than the record's own (a few Q8 codes a division) keeps its scale.
-    factor = axisFactor(height, o.gainPercent, scale);
+    factor = axisFactor(height, o.gainPercent, scale, divisions);
     if (o.invert)
         factor = -factor;
     return factor != 0;
 }
-void Axis::configureMath(double divisionQ8, const MathView &options, unsigned height) {
+void Axis::configureMath(double divisionQ8, const MathView &options, unsigned height, int divisions) {
     zeroQ8 = 0;
-    origin = int16_t(int(height - 1) * options.positionPermille / 1000);
+    origin = axisOrigin(height, options.positionPermille, divisions);
     codesPerDivisionQ8 = int32_t(std::lround(divisionQ8));
-    factor = axisFactor(height, options.gainPercent, divisionQ8);
+    factor = axisFactor(height, options.gainPercent, divisionQ8, divisions);
 }
 int16_t Axis::base(const scope::ChannelMetadata &m) {
     // A calibrated record compensates its codes for the analog zero, so the zero's line has to be

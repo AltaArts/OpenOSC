@@ -6,7 +6,7 @@ namespace openosc::scope {
 class AutoSetup {
 public:
     enum class State { Idle, Searching, Complete, NoSignal, Clipped, Timeout, ApplyError, Uncalibrated };
-    void begin(const ScopeRequest &request, unsigned channel, uint32_t now);
+    void begin(const ScopeRequest &request, unsigned channel, uint32_t now, uint8_t verticalDivisions = 8);
     bool observe(const FrameView &frame,uint32_t now,const CounterSnapshot *counters=nullptr);
     void tick(uint32_t now);
     void fail() { state_ = State::ApplyError; }
@@ -38,6 +38,7 @@ private:
     uint32_t deadline_=0,totalDeadline_=0,sequence_=0,appliedAt_=0,counterWaitAt_=0;
     enum class CounterWait : uint8_t { None, Waiting, Done }; // A trial change restarts Waiting; Done holds per search and source.
     CounterWait counterWait_=CounterWait::None;
+    uint8_t verticalDivisions_ = 8;
     uint32_t recordMs() const { return uint32_t(trial_.timebaseNs/100000); } // A trial record's duration.
     // timing_: the level is set for this source; verified_: the level was checked once more on a
     // record at the timebase found, before completing.

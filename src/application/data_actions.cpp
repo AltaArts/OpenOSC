@@ -208,9 +208,18 @@ scope::TriggerLevel::Bounds ApplicationController::triggerBounds(const ScopeRequ
     const auto &m = model.metadata();
     const auto target = data_.scopeChannelFor(request, source);
     const auto &shown = data_.scopeHeld() && model.hasFrame() && m.channels[source].enabled ? m.channels[source] : target;
-    const int height = model.hasFrame() ? model.viewport().height : ui::ScreenLayout::PlotHeight;
+    const bool square = options.usesSquareGrid();
+    int height = model.hasFrame() ? model.viewport().height : ui::ScreenLayout::PlotHeight;
+    if (square) {
+        const auto area = waveform.plotArea();
+        height = lv_area_get_height(&area);
+        if (height < 2)
+            height = plot::PlotFrame::fit(plot::PlotFrame::PlotWidth,
+                                          ui::ScreenLayout::PlotHeight, square).height;
+    }
     plot::Axis axis;
-    if (height < 2 || !axis.configure(shown, options.channels[source], unsigned(height))) return {};
+    if (height < 2 || !axis.configure(shown, options.channels[source], unsigned(height),
+                                      plot::PlotFrame::verticalDivisions(square))) return {};
     const auto toRequested = [&](int y) { return scope::TriggerLevel::inFrame(axis.code(y), shown, target); };
     return scope::TriggerLevel::Bounds::between(toRequested(0), toRequested(height - 1));
 }

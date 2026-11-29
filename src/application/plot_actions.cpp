@@ -6,7 +6,7 @@
 namespace openosc {
 // Crossing into or out of X-Y restarts the picture and both directions leave HOLD. Entering is one
 // step with the new capture settings: if the capture cannot restart, nothing has changed.
-bool ApplicationController::changePlotMode(plot::Options &options, plot::Mode before, uint32_t now) {
+[[gnu::noinline]] bool ApplicationController::changePlotMode(plot::Options &options, plot::Mode before, uint32_t now) {
     if (!plot::XyMode::crossed(before, options.mode)) return true;
     if (options.mode != plot::Mode::XY) return data_.runScope();
     auto request = data_.scopeRequest();

@@ -1191,6 +1191,7 @@
         "controls_trace": "波形",
         "controls_grid": "网格",
         "controls_grid_brightness": "网格亮度",
+        "controls_square_grid": "方形网格",
         "controls_persistence": "余辉",
         "controls_average": "平均",
         "controls_peak_hold": "峰值保持",

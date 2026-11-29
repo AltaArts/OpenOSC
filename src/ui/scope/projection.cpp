@@ -1,5 +1,6 @@
 #include "openosc/ui/scope/source.hpp"
 #include "openosc/ui/scope/column_cache.hpp"
+#include "openosc/ui/scope/trigger_phase.hpp"
 #include <algorithm>
 
 namespace openosc::plot {
@@ -29,6 +30,14 @@ struct Bucket {
         first = c.first * 256; last = c.last * 256; low = c.low * 256; high = c.high * 256;
         sum = int64_t(c.sum) * 256; lowAt = c.lowAt; highAt = c.highAt; count = c.count;
     }
+    // Adjacent ranges preserve the first occurrence of each extreme, like push().
+    void append(const Bucket &tail) {
+        if (!tail.count) return;
+        if (!count) { *this = tail; return; }
+        if (tail.low < low) { low = tail.low; lowAt = count + tail.lowAt; }
+        if (tail.high > high) { high = tail.high; highAt = count + tail.highAt; }
+        last = tail.last; sum += tail.sum; count += tail.count;
+    }
 };
 // Reduction::Adaptive: each column's average, in pixels, between the column pass and adapt(), within
 // one projectTime(). Scratch in DTCM .bss (the linker keeps the stack's 48 KiB beside it), not in
@@ -40,7 +49,8 @@ bool Model::projectTime(const scope::FrameView &frame, bool fresh, uint32_t now,
     constexpr unsigned math = MathView::TraceIndex;
     constexpr int DcLimit = 4096, AcLimit = 16384;
     const bool removeDc = source.enabled(math) && options_.mathView.removeDc;
-    if (source.enabled(math)) axes_[math].configureMath(source.mathDivisionQ8(), options_.mathView, viewport_.height);
+    if (source.enabled(math)) axes_[math].configureMath(source.mathDivisionQ8(), options_.mathView, viewport_.height,
+                                                       PlotFrame::verticalDivisions(options_.usesSquareGrid()));
     int64_t mathSum = 0;
     uint32_t mathPoints = 0;
     // Columns reduced ahead (ColumnCache, while the display waited) for this frame and window.
@@ -53,6 +63,18 @@ bool Model::projectTime(const scope::FrameView &frame, bool fresh, uint32_t now,
         trace.zero = axes_[c].origin;
     }
     const bool aggregate = viewport_.aggregates();
+    const bool sharedColumns = sharesReadoutColumns();
+    // Keep Screen measurements on the original time window and column boundaries.
+    const auto &metadata = frame.metadata();
+    Viewport measurement = viewport_;
+    if (!sharedColumns) {
+        if (!measurement.calculate(metadata, options_, readoutWidth_, viewport_.height)) return false;
+        if (measurement.phased(metadata, options_)) {
+            const auto phase = TriggerPhase::before(frame, options_);
+            if (phase) measurement.calculate(metadata, options_, readoutWidth_, viewport_.height, phase);
+        }
+    }
+    const bool splitColumns = !sharedColumns && measurement.aggregates();
     // A Roll record keeps its envelope: Adaptive decides from the whole screen's noise, so a change of
     // that decision would redraw all of the history in the other form.
     const bool adaptive = aggregate && options_.averaging <= 1 && options_.reduction == Reduction::Adaptive &&
@@ -65,40 +87,90 @@ bool Model::projectTime(const scope::FrameView &frame, bool fresh, uint32_t now,
     screen.minimum[0] = screen.minimum[1] = 127; screen.maximum[0] = screen.maximum[1] = -128;
     screen.sequence = frame.metadata().sequence; ++screen.projection;
     scope::BandEstimate bands[2];
+    const auto collect = [&](unsigned x, unsigned cached, uint32_t first, uint32_t last, Bucket (&bucket)[3]) {
+        // Plain traces reduce channel pairs together, one visit per word. With MATH, use its
+        // sample reader so the combined trace and the two inputs see the same samples.
+        if (options_.math == Math::Off) {
+            if (source.enabled(0) && source.enabled(1) && frame.pairs()) {
+                scope::ColumnStats columns[2];
+                if (x < cached) { columns[0] = cache->columns(x)[0]; columns[1] = cache->columns(x)[1]; }
+                else if (!ColumnCache::reduce(frame, first, last, columns)) return false;
+                bucket[0].take(columns[0]); bucket[1].take(columns[1]);
+                statistics_.sourceReads += 2 * (last - first);
+            } else for (unsigned c = 0; c < 2; ++c) if (source.enabled(c)) {
+                auto reader = frame.cursor(scope::Channel(c), first);
+                scope::ColumnStats column;
+                if (reader.column(last - first, column) != last - first) return false;
+                bucket[c].take(column);
+                statistics_.sourceReads += last - first;
+            }
+        } else for (uint32_t i = first; i < last; ++i) {
+            int32_t values[3];
+            if (!source.sample(i, values)) return false;
+            for (unsigned c = 0; c < 3; ++c)
+                if (source.enabled(c)) bucket[c].push(values[c]);
+        }
+        return true;
+    };
+    const auto readout = [&](uint32_t first, uint32_t last, const Bucket (&bucket)[3]) {
+        if (first >= last) return;
+        screen.first = std::min(screen.first, first); screen.last = std::max(screen.last, last);
+        for (unsigned c = 0; c < 2; ++c) if (bucket[c].count) {
+            const auto &b = bucket[c];
+            const auto n = screen.count[c]++;
+            const auto low = int16_t(b.low / 256), high = int16_t(b.high / 256);
+            screen.codes[c][n] = int8_t(b.first / 256);
+            screen.spans[c][n] = uint8_t(high - low);
+            screen.minimum[c] = std::min(screen.minimum[c], low);
+            screen.maximum[c] = std::max(screen.maximum[c], high);
+            bands[c].add(low, high);
+        }
+    };
+    // With two grids, visit consecutive ranges cut at both sets of column boundaries. Roll can
+    // give the windows different endpoints, so some samples belong to only one of the grids.
+    unsigned readoutColumn = 0;
+    uint32_t measureFirst = 0, measureLast = 0, measureAt = 0;
+    Bucket measured[3];
+    if (splitColumns) {
+        measurement.column(0, metadata.samples, measureFirst, measureLast);
+        measureAt = measureFirst;
+    }
+    const auto measureThrough = [&](uint32_t end, Bucket *drawn, uint32_t drawAt) {
+        const auto addRange = [&](uint32_t first, uint32_t last, Bucket *into, Bucket *also = nullptr) {
+            Bucket part[3];
+            if (!collect(0, 0, first, last, part)) return false;
+            for (unsigned c = 0; c < 3; ++c) {
+                into[c].append(part[c]);
+                if (also) also[c].append(part[c]);
+            }
+            return true;
+        };
+        while (readoutColumn < measurement.width && measureAt < end) {
+            if (drawn && drawAt < measureAt && !addRange(drawAt, measureAt, drawn)) return false;
+            const uint32_t stop = std::min(measureLast, end);
+            if (measureAt < stop && !addRange(measureAt, stop, measured, drawn)) return false;
+            measureAt = stop;
+            drawAt = stop;
+            if (measureAt == measureLast) {
+                readout(measureFirst, measureLast, measured);
+                for (auto &b : measured) b = {};
+                if (++readoutColumn < measurement.width) {
+                    measurement.column(readoutColumn, metadata.samples, measureFirst, measureLast);
+                    measureAt = measureFirst;
+                }
+            }
+        }
+        return !drawn || drawAt >= end || addRange(drawAt, end, drawn);
+    };
     for (unsigned x = 0; x < viewport_.width; ++x) {
         Bucket bucket[3];
         if (aggregate) {
             uint32_t first, last;
             viewport_.column(x, frame.metadata().samples, first, last);
-            if (first < last) { screen.first = std::min(screen.first, first); screen.last = std::max(screen.last, last); }
-            if (options_.math == Math::Off) {
-                // Plain traces need neither the math converter nor a three-channel dispatch
-                // for every point. Reduce each visible channel with the frame's sequential
-                // reader; all points and chronological extrema are still retained. Two channels
-                // in one word are reduced together, each word read once.
-                if (source.enabled(0) && source.enabled(1) && frame.pairs()) {
-                    scope::ColumnStats columns[2];
-                    if (x < ready) { columns[0] = cache->columns(x)[0]; columns[1] = cache->columns(x)[1]; }
-                    else if (!ColumnCache::reduce(frame, first, last, columns)) return false;
-                    bucket[0].take(columns[0]); bucket[1].take(columns[1]);
-                    statistics_.sourceReads += 2 * (last - first);
-                } else for (unsigned c = 0; c < 2; ++c) if (source.enabled(c)) {
-                    auto reader = frame.cursor(scope::Channel(c), first);
-                    scope::ColumnStats column;
-                    if (reader.column(last - first, column) != last - first) return false;
-                    bucket[c].take(column);
-                    statistics_.sourceReads += last - first;
-                }
-            } else {
-                for (uint32_t i = first; i < last; ++i) {
-                    int32_t values[3];
-                    if (!source.sample(i, values))
-                        return false;
-                    for (unsigned c = 0; c < 3; ++c)
-                        if (source.enabled(c))
-                            bucket[c].push(values[c]);
-                }
-            }
+            if (splitColumns) {
+                if ((measureAt < first && !measureThrough(first, nullptr, 0)) || !measureThrough(last, bucket, first)) return false;
+            } else if (!collect(x, ready, first, last, bucket)) return false;
+            if (sharedColumns) readout(first, last, bucket);
         } else {
             int32_t values[3];
             if (source.interpolate(viewport_.position(x), values))
@@ -106,17 +178,10 @@ bool Model::projectTime(const scope::FrameView &frame, bool fresh, uint32_t now,
                     if (source.enabled(c))
                         bucket[c].push(values[c]);
         }
-        if (aggregate) // One record sample per column, the extremes of all of them.
+        if (adaptive)
             for (unsigned c = 0; c < 2; ++c) if (source.enabled(c) && bucket[c].count) {
                 const auto &b = bucket[c];
-                if (adaptive) excursion[c] = std::max(excursion[c], (b.high - b.low - std::abs(b.last - b.first)) / 256);
-                const auto n = screen.count[c]++;
-                const auto low = int16_t(bucket[c].low / 256), high = int16_t(bucket[c].high / 256);
-                screen.codes[c][n] = int8_t(bucket[c].first / 256);
-                screen.spans[c][n] = uint8_t(high - low);
-                screen.minimum[c] = std::min(screen.minimum[c], low);
-                screen.maximum[c] = std::max(screen.maximum[c], high);
-                bands[c].add(low, high);
+                excursion[c] = std::max(excursion[c], (b.high - b.low - std::abs(b.last - b.first)) / 256);
             }
         for (unsigned c = 0; c < 3; ++c) {
             auto &out = storage_.traces[c].columns[x];
@@ -177,7 +242,8 @@ bool Model::projectTime(const scope::FrameView &frame, bool fresh, uint32_t now,
             trace.clippedBottom |= std::max(c.a, c.b) >= viewport_.height;
         }
     }
-    screenSeries(frame, aggregate, source, bands);
+    if (splitColumns && !measureThrough(metadata.samples, nullptr, 0)) return false;
+    screenSeries(frame, measurement, source, bands);
     for (unsigned c = 0; c < 2; ++c)
         if (options_.peakHold && storage_.traces[c].enabled) {
             auto &peak = storage_.peaks[c];
@@ -243,16 +309,16 @@ void Model::adapt(const int32_t (&excursion)[2], bool fresh, uint32_t now) {
 }
 // Completes the screen series: an aggregated window keeps its per-column samples; a window of
 // fewer points than columns takes each of its record points (at most MaximumWidth) as they are.
-void Model::screenSeries(const scope::FrameView &frame, bool aggregate, const Source &source, scope::BandEstimate (&bands)[2]) {
+void Model::screenSeries(const scope::FrameView &frame, const Viewport &window, const Source &source, scope::BandEstimate (&bands)[2]) {
     auto &screen = storage_.screen;
     const auto &m = frame.metadata();
     const double rate = m.samplesPerSecond.value();
-    screen.aggregated = aggregate;
-    if (aggregate) {
-        screen.samplesPerSecond = rate * viewport_.width * 65536.0 / double(viewport_.spanQ16 + 65536);
+    screen.aggregated = window.aggregates();
+    if (screen.aggregated) {
+        screen.samplesPerSecond = rate * window.width * 65536.0 / double(window.spanQ16 + 65536);
     } else {
-        const int64_t a = std::max<int64_t>(0, -Viewport::floorSample(-viewport_.startQ16));
-        const int64_t b = std::min<int64_t>(m.samples, Viewport::floorSample(viewport_.startQ16 + int64_t(viewport_.spanQ16)) + 1);
+        const int64_t a = std::max<int64_t>(0, -Viewport::floorSample(-window.startQ16));
+        const int64_t b = std::min<int64_t>(m.samples, Viewport::floorSample(window.startQ16 + int64_t(window.spanQ16)) + 1);
         screen.first = uint32_t(std::min<int64_t>(a, m.samples)); screen.last = uint32_t(std::max<int64_t>(a, b));
         screen.samplesPerSecond = rate;
         for (unsigned c = 0; c < 2; ++c) {

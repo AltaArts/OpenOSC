@@ -1516,6 +1516,7 @@
         "controls_trace": "Trace",
         "controls_grid": "Grid",
         "controls_grid_brightness": "Grid brightness",
+        "controls_square_grid": "Square grid",
         "controls_persistence": "Persistence",
         "controls_average": "Average",
         "controls_peak_hold": "Peak hold",

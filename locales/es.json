@@ -1952,6 +1952,7 @@
             "full": "Brillo de retícula",
             "short": "Brillo retícula"
         },
+        "controls_square_grid": "Retícula cuadrada",
         "controls_persistence": "Persistencia",
         "controls_average": "Promedio",
         "controls_peak_hold": {

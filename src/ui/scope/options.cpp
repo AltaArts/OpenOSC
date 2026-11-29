@@ -39,7 +39,7 @@ void Options::restoreHeldView(const Options &saved) {
 }
 bool Options::sameTransform(const Options &b) const {
     if (mode != b.mode || zoom != b.zoom || zoomOut != b.zoomOut || panPpb != b.panPpb || heldTimebaseNs != b.heldTimebaseNs ||
-        lockTrigger != b.lockTrigger || centerHeldTrigger != b.centerHeldTrigger ||
+        lockTrigger != b.lockTrigger || centerHeldTrigger != b.centerHeldTrigger || usesSquareGrid() != b.usesSquareGrid() ||
         averaging != b.averaging || math != b.math || !(mathView == b.mathView) ||
         reduction != b.reduction || interpolation != b.interpolation || !spectrum.same(b.spectrum))
         return false;

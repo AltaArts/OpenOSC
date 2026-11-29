@@ -57,6 +57,7 @@ bool legacyTriggerPosition(JsonObjectConst object) {
 bool PlotJson::parse(JsonObjectConst object, plot::Options &output) {
     auto o = output;
     o.spectrum.fullRate = false; // An older plot without fft.full_rate uses whole-record decimation.
+    o.squareGrid = false;        // GitHub #223: written only when on; a plot without it has the 10 x 8 grid.
     static constexpr const char *modes[] = {"yt", "xy","fft","yt_fft"}, *styles[] = {"vectors", "points", "envelope"};
     static constexpr const char *grids[] = {"full", "major", "axes", "none"},
                                 *math[] = {"off", "add", "subtract"};
@@ -70,7 +71,8 @@ bool PlotJson::parse(JsonObjectConst object, plot::Options &output) {
         !flag(object, "lock_trigger", o.lockTrigger) || !flag(object, "show_trigger", o.showTrigger) ||
         !flag(object, "show_zero", o.showZero) || !flag(object, "glow", o.glow) ||
         !flag(object, "peak_hold", o.peakHold) || !flag(object, "show_scale", o.showScale) ||
-        !integer(object, "grid_brightness", o.gridBrightness)) // GitHub #86: absent in older themes (100).
+        !integer(object, "grid_brightness", o.gridBrightness) || // GitHub #86: absent in older themes (100).
+        !flag(object, "square_grid", o.squareGrid))
         return false;
     o.mathView = {};
     if (object.containsKey("math_view")) {

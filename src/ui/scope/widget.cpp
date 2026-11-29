@@ -22,16 +22,14 @@ lv_obj_t *WaveformWidget::create(lv_obj_t *parent) {
     lv_obj_set_style_text_font(note_, ui::Elements::font(12), 0);
     lv_obj_set_style_bg_opa(note_, LV_OPA_70, 0);
     lv_obj_set_style_pad_hor(note_, 2, 0);
-    // Inside the plot's top right corner, clear of the XY/REF marks there.
-    lv_obj_align(note_, LV_ALIGN_TOP_RIGHT, -(plot::PlotFrame::Right + 30), plot::PlotFrame::Top + 1);
     lv_obj_set_hidden(note_, true);
     counter_ = lv_label_create(object_);
     lv_obj_remove_style_all(counter_);
     lv_obj_set_style_text_font(counter_, ui::Elements::font(14), 0);
     lv_obj_set_style_bg_opa(counter_, LV_OPA_70, 0);
     lv_obj_set_style_pad_hor(counter_, 2, 0);
-    lv_obj_align(counter_, LV_ALIGN_TOP_LEFT, plot::PlotFrame::Left + 1, plot::PlotFrame::Top + 1);
     lv_obj_set_hidden(counter_, true);
+    placeLabels();
     return object_;
 }
 void WaveformWidget::colors(const Theme &theme) {
@@ -57,8 +55,10 @@ void WaveformWidget::roles(uint32_t trigger, uint32_t tagText, uint32_t readout)
     if (object_) lv_obj_invalidate(object_);
 }
 bool WaveformWidget::configure(const plot::Options &options) {
+    const bool changeGrid = options.usesSquareGrid() != model_.options().usesSquareGrid();
     if (!model_.configure(options))
         return false;
+    if (changeGrid) placeLabels();
     if (object_)
         lv_obj_invalidate(object_);
     return true;
@@ -97,7 +97,7 @@ void WaveformWidget::triggerMark(plot::TriggerMark mark) {
     if (!object_) return;
     lv_area_t margin; // The trigger level's margin, its whole height: the marker, its pulse and badge only.
     lv_obj_get_coords(object_, &margin);
-    margin.x1 = margin.x2 - plot::PlotFrame::Right + 1;
+    margin.x1 = plotArea().x2 + 1;
     lv_obj_invalidate_area(object_, &margin);
 }
 void WaveformWidget::triggerLimit(int limit) {
@@ -126,8 +126,7 @@ void WaveformWidget::note(const char *text, uint32_t color) {
     const bool low = options().mode == plot::Mode::SpectrumOverlay;
     if (note_ && low != noteLow_) {
         noteLow_ = low;
-        if (low) lv_obj_align(note_, LV_ALIGN_BOTTOM_LEFT, plot::PlotFrame::Left + 1, -(plot::PlotFrame::Bottom + 1));
-        else lv_obj_align(note_, LV_ALIGN_TOP_RIGHT, -(plot::PlotFrame::Right + 30), plot::PlotFrame::Top + 1);
+        placeLabels();
     }
     overlayLabel(note_, text, color, palette_.background);
 }
@@ -184,7 +183,17 @@ void WaveformWidget::clearHistory() {
 lv_area_t WaveformWidget::plotArea() const {
     lv_area_t area{};
     if (object_) lv_obj_get_coords(object_, &area);
-    return plot::Painter::plotArea(area);
+    return plot::Painter::plotArea(area, model_.options());
+}
+void WaveformWidget::placeLabels() {
+    if (!object_ || !note_ || !counter_) return;
+    lv_area_t frame;
+    lv_obj_get_coords(object_, &frame);
+    const auto area = plot::Painter::plotArea(frame, model_.options());
+    const int left = area.x1 - frame.x1 + 1, top = area.y1 - frame.y1 + 1;
+    if (noteLow_) lv_obj_align(note_, LV_ALIGN_BOTTOM_LEFT, left, area.y2 - frame.y2 - 1);
+    else lv_obj_align(note_, LV_ALIGN_TOP_RIGHT, area.x2 - frame.x2 - 30, top);
+    lv_obj_align(counter_, LV_ALIGN_TOP_LEFT, left, top);
 }
 void WaveformWidget::draw(lv_event_t *event) {
     auto &self = *static_cast<WaveformWidget *>(lv_event_get_user_data(event));
@@ -217,6 +226,7 @@ void WaveformWidget::geometry(lv_event_t *event) {
         self.object_ = self.note_ = self.counter_ = nullptr;
     else {
         self.model_.clear();
+        self.placeLabels();
         lv_obj_invalidate(self.object_);
     }
 }

@@ -105,8 +105,13 @@ struct Options {
     // held view shows what RUN will use. 0: the record's own. View only, never the record's metadata.
     uint64_t heldTimebaseNs = 0;
     bool centerHeldTrigger = false; // View-only override of a held record's original pretrigger.
+    // GitHub #223: square divisions, 10 x 5 at whole pixels (centred in the plot) for Y-T, X-Y and the time
+    // part of Y-T+FFT; false keeps the 10 x 8 grid (the default, and every older theme). Beside
+    // centerHeldTrigger, in its padding.
+    bool squareGrid = false;
     CounterOptions counter;
     MathView mathView;
+    bool usesSquareGrid() const { return squareGrid && mode != Mode::Spectrum; }
     bool showsMath() const { return math != Math::Off && (mode == Mode::Time || mode == Mode::SpectrumOverlay); }
     // A density plane's history (GitHub #85): the persistence's, or DensityHistoryMs with none.
     static constexpr uint16_t DensityHistoryMs = 1000;

@@ -16,7 +16,8 @@ void ApplicationController::startAuto(uint32_t now) {
     autoCancelled_=false; autoStep_ = 0;
     data_.scopeTrials(true);
     data_.holdScope(false);
-    autoSetup_.begin(data_.scopeRequest(), selectedChannel_, now);
+    const bool square = view_.waveform().options().usesSquareGrid();
+    autoSetup_.begin(data_.scopeRequest(), selectedChannel_, now, plot::PlotFrame::verticalDivisions(square));
     if (!data_.configureScope(autoSetup_.request())) autoSetup_.fail();
     if (uiReady_) view_.notify(Tooltip::Progress, tr(TextId::MsgAutoSetup), now);
 }
