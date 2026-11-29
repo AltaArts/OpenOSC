@@ -1,4 +1,5 @@
 #include "openosc/acquisition/spectrum.hpp"
+#include "openosc/acquisition/spectrum_peak.hpp"
 #include <algorithm>
 #include <cmath>
 #include "arm_math.h"
@@ -6,7 +7,7 @@
 namespace openosc::scope {
 namespace {
 constexpr double Pi=3.14159265358979323846;
-constexpr unsigned CicOrder=4; // Plain averaging leaves alias lobes at only -13 dB.
+constexpr unsigned CicOrder=SpectrumPeak::CicOrder; // Plain averaging leaves alias lobes at only -13 dB.
 double fourthPower(double v) { const double squared=v*v; return squared*squared; }
 // The CIC correction visits contiguous bins. Generate sin(k * angle) using the
 // recurrence in double precision; the amplitude array ultimately stores floats.
@@ -31,6 +32,15 @@ void Spectrum::window(SpectrumStorage &s,unsigned count,SpectrumWindow type) {
         const float weight=type==SpectrumWindow::Rectangular ? 1 : type==SpectrumWindow::Hann ? .5-.5*std::cos(angle) :
             type==SpectrumWindow::Hamming ? .54-.46*std::cos(angle) : .42-.5*std::cos(angle)+.08*std::cos(2*angle);
         s.weights[i]=weight; s.weightSum+=weight;
+    }
+    for (unsigned k=0;k<3;++k) { // Rotating by e^(-2 pi i k/count) a sample.
+        const double c=std::cos(2*Pi*k/count),d=-std::sin(2*Pi*k/count);
+        double re=0,im=0,zr=1,zi=0;
+        for (unsigned i=0;i<count;++i) {
+            re+=s.weights[i]*zr; im+=s.weights[i]*zi;
+            const double t=zr*c-zi*d; zi=zr*d+zi*c; zr=t;
+        }
+        s.windowBins[k][0]=float(re); s.windowBins[k][1]=float(im);
     }
 }
 // CMSIS-DSP real FFT (v1.14.4, the algorithm family the factory firmware links): the packed
@@ -105,6 +115,8 @@ bool Spectrum::calculate(SpectrumStorage &s,const FrameView &frame,const Spectru
     r.bins=(step>1 ? count*3/8 : count/2)+1; r.binHz=metadata.samplesPerSecond.value()/(count*step);
     // Magnitudes of bins 1..: count/2-1 complex pairs at most, inside the packed output.
     const float *packed=s.imaginary;
+    float lobe[2];
+    SpectrumPeak::lobe(packed,s.windowBins,s.weightSum,lobe);
     s.amplitude[0]=std::abs(packed[0]);
     const unsigned pairs=std::min(r.bins,count/2)-1;
     arm_cmplx_mag_f32(packed+2,s.amplitude+1,pairs);
@@ -122,14 +134,14 @@ bool Spectrum::calculate(SpectrumStorage &s,const FrameView &frame,const Spectru
         for (unsigned k=0;k<r.bins;++k)
             s.amplitude[k]*=(k==0 || k==count/2 ? 1 : 2)/s.weightSum;
     }
-    for (unsigned k=0;k<r.bins;++k) {
-        r.maximum=std::max(r.maximum,s.amplitude[k]);
-        if (k && s.amplitude[k]>r.peakCodes) { r.peakCodes=s.amplitude[k]; r.peakBin=k; }
-    }
-    r.hasPeak=r.peakCodes>1e-5;
+    for (unsigned k=0;k<r.bins;++k) r.maximum=std::max(r.maximum,s.amplitude[k]);
+    const unsigned lobeEnd=SpectrumPeak::First[unsigned(options.window)];
+    r.peakBin=SpectrumPeak::find(s.amplitude,r.bins,unsigned(options.window),count,step,lobe,s.real); // real: the spent input.
+    r.peakCodes=r.peakBin ? s.amplitude[r.peakBin] : 0;
+    r.hasPeak=r.peakBin!=0;
     double bin=r.peakBin;
-    if (r.hasPeak && r.peakBin>1 && r.peakBin+1<r.bins) {
-        const double a=std::log(std::max(s.amplitude[r.peakBin-1],1e-12f));
+    if (r.hasPeak && r.peakBin+1<r.bins) {
+        const double a=std::log(std::max(r.peakBin==lobeEnd ? lobe[lobeEnd-2] : s.amplitude[r.peakBin-1],1e-12f));
         const double b=std::log(std::max(s.amplitude[r.peakBin],1e-12f));
         const double c=std::log(std::max(s.amplitude[r.peakBin+1],1e-12f));
         const double divisor=a-2*b+c;

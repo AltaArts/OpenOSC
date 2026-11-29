@@ -33,6 +33,7 @@ struct SpectrumStorage {
     unsigned windowCount=0;
     SpectrumWindow cachedWindow=SpectrumWindow::Rectangular;
     float weightSum=0;
+    float windowBins[3][2]{}; // The window's transform at bins 0..2 (re, im): an offset's share of them.
 };
 class Spectrum {
 public:

@@ -208,7 +208,10 @@ Captured on a ZT703S running OpenOSC. The Bode screens replay a recorded twin-T 
   and show frequencies up to half that rate. The window follows the record's trigger or trigger
   position marker, falls back to its middle, and takes the newest samples in Roll. The record map
   marks the analyzed interval. Full rate is off by default, which keeps the finer bin spacing of
-  the decimated whole-record FFT.
+  the decimated whole-record FFT. The **Pk** readout shows the strongest tone that stands clear of
+  the noise and of the window's spread around DC. It shows -- when the strongest content is below
+  the resolution (under about two bins, three with Blackman), even beside a weaker resolved tone:
+  choose a longer timebase.
 - Protocol decoders (**Analyze → Decoder**): UART (TTL), RS-232 and RS-485 with autobaud, DMX512, I²C, SPI, LIN, CAN and ISO CAN FD.
   Waveform with annotations, split or table view and event detail. **Decoder → Save CSV** exports the
   completed decode to `/openosc/DECODE`.
