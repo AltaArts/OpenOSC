@@ -1,5 +1,6 @@
 #pragma once
 #include <array>
+#include "openosc/ui/scope/adaptive_choice.hpp"
 #include "openosc/ui/scope/viewport.hpp"
 #include "openosc/ui/scope/persistence.hpp"
 #include "openosc/acquisition/analysis.hpp"
@@ -89,6 +90,9 @@ public:
     bool agePersistence(uint32_t now) { return storage_.persistence.advance(now, options_.persistenceMs); }
     // HOLD (GitHub #85): no record steps or ages a density plane, and the time held ages nothing after.
     void hold(bool held, uint32_t now);
+    // Reduction::Adaptive decides the next projection from its record alone (a record taken while held,
+    // Single). Only the Auto HD/Peak choice: the history and the density planes stay.
+    void resetAdaptive() { for (auto &choice : adaptive_) choice.reset(); }
     // Whether the record has a trigger position to mark: its trigger, or (untriggered: Auto's newest
     // points, an edge Noise reject refused, a forced record) its configured pretrigger point (#65).
     bool triggerPlaced() const { return metadata_.triggered || metadata_.pretriggerKnown; }
@@ -104,10 +108,10 @@ public:
     double spectrumFrequency(unsigned permille) const;
 
 private:
-    bool projectTime(const scope::FrameView &frame, bool fresh, const ColumnCache *cache);
+    bool projectTime(const scope::FrameView &frame, bool fresh, uint32_t now, const ColumnCache *cache);
     // Reduction::Adaptive: each trace's columns become their averages unless they hold a whole
     // swing or a narrow excursion (excursion: the largest high - low - |last - first| of a column).
-    void adapt(const int32_t (&excursion)[2]);
+    void adapt(const int32_t (&excursion)[2], bool fresh, uint32_t now);
     // bands: the robust estimate of each channel, from the columns when aggregated; completed here.
     void screenSeries(const scope::FrameView &frame, bool aggregate, const Source &source, scope::BandEstimate (&bands)[2]);
     bool projectXY(const scope::FrameView &frame);
@@ -129,6 +133,7 @@ private:
     unsigned frontChannel_ = 0; // As the controller's first selection.
     bool valid_ = false, dirty_ = true, reference_ = false, held_ = false;
     uint32_t heldAt_ = 0;
+    AdaptiveChoice adaptive_[2]; // Reduction::Adaptive, per input channel (GitHub #215).
     scope::TriggerEdge densityEdge_; // The last live triggered record's: a new definition clears the density.
 };
 Storage &applicationStorage();

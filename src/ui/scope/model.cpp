@@ -25,6 +25,7 @@ void Model::clearHistory() {
     std::memset(storage_.averageValid, 0, sizeof storage_.averageValid);
     for (auto &trace : storage_.peaks)
         trace.enabled = false;
+    resetAdaptive();
 }
 void Model::clear() {
     spectrum_.result={};
@@ -119,9 +120,10 @@ bool Model::project(const scope::FrameView &frame, unsigned width, unsigned heig
             return false;
         }
     spectrumDirty_ = spectrumDirty_ || fresh || reset || alignment || fftMarkerChanged;
+    if (fresh && held_) resetAdaptive(); // A record taken while held (Single) has no stream behind it.
     bool success = true;
     if (options_.mode == Mode::XY) success = projectXY(frame);
-    else if (options_.mode != Mode::Spectrum) success = projectTime(frame,fresh,cache);
+    else if (options_.mode != Mode::Spectrum) success = projectTime(frame,fresh,now,cache);
     if (options_.mode == Mode::Spectrum || options_.mode == Mode::SpectrumOverlay)
         success = success && projectSpectrum(frame,spectrumDirty_);
     storage_.persistence.resize(width,height);
