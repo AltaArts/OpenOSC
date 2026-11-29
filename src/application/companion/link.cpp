@@ -20,8 +20,9 @@ unsigned speedIndex(unsigned baud) {
 }
 }
 
-unsigned Link::streamCapacity() {
-    const unsigned encoded = Uart::capacity() - Wire::Overhead; // The FetchReply grant after the request.
+unsigned Link::streamCapacity(unsigned wireCapacity) {
+    if (wireCapacity < Wire::Overhead + CobsWriter::bound(LongWire::Overhead + StreamHead)) return 0;
+    const unsigned encoded = wireCapacity - Wire::Overhead; // The FetchReply grant after the request.
     unsigned payload = encoded - LongWire::Overhead;
     while (payload && CobsWriter::bound(payload + LongWire::Overhead) > encoded) --payload;
     return std::min(payload, LongPayload);
@@ -507,22 +508,24 @@ void Link::pollWire(uint32_t now, bool busWindow, InstrumentUsb &usb, scpi::Engi
     } else if (exchangeDue(now)) {
         preferFiles_ = true;
         const uint8_t allowance = uint8_t(inputAt_ == inputSize_ ? Stream : 0);
-        if (parked_ && streaming()) { // The output the module never received, under a new sequence.
+        const unsigned payload = streaming() ? streamCapacity(Uart::capacityAt(uart_.baud())) : 0;
+        const unsigned parkedBytes = parked_ ? unsigned(streamSize_) - StreamHead - parkedAt_ : 0;
+        if (parked_ && payload && parkedBytes <= payload - StreamHead && parkedBytes <= credit_) {
+            // Replay under a new sequence once the remaining output fits the wire and the receiver.
             parked_ = false;
-            const unsigned left = streamSize_ - StreamHead - parkedAt_;
-            std::memmove(stream_ + StreamHead, stream_ + StreamHead + parkedAt_, left);
-            streamSize_ = uint16_t(StreamHead + left);
+            std::memmove(stream_ + StreamHead, stream_ + StreamHead + parkedAt_, parkedBytes);
+            streamSize_ = uint16_t(StreamHead + parkedBytes);
             stream_[0] = session_; stream_[1] = std::min<uint8_t>(allowance, StreamInput);
             launch(Command::Stream, nullptr, 0, now);
             ++statistics_.streams;
             exchangeAt_ = now;
             return;
         }
-        if (streaming() && !stream_) stream_ = static_cast<uint8_t *>(lv_malloc(StreamHead + streamCapacity()));
-        if (streaming() && stream_) { // The agreed speed: up to a scratch of output a transaction.
+        if (payload && !stream_) stream_ = static_cast<uint8_t *>(lv_malloc(streamCapacity(Uart::capacity())));
+        if (payload && !parked_ && stream_) {
             stream_[0] = session_; stream_[1] = std::min<uint8_t>(allowance, StreamInput); stream_[2] = 0;
             unsigned bytes = 0;
-            if (credit_ && engine.available()) bytes = engine.readBurst(stream_ + StreamHead, std::min<unsigned>(streamCapacity() - StreamHead, credit_));
+            if (credit_ && engine.available()) bytes = engine.readBurst(stream_ + StreamHead, std::min<unsigned>(payload - StreamHead, credit_));
             streamSize_ = uint16_t(StreamHead + bytes);
             launch(Command::Stream, nullptr, 0, now);
             ++statistics_.streams;
@@ -534,8 +537,8 @@ void Link::pollWire(uint32_t now, bool busWindow, InstrumentUsb &usb, scpi::Engi
         uint8_t request[Payload]{session_, allowance, uint8_t(reject_)};
         unsigned bytes = 0;
         if (parked_ && (reject_ || !session_)) { parked_ = false; releaseStream(); }
-        if (parked_) { // Baud: the parked output first, in Exchange-sized parts.
-            bytes = std::min<unsigned>({unsigned(streamSize_ - StreamHead - parkedAt_), Stream, credit_});
+        if (parked_) { // The parked output first, in Exchange-sized parts while it won't fit a Stream.
+            bytes = std::min<unsigned>({parkedBytes, Stream, credit_});
             std::memcpy(request + 3, stream_ + StreamHead + parkedAt_, bytes);
             parkedAt_ = uint16_t(parkedAt_ + bytes);
             if (StreamHead + parkedAt_ == streamSize_) { parked_ = false; releaseStream(); }

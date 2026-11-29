@@ -57,7 +57,7 @@ private:
     // that refuses it is asked for the next lower one.
     static constexpr uint8_t PreferredSpeed = 4;
     // Stream payload a transaction carries: its long frame and the grant after it fill the scratch.
-    static unsigned streamCapacity();
+    static unsigned streamCapacity(unsigned wireCapacity);
     bool exchangeDue(uint32_t now) const;
     bool fileDue(uint32_t now) const;
     bool workDue(uint32_t now) const;

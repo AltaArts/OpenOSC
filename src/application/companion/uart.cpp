@@ -4,6 +4,7 @@
 #include "openosc/platform/interrupts.hpp"
 #include "openosc/settings/json_workspace.hpp"
 #include "stm32h7xx_hal.h"
+#include <algorithm>
 #include <new>
 
 namespace openosc::companion {
@@ -12,12 +13,14 @@ namespace {
 constexpr uint32_t Tx = GPIO_PIN_14, Rx = GPIO_PIN_13;
 constexpr uint32_t TxReset = Tx << 16;
 constexpr uint8_t TxBit = uint8_t(Tx >> 8); // PA14 in the high byte of ODR.
-// The scratch (SRAM4, BDMA2): the reply decoder, the sampling ring, then the bits sent, one byte each.
+// The scratch (SRAM4, BDMA2): the reply decoder, then storage shared by TX bits and the RX ring.
+// The ring only starts writing after the TX completion interrupt. Keep the decoder outside both
+// regions so it can be initialized before either DMA starts.
 constexpr size_t Scratch = JsonWorkspace::TextCapacity;
 constexpr size_t DecoderBytes = (sizeof(UartSamples) + 31) & ~size_t(31);
 constexpr uint32_t RingSamples = 2048, RingMask = RingSamples - 1; // Its halves: interrupts.
-constexpr size_t BitsAt = DecoderBytes + RingSamples;
-static_assert(BitsAt + Wire::Bytes * CharacterBits <= Scratch);
+constexpr size_t TransferBytes = Scratch - DecoderBytes;
+static_assert(TransferBytes >= RingSamples + Wire::Bytes * CharacterBits);
 // The reply's window after the last bit sent: the module's answer and a slow loop pass of it.
 constexpr unsigned ReplyWindowUs = 4800;
 constexpr uint32_t TxEvent = HAL_DMAMUX2_REQ_GEN_LPTIM2_OUT | HAL_DMAMUX_REQ_GEN_RISING | DMAMUX_RGxCR_GE;
@@ -146,7 +149,12 @@ void Uart::wake(bool high) {
     wakeHigh_ = high;
 }
 
-unsigned Uart::capacity() { return UartBits::capacity(Scratch - BitsAt); }
+unsigned Uart::capacity() { return UartBits::capacity(TransferBytes); }
+unsigned Uart::capacityAt(unsigned baud) {
+    // Bound TX time by the former maximum at the slowest negotiated rate.
+    const unsigned slowCapacity = UartBits::capacity(TransferBytes - RingSamples);
+    return std::min(capacity(), unsigned(uint64_t(slowCapacity) * baud / Speeds[1]));
+}
 
 bool Uart::begin() {
     if (owner_ != this || result_ != Result::Idle || scratch_) return false;
@@ -154,7 +162,7 @@ bool Uart::begin() {
     return scratch_ != nullptr;
 }
 // The encoded bytes wait at the scratch's end; send() expands them, front to back, into the bits
-// from BitsAt (UartBits: each byte is read before the bits reach it).
+// after the decoder (UartBits: each byte is read before the bits reach it).
 uint8_t *Uart::area(unsigned bytes) {
     if (!scratch_ || bytes > capacity()) return nullptr;
     return reinterpret_cast<uint8_t *>(scratch_ + Scratch - bytes);
@@ -168,7 +176,7 @@ void Uart::cancel() {
 bool Uart::send(unsigned bytes, bool collectReply) {
     if (!scratch_ || result_ != Result::Idle || !bytes || bytes > capacity()) return false;
     const auto *encoded = reinterpret_cast<const uint8_t *>(scratch_ + Scratch - bytes);
-    auto *bits = reinterpret_cast<uint8_t *>(scratch_ + BitsAt);
+    auto *bits = reinterpret_cast<uint8_t *>(scratch_ + DecoderBytes);
     if (!highByteIsOurs()) { finish(Result::PinConflict); return true; }
     // The rest of ODR's high byte stays as it is.
     const uint8_t low = uint8_t((GPIOA->ODR >> 8) & ~TxBit), high = uint8_t(low | TxBit);
@@ -220,6 +228,7 @@ void Uart::transmitted() {
     if (flags & BDMA_ISR_TEIF1) { uart->stopHardware(); uart->result_ = Result::Fault; return; }
     if (!(flags & BDMA_ISR_TCIF1)) return;
     if (!uart->receiving_) { uart->stopHardware(); uart->result_ = Result::Done; return; }
+    // TX is complete. RX can overwrite the shared transfer storage now.
     BDMA2_Channel2->CCR |= BDMA_CCR_EN;
     DMAMUX2_RequestGenerator1->RGCR = RxEvent;
     LPTIM3->CR = LPTIM_CR_ENABLE | LPTIM_CR_CNTSTRT;

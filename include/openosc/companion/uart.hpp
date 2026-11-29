@@ -21,8 +21,9 @@ public:
     bool supports(unsigned baud) const;
     bool speed(unsigned baud);
     unsigned baud() const { return baud_; }
-    // The most encoded bytes a transaction sends (the reply's sampling has its own ring).
+    // The most encoded bytes a transaction sends. The ring reuses this storage after TX.
     static unsigned capacity();
+    static unsigned capacityAt(unsigned baud); // Keep the long-frame TX time bounded at slow rates.
     // A transaction: begin() lends the scratch, the frames are encoded into area(), send() starts it.
     // False from begin(): the scratch is in use (nothing changed).
     bool begin();
