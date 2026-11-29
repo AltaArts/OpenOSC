@@ -4,7 +4,7 @@
 namespace openosc {
 void DataAccess::serviceRolling(uint32_t now) {
     if (!rollingActive_ || !active_ || stopping_ || scopeHeld_ ||
-        measurement_!=MeasurementMode::Oscilloscope || captureFailed_ || store_.busy()) return;
+        !scopeEnabled() || captureFailed_ || store_.busy()) return;
     auto metadata=capture_.metadata();
     const auto slice=scope::RollingProgress::next(capture_.rollingAvailable(),rollingConsumed_,metadata.ring);
     if (slice.count) {

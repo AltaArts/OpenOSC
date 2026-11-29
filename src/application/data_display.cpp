@@ -48,7 +48,8 @@ void ApplicationController::pauseHiddenCapture(uint32_t now, bool enumerating) {
     if (uiReady_ && view_.overlayActive() && !wirelessIdle && !data_.zeroBusy() && !measuring && !autoBusy() &&
         data_.scopeRequest().trigger.mode == scope::TriggerMode::Auto) hiddenAt_ = now;
     const bool settling = (!measuring && !wirelessIdle && uint32_t(now - hiddenAt_) < OverlaySettleMs) || enumerating;
-    data_.pauseCapture(state_.mode == MeasurementMode::Oscilloscope && settling && data_.fullRateCapture(), now);
+    const bool pause = state_.mode == MeasurementMode::Oscilloscope ? settling : data_.parallel() && enumerating;
+    data_.pauseCapture(pause && data_.fullRateCapture(), now);
 }
 // The level belongs to the next capture; its marker sits on the scale of the record on screen.
 void ApplicationController::showTrigger(const scope::FrameMetadata *shown) {

@@ -161,8 +161,9 @@ void Engine::idle(uint32_t now) {
 }
 void Engine::poll(uint32_t now) {
     now_ = now;
-    if (profileKnown_ && profile_ != backend_.multimeter()) { reset(); closeFile(); return; }
-    profile_ = backend_.multimeter(); profileKnown_ = true;
+    followParallel();
+    if (profileKnown_ && profile_ != meterProfile()) { reset(); closeFile(); return; }
+    profile_ = meterProfile(); profileKnown_ = true;
     // A stop the generator made by itself (DAC underrun, a setting above the clock's limit): -240 once
     // when the count moved (at most one a poll, never repeated for a stop already reported).
     const uint32_t faults = backend_.generator().faults;
@@ -210,7 +211,7 @@ void Engine::poll(uint32_t now) {
         return;
     }
     if (completion_ != Completion::None) {
-        const bool pending = backend_.busy() || backend_.generator().status == DataStatus::Busy || (!backend_.multimeter() && !backend_.held() &&
+        const bool pending = backend_.busy() || backend_.generator().status == DataStatus::Busy || (scopeRuns() && !backend_.held() &&
             backend_.scopeRequest().trigger.mode == scope::TriggerMode::Single);
         if (pending && int32_t(now - deadline_) < 0) return;
         const auto action = completion_; completion_ = Completion::None;
@@ -244,8 +245,21 @@ void Engine::dispatch(const Command &c) {
                                Header::matches(c.header, "DECode:LIN:LENGth");
     if (c.query && *c.argument && !queryArgument) { error(-108,true); return; }
     if (common(c) || systemCommand(c) || uploadCommand(c) || generatorCommand(c) || decodeCommand(c)) return;
-    if (backend_.multimeter() ? meterCommand(c) : scopeStateCommand(c) || scopeCommand(c)) return;
+    if (meterPrefixed(c)) return;
+    if (!parallelLatched_) {
+        if (backend_.multimeter() ? meterCommand(c) : scopeStateCommand(c) || scopeCommand(c)) return;
+    } else {
+        // Parallel: SYST:DMM:... and the scope's commands in either profile. An unprefixed DMM profile
+        // command only in the DMM profile, before the scope's (AUTO is the DMM's there, AUToscale's
+        // short form in the scope profile); DMM: names it in both.
+        if (meterSystemCommand(c) || (meterProfile() && meterProfileCommand(c)) || scopeStateCommand(c) || scopeCommand(c)) return;
+    }
     error(-113, c.query);
+}
+void Engine::followParallel() {
+    const bool on = backend_.parallel();
+    if (on && !parallelLatched_) parallelMeter_ = profileKnown_ ? profile_ : backend_.multimeter();
+    parallelLatched_ = on;
 }
 void Engine::reply(const char *format, ...) {
     const size_t offset = scopeReply_ ? scopeReply_->size : 0;

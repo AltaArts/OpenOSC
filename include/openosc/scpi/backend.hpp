@@ -37,6 +37,11 @@ class Backend {
 public:
     virtual ~Backend() = default;
     virtual bool multimeter() const = 0;
+    // SYSTem:PARallel: the scope, the DMM and the generator served together (off by default). While it
+    // is on, SYST:MODE changes only the screen and the engine keeps the profile it had when it went on.
+    // The setter answers false when it is not taken (no support, busy): -221, nothing changes.
+    virtual bool parallel() const { return false; }
+    virtual bool parallel(bool) { return false; }
     virtual const ScopeRequest &scopeRequest() const = 0;
     virtual const scope::FrameMetadata *configuration() const = 0;
     virtual bool configureScope(const ScopeRequest &) = 0;
@@ -79,7 +84,7 @@ public:
     virtual bool armMeterHold() { return false; }
     virtual void resetMeterStatistics() = 0;
     // The MODE screen, as the MODE key selects it. A different measurement (Scope <-> DMM) changes the
-    // USB profile: the device reconnects, as after MODE on the panel.
+    // USB profile: the device reconnects, as after MODE on the panel. In parallel() only the screen changes.
     virtual MeasurementMode screen() const = 0;
     virtual bool screen(MeasurementMode) = 0;
     // SYSTem:KEY: the panel key `key` (Keypad::Key) held for `ms` as a person would hold it, through the

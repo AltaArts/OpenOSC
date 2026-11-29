@@ -61,7 +61,7 @@ void ApplicationController::zeroKeys(uint32_t keys,uint32_t now) {
     serviceZeroUi(now); // Redraws for a new row or step (both are part of what it shows).
 }
 void ApplicationController::confirmGain(uint32_t now) {
-    if (data_.measurementMode()!=MeasurementMode::Oscilloscope) { view_.notify(Tooltip::Unavailable, tr(TextId::MsgSelectScopeFirst),now); return; }
+    if (!data_.scopeEnabled()) { view_.notify(Tooltip::Unavailable, tr(TextId::MsgSelectScopeFirst),now); return; }
     const auto &d=calibrationDraft_;
     double span=0;
     if (!data_.gainSpan(d.channel,d.range,d.referenceMillivolts/1000.0,span) || !calibration::GainCalibration::spanAllowed(span)) {

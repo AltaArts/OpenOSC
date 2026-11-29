@@ -43,7 +43,11 @@ bool DataAccess::restartClockUsers(bool generator, bool measurement) {
         // ACQ:SRAT? and the Next card describe the capture RUN would start now. A capture started
         // below replaces it with its own metadata.
         if (!describeNext(configuration_)) describeChannels(configuration_);
-        if (measurement_ == MeasurementMode::Oscilloscope) {
+        if (scopeEnabled()) {
+            if (parallel_ && !watchdog_.off()) {
+                meter_.expire(timeUs_ + 1);
+                ok = startMeterUart() && ok;
+            }
             captureFailed_ = false;
             // RUN, Normal, Single and Roll plan their capture from the new clocks; a capture that
             // waits for the memory of a frame still on show or read stays active (activateScope).

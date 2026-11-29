@@ -11,6 +11,8 @@ class InstrumentBackend final : public scpi::Backend {
 public:
     explicit InstrumentBackend(ApplicationController &application);
     bool multimeter() const override;
+    bool parallel() const override;
+    bool parallel(bool enabled) override;
     const ScopeRequest &scopeRequest() const override;
     const scope::FrameMetadata *configuration() const override;
     bool configureScope(const ScopeRequest &) override;

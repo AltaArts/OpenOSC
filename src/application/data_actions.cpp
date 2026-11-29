@@ -48,7 +48,7 @@ PreferencesResult ApplicationController::applyDataPreferences() {
     result.scope = data_.configureScope(request);
     result.generator = data_.generator().configure(InstrumentState::generator(prefs_));
     if (result.generator) InstrumentState::capture(data_.generator().settings(),prefs_);
-    result.meterRequested = data_.measurementMode() == MeasurementMode::Multimeter;
+    result.meterRequested = data_.meterEnabled();
     data_.meter().configureTemperature(prefs_.meter.temperature, data_.nowUs());
     if (result.meterRequested) {
         result.meter = data_.selectDmmFunction(dmm::Function(prefs_.meterFunction));
@@ -78,7 +78,7 @@ bool ApplicationController::selectInterleave(scope::InterleaveMode mode, uint32_
 // reconnects); the DMM restores its saved function. Also in Remote and headless (SCPI): no UI then.
 ApplicationController::ModeChange ApplicationController::selectMode(MeasurementMode next, uint32_t now) {
     if (next == state_.mode) return ModeChange::Selected;
-    if (!cancelAuto(now)) return ModeChange::Busy;
+    if (!data_.parallel() && !cancelAuto(now)) return ModeChange::Busy;
     if (panel_ == Panel::Bode) finishBode(now, Tooltip::Done, nullptr); // Any path (SCPI too): the instrument restored first.
     if (bodeOwns()) return ModeChange::Busy; // Its restore refused (busy) or unconfirmed: tried again, then the mode.
     const auto previousMeasurement = data_.measurementMode();
@@ -90,7 +90,7 @@ ApplicationController::ModeChange ApplicationController::selectMode(MeasurementM
     state_.settingsOpen = false;
     panel_ = Panel::None;
     if (previousMeasurement != data_.measurementMode() && usb_) usb_->profileChanged(now);
-    if (state_.mode == MeasurementMode::Multimeter) {
+    if (state_.mode == MeasurementMode::Multimeter && !data_.parallel()) {
         // Entering the DMM screen starts a new ampere-hour count (GitHub #132), also from GEN, where the
         // DMM kept measuring (DataAccess::select resets only when its own mode changes).
         data_.meter().resetCharge();
@@ -103,6 +103,18 @@ ApplicationController::ModeChange ApplicationController::selectMode(MeasurementM
     changed(now);
     if (uiReady_) view_.measurement(state_);
     return ModeChange::Selected;
+}
+bool ApplicationController::setParallel(bool enabled, uint32_t now) {
+    if (data_.parallel() == enabled) return true;
+    if (autoBusy() || bodeOwns()) return false;
+    const auto previous = data_.measurementMode();
+    const bool meterWasEnabled = data_.meterEnabled();
+    if (!data_.setParallel(enabled, state_.mode)) return false;
+    if (!meterWasEnabled) meterRestore_.arm(data_.selectDmmFunction(dmm::Function(prefs_.meterFunction)));
+    else if (!data_.meterEnabled()) meterRestore_.cancel();
+    if (previous != data_.measurementMode() && usb_) usb_->profileChanged(now);
+    dataRefresh_ = true;
+    return true;
 }
 bool ApplicationController::applyScope(const ScopeRequest &request, uint32_t now, ScopeApply mode) {
     const auto previousTrigger = data_.scopeRequest().trigger;

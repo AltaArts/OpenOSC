@@ -50,8 +50,17 @@ private:
     bool scopeCommand(const Command &command);
     bool channelCommand(const Command &command);
     bool waveformCommand(const Command &command);
-    bool meterCommand(const Command &command);
+    bool meterCommand(const Command &command) { return meterSystemCommand(command) || meterProfileCommand(command); }
+    bool meterSystemCommand(const Command &command);  // SYSTem:DMM:... (meter.cpp).
+    bool meterProfileCommand(const Command &command); // The DMM profile's own: CONF:..., MEAS?, READ?, FUNC?, AUTO, RANG...
+    bool meterPrefixed(const Command &command);       // DMM:<profile command>, the profile command's name in parallel.
     bool meterHoldCommand(const Command &command); // SYSTem:DMM:HOLD:MODE ... :STATe? (meter.cpp).
+    // The profile this session answers as (*IDN?, unprefixed commands): the measurement, or while
+    // SYSTem:PARallel is on the one it had when parallel went on (SYST:MODE then changes only the screen).
+    bool meterProfile() const { return parallelLatched_ ? parallelMeter_ : backend_.multimeter(); }
+    // The scope runs (its commands, SINGle in *OPC?): its own profile, or parallel.
+    bool scopeRuns() const { return parallelLatched_ || !backend_.multimeter(); }
+    void followParallel(); // Latches the profile when parallel goes on (here or in another session), drops it when off.
     bool generatorCommand(const Command &command);
     bool arbitraryCommand(const Command &command); // SOURce:ARBitrary: and SOUR:FUNC ARB's frequency (arbitrary.cpp).
     bool uploadCommand(const Command &command);    // MMEMory:UPLoad: (upload.cpp).
@@ -152,6 +161,9 @@ private:
     uint32_t waveStart_ = 1, waveStop_ = 0, wavePoints_ = 0; // wavePoints_: WAV:POIN (0: every point).
     unsigned waveChannel_ = 0, preambleChannels_ = 0;
     bool binary_ = false, suffix_ = false, profile_ = false, profileKnown_ = false;
+    // SYSTem:PARallel as this engine follows it; kept across reset(): a new session in parallel gets
+    // the same profile until it goes off.
+    bool parallelLatched_ = false, parallelMeter_ = false;
     enum class Completion { None, Wait, Event, Query };
     Completion completion_ = Completion::None;
     bool waitingOperation_ = false, waitingReading_ = false, secondary_ = false;

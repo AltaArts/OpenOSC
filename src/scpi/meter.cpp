@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <strings.h>
 
 namespace openosc::scpi {
 static_assert(dmm::RangeSelector::DeadlineMs < Engine::OperationMs &&
@@ -85,7 +86,7 @@ bool Engine::meterHoldCommand(const Command &c) {
     }
     return false;
 }
-bool Engine::meterCommand(const Command &c) {
+bool Engine::meterSystemCommand(const Command &c) {
     const auto match = [&](const char *pattern) { return Header::matches(c.header, pattern); };
     if (meterHoldCommand(c)) return true;
     if (match("SYSTem:DMM:TEMPerature:CJUNction")) {
@@ -171,7 +172,23 @@ bool Engine::meterCommand(const Command &c) {
             used += size_t(std::snprintf(text+used,sizeof text-used,",%s",value));
         }
         reply("%s", text);
-    } else if (match("FUNCtion")) {
+    } else return false;
+    return true;
+}
+// DMM:<command>: the DMM profile's command named in any profile that serves the DMM (its own, or
+// parallel). SYSTem:DMM:... has no prefix; an unknown one, or the DMM not served: -113.
+bool Engine::meterPrefixed(const Command &c) {
+    const char *header = c.header;
+    while (*header == ':') ++header;
+    if (strncasecmp(header, "DMM:", 4) != 0) return false;
+    Command inner = c;
+    std::memmove(inner.header, header + 4, std::strlen(header + 4) + 1);
+    if (!((parallelLatched_ || backend_.multimeter()) && *inner.header && meterProfileCommand(inner))) error(-113, c.query);
+    return true;
+}
+bool Engine::meterProfileCommand(const Command &c) {
+    const auto match = [&](const char *pattern) { return Header::matches(c.header, pattern); };
+    if (match("FUNCtion")) {
         const auto actual = dmm::Functions::identify(backend_.meter());
         if (c.query) {
             for (const auto &f : functions) if (f.function == actual) {

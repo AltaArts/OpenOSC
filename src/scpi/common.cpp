@@ -10,13 +10,13 @@ bool Engine::common(const Command &c) {
     const auto match = [&](const char *pattern) { return Header::matches(c.header, pattern); };
     if (match("*IDN")) {
         if (!c.query || *c.argument) error(-108, c.query);
-        else reply("OpenOSC,%s,%s,%s", backend_.multimeter() ? "XDM1041" : "DS1052", backend_.serial(), backend_.version());
+        else reply("OpenOSC,%s,%s,%s", meterProfile() ? "XDM1041" : "DS1052", backend_.serial(), backend_.version());
     } else if (match("*CLS")) { if (c.query || *c.argument) error(-108, c.query); else errors_.clear(); }
     else if (match("*OPC") || match("*WAI")) {
         if (*c.argument || (match("*WAI") && c.query)) error(-108,c.query);
         else {
             completion_ = match("*WAI") ? Completion::Wait : c.query ? Completion::Query : Completion::Event;
-            const uint32_t sweep = backend_.multimeter() ? 0 : backend_.scopeRequest().timebaseNs/100000;
+            const uint32_t sweep = scopeRuns() ? backend_.scopeRequest().timebaseNs/100000 : 0;
             deadline_ = now_ + std::max<uint32_t>({10000,sweep+2000,backend_.operationTimeoutMs()});
         }
     }
@@ -129,6 +129,18 @@ bool Engine::common(const Command &c) {
             while (mode < InstrumentModeCount && !Header::word(c.argument, words[mode])) ++mode;
             if (mode == InstrumentModeCount) error(*c.argument ? -224 : -109);
             else if (!backend_.screen(MeasurementMode(mode))) error(-221);
+        }
+    } else if (match("SYSTem:PARallel")) {
+        // Scope, DMM and generator together (off by default). On: this profile stays (*IDN?, the unprefixed
+        // commands) until it is off; off: the profile follows the measurement again, a different one ends
+        // the session as SYST:MODE does.
+        if (c.query) reply("%u", unsigned(backend_.parallel()));
+        else {
+            bool value;
+            if (boolean(c, value) && value != backend_.parallel()) {
+                if (!backend_.parallel(value)) error(-221);
+                else followParallel();
+            }
         }
     } else if (match("SYSTem:RECovery")) {
         if (c.query || *c.argument) error(-108,c.query);

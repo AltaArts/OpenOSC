@@ -18,14 +18,14 @@ void ApplicationController::serviceInstruments(uint32_t now) {
     const bool visible = uiReady_;
     if (data_.dmmRestarts() != dmmRestarts_) { // The chip restarted in its default function.
         dmmRestarts_ = data_.dmmRestarts();
-        if (data_.measurementMode() == MeasurementMode::Multimeter) {
+        if (data_.meterEnabled()) {
             meterRestore_.arm(data_.selectDmmFunction(dmm::Function(prefs_.meterFunction)));
             if (visible) view_.notify(Tooltip::Critical, tr(TextId::MsgDmmStoppedRespondingRestarted), now);
         }
     }
     if (data_.dmmReselects() != dmmReselects_) {
         dmmReselects_ = data_.dmmReselects();
-        if (data_.measurementMode() == MeasurementMode::Multimeter)
+        if (data_.meterEnabled())
             meterRestore_.arm(data_.selectDmmFunction(dmm::Function(prefs_.meterFunction)));
     }
     const auto selection = data_.dmmCommandStatus();
@@ -46,8 +46,8 @@ void ApplicationController::serviceInstruments(uint32_t now) {
         if (visible) refreshMeterPanel();
     }
     // Decided once, or dropped when it can no longer happen (not the DMM, a failed selection).
-    const bool restoreDue = meterRestore_.due(data_.measurementMode(), data_.dmmSelectionStatus(), data_.dmmBusy());
-    if (data_.measurementMode() == MeasurementMode::Multimeter && data_.dmmSelectionStatus() == DataStatus::Ok && !data_.dmmBusy()) {
+    const bool restoreDue = meterRestore_.due(data_.meterEnabled(), data_.dmmSelectionStatus(), data_.dmmBusy());
+    if (data_.meterEnabled() && data_.dmmSelectionStatus() == DataStatus::Ok && !data_.dmmBusy()) {
         const auto &result = data_.meter().latest();
         const auto &meter = data_.meter();
         const auto function = meter.typeK() ? dmm::Function::Temperature : dmm::Functions::identify(result);

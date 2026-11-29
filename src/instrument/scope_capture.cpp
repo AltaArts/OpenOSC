@@ -94,7 +94,7 @@ bool DataAccess::configureScopeCore(const ScopeRequest &r,bool force,bool preser
     restartTriggerEvents();
     captureFailed_ = false;
     if (retain) store_.consume(store_.sequence()); // Seen: never a reason for the capture to wait.
-    if (active_ && measurement_ == MeasurementMode::Oscilloscope && !burst && !startCapture() && !captureWaiting_) {
+    if (active_ && scopeEnabled() && !burst && !startCapture() && !captureWaiting_) {
         const auto failure = status_;
         request_ = previous;
         interleaveHeadroom_ = previousHeadroom;
@@ -230,7 +230,7 @@ DataStatus DataAccess::beginInterleaveOffset(uint32_t now) {
     if (!board::Current::Features.selectableInterleave) return DataStatus::Unsupported;
     if (!calibration_.valid()) return DataStatus::Uncalibrated; // The saved offset needs a factory CRC.
     if (interleaveMeasure_.active() || zeroBusy() || internalCapture() || recorder_.busy() || scopeHeld_ ||
-        !active_ || measurement_ != MeasurementMode::Oscilloscope) return DataStatus::Busy;
+        !active_ || !scopeEnabled()) return DataStatus::Busy;
     if (!interleaving(request_) || request_.rolling() || request_.trigger.mode != scope::TriggerMode::Auto)
         return DataStatus::InvalidArgument;
     interleaveMeasure_.begin(now, TimerClock::apb1(), sequence_ + 1);
@@ -250,7 +250,7 @@ void DataAccess::endInterleaveOffset(calibration::InterleaveOffsetMeasurement::R
 // choice, CH1 alone), Auto, Scope, and the front-end offsets (zero, PWM) it began under.
 bool DataAccess::interleaveMeasureHolds(const ScopeRequest &r) const {
     return !scopeHeld_ && TimerClock::apb1() == interleaveMeasure_.coreHz() && interleaving(r) &&
-           r.trigger.mode == scope::TriggerMode::Auto && measurement_ == MeasurementMode::Oscilloscope &&
+           r.trigger.mode == scope::TriggerMode::Auto && scopeEnabled() &&
            interleaveGeneration_ == scopeCalibration_.generation();
 }
 void DataAccess::serviceInterleaveOffset(uint32_t now) {
@@ -620,7 +620,7 @@ bool DataAccess::startCapture() {
     return true;
 }
 bool DataAccess::forceScope() {
-    if (!active_ || stopping_ || measurement_ != MeasurementMode::Oscilloscope || scopeHeld_ || zeroBusy() || zeroBlocked_ ||
+    if (!active_ || stopping_ || !scopeEnabled() || scopeHeld_ || zeroBusy() || zeroBlocked_ ||
         internalCapture())
         return false;
     if (request_.rolling()) return true;
@@ -693,7 +693,7 @@ void DataAccess::serviceScopeFrames(uint32_t now) {
     // Every published frame is inspected once, also when a foreground reader (the asynchronous view,
     // its readout, USB) took it before this pass: Single must not wait for a frame nobody has read.
     // The lease lasts until the end of poll (serviceScopeCapture) and does not mark the frame seen.
-    if (!zeroBusy() && !zeroBlocked_ && active_ && !stopping_ && measurement_ == MeasurementMode::Oscilloscope && !scopeHeld_ &&
+    if (!zeroBusy() && !zeroBlocked_ && active_ && !stopping_ && scopeEnabled() && !scopeHeld_ &&
         store_.acquireUninspected(inspected_)) {
         uint32_t index = 0;
         const bool fresh = !beforeArm(inspected_.view().metadata().sequence);
@@ -754,7 +754,7 @@ void DataAccess::serviceScopeFrames(uint32_t now) {
 // Times are modular milliseconds; a capture is followed by its sequence.
 void DataAccess::followTriggerWait(uint32_t now) {
     const bool armed = request_.trigger.mode != scope::TriggerMode::Auto && active_ && !stopping_ && !scopeHeld_ &&
-                       measurement_ == MeasurementMode::Oscilloscope && !internalCapture() && capture_.awaitingTrigger();
+                       scopeEnabled() && !internalCapture() && capture_.awaitingTrigger();
     const uint32_t misses = capture_.misses();
     if (misses != missesSeen_) { // Candidates rearmed since the last pass: waiting, once that lasts.
         missesSeen_ = misses;
@@ -771,7 +771,7 @@ void DataAccess::followTriggerWait(uint32_t now) {
 void DataAccess::serviceScopeCapture(uint32_t now) {
     inspected_.release();
     releaseCaptureRegion();
-    if (!active_ || stopping_ || measurement_ != MeasurementMode::Oscilloscope || (scopeHeld_ && !holdPending_)) return;
+    if (!active_ || stopping_ || !scopeEnabled() || (scopeHeld_ && !holdPending_)) return;
     // Taken again every pass while it stands (a stop not yet proven keeps re-arming the back-off).
     if (capture_.status() == DataStatus::HardwareError || capture_.status() == DataStatus::Timeout || capture_.status()==DataStatus::Overflow) {
         captureRestartOwed_ = true;

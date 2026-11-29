@@ -35,7 +35,7 @@ bool DataAccess::factoryGain() {
 }
 DataStatus DataAccess::gainMatchReady() const {
     if (zeroBusy() || zeroBlocked_ || internalCapture() || recorder_.busy() || scopeHeld_ || holdPending_ || !active_ || stopping_ ||
-        measurement_!=MeasurementMode::Oscilloscope || interleaveMeasure_.active()) return DataStatus::Busy;
+        !scopeEnabled() || interleaveMeasure_.active()) return DataStatus::Busy;
     if (!calibration_.valid() || !configuration_.channels[0].calibrated || !configuration_.channels[1].calibrated) return DataStatus::Uncalibrated;
     if (!gainFile_.loaded()) return DataStatus::IoError;
     const auto &f=request_.frontend;
@@ -96,7 +96,7 @@ void DataAccess::cancelZero(uint32_t now) {
 }
 DataStatus DataAccess::zeroAvailable() const {
     if (!calibration_.valid()) return DataStatus::Uncalibrated;
-    if (!active_ || stopping_ || measurement_!=MeasurementMode::Oscilloscope) return DataStatus::Unsupported;
+    if (!active_ || stopping_ || !scopeEnabled()) return DataStatus::Unsupported;
     return scopeRecording() ? DataStatus::Busy : DataStatus::Ok;
 }
 bool DataAccess::zeroStopGenerator() {
@@ -124,7 +124,7 @@ void DataAccess::serviceZero(uint32_t now) {
 }
 bool DataAccess::saveInterleaveProfile(const calibration::InterleaveProfile &profile) { return interleaveFile_.save(profile); }
 void DataAccess::calibrationChanged() {
-    if (active_ && !stopping_ && measurement_==MeasurementMode::Oscilloscope && !scopeHeld_) configureScopeCore(request_,true);
+    if (active_ && !stopping_ && scopeEnabled() && !scopeHeld_) configureScopeCore(request_,true);
 }
 bool DataAccess::reloadCalibration() {
     if (zeroBusy() || !calibration_.valid()) return false;

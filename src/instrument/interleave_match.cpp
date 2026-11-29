@@ -7,7 +7,7 @@
 namespace openosc {
 DataStatus DataAccess::interleaveMatchReady() const {
     if (interleaveMeasure_.active() || zeroBusy() || zeroBlocked_ || internalCapture() || recorder_.busy() ||
-        scopeHeld_ || holdPending_ || !active_ || stopping_ || measurement_ != MeasurementMode::Oscilloscope ||
+        scopeHeld_ || holdPending_ || !active_ || stopping_ || !scopeEnabled() ||
         generator_.enabled()) return DataStatus::Busy;
     // A real factory record: the profile is bound to its CRC (the defaults' scale is no identity).
     if (!calibration_.valid() || !interleaveCalibrated() || !configuration_.channels[0].calibrated) return DataStatus::Uncalibrated;

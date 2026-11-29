@@ -10,11 +10,11 @@ void ApplicationController::settingsAction(ui::SettingsAction action, uint32_t n
     case ui::SettingsAction::Companion: openCompanion(); break;
 #endif
     case ui::SettingsAction::CalibrateHardwareZero:
-        if (data_.measurementMode()!=MeasurementMode::Oscilloscope) { view_.notify(Tooltip::Unavailable, tr(TextId::MsgSelectScopeFirst),now); break; }
+        if (!data_.scopeEnabled()) { view_.notify(Tooltip::Unavailable, tr(TextId::MsgSelectScopeFirst),now); break; }
         confirmOperation(ui::Confirmation(tr(TextId::MsgGroundBothScopeInputs),tr(TextId::MsgStopGenSetOffsetPwm),tr(TextId::MsgAnyDcOnAnInputIsTaken)),&ApplicationController::beginHardwareZero);
         break;
     case ui::SettingsAction::CalibrateZero:
-        if (data_.measurementMode()!=MeasurementMode::Oscilloscope) { view_.notify(Tooltip::Unavailable, tr(TextId::MsgSelectScopeFirst),now); break; }
+        if (!data_.scopeEnabled()) { view_.notify(Tooltip::Unavailable, tr(TextId::MsgSelectScopeFirst),now); break; }
         confirmOperation(ui::Confirmation(tr(TextId::MsgDisconnectScopeInputs),tr(TextId::MsgStopGenCalibrate),tr(TextId::MsgChecksCh1Ch2AcrossAllRanges)),&ApplicationController::beginSoftwareZero);
         break;
     case ui::SettingsAction::ReloadZero:

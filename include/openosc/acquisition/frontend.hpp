@@ -47,6 +47,7 @@ public:
     // The offset PWM comes from the calibration overlay (factory, hardware-zero profile, trial).
     explicit AnalogFrontend(const calibration::ScopeCalibration &calibration) : calibration_(calibration) {}
     bool scope(const FrontendSettings &settings,int16_t triggerLevel);
+    void scopeMeterPower(bool enabled); // Change only the meter's supply while using the scope path.
     void multimeter(uint16_t generatorBits = 0); // generator::controlBits kept in the DMM word.
     void multimeterOff(); // The DMM chip unpowered, as on MODE to the scope.
     static bool rangeForMillivolts(uint32_t value, unsigned &index) { return VoltageRanges::index(value, index); }
@@ -73,6 +74,8 @@ private:
     bool initialized_ = false;
     bool referenceReady_ = false;
     bool scopeActive_ = false, settling_ = false, forced_ = false;
+    bool scopeMeterPowered_ = false;
+    uint16_t scopeWord_ = 0;
     uint32_t changedAt_ = 0, applies_ = 0;
     FrontendSettings previous_;
     int16_t previousLevel_=0;

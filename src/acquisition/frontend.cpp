@@ -7,6 +7,7 @@
 
 namespace openosc::scope {
 namespace {
+constexpr uint16_t MeterPower = 1U << 13;
 constexpr uint8_t codes[2][11] = {{3, 0, 6, 5, 7, 1, 3, 0, 6, 5, 7}, {1, 0, 5, 7, 6, 3, 1, 0, 5, 7, 6}};
 void output(GPIO_TypeDef *port, uint32_t pins) {
     GPIO_InitTypeDef gpio{};
@@ -86,7 +87,8 @@ bool AnalogFrontend::scope(const FrontendSettings &settings,int16_t triggerLevel
                 word |= 1U << (6 + c);
             word |= 1U << (14 + c);
         }
-    ControlLatch::write(word);
+    scopeWord_ = word;
+    ControlLatch::write(scopeWord_ | (scopeMeterPowered_ ? MeterPower : 0));
     usbtrace::mark(usbtrace::Tag::Latched);
     GPIOE->BSRR = (settings.enabled[0] || settings.enabled[1]) ? GPIO_PIN_8 : uint32_t(GPIO_PIN_8) << 16;
     GPIOC->BSRR = settings.coupling[0] == Coupling::Dc ? GPIO_PIN_12 : uint32_t(GPIO_PIN_12) << 16;
@@ -119,16 +121,24 @@ bool AnalogFrontend::scope(const FrontendSettings &settings,int16_t triggerLevel
     usbtrace::mark(usbtrace::Tag::FrontendEnd);
     return true;
 }
+void AnalogFrontend::scopeMeterPower(bool enabled) {
+    if (scopeMeterPowered_ == enabled) return;
+    scopeMeterPowered_ = enabled;
+    if (scopeActive_) ControlLatch::write(scopeWord_ | (enabled ? MeterPower : 0));
+    else if (!enabled) multimeterOff(); // Scope is waiting for its first capture after a DMM screen.
+}
 void AnalogFrontend::multimeterOff() {
     initialize();
     ControlLatch::write(0x1600); // The scope word with both channels off.
     GPIOE->BSRR = uint32_t(GPIO_PIN_8) << 16;
     scopeActive_ = false;
+    scopeMeterPowered_ = false;
 }
 void AnalogFrontend::multimeter(uint16_t generatorBits) {
     initialize();
-    ControlLatch::write(0x3200 | generatorBits);
+    ControlLatch::write(0x1200 | MeterPower | generatorBits);
     GPIOE->BSRR = uint32_t(GPIO_PIN_8) << 16;
     scopeActive_ = false;
+    scopeMeterPowered_ = false;
 }
 } // namespace openosc::scope

@@ -58,6 +58,47 @@ currently unavailable reads `NAN` without adding an error to the queue.
 | `ACQ:STAT?` | `TRIG:STAT?`, `TRIG:SWE?`, `ACQ:SRAT?`, `ACQ:INT:STAT?`, `ACQ:PROG?`, `CHAN1:FCNT?`, `CHAN2:FCNT?`, `MEAS:FCNT:QUAL?`, `SYST:REM?` |
 | `ACQ:SETT?` | `TIM:SCAL?`, `TIM:OFFS?`, `TRIG:EDGE:SOUR?`, `TRIG:EDGE:SLOP?`, `TRIG:EDGE:LEV?`, `TRIG:EDGE:NREJ?`, `TRIG:POS?`, `ACQ:MDEP?`, `ACQ:ROLL?`, `ACQ:INT?`, then `DISP?`, `COUP?`, `PROB?`, `SCAL?`, `OFFS?` for CHAN1 and again for CHAN2, then `TRIG:MODE?`, `TRIG:WHEN?`, `TRIG:TIME:LOW?`, `TRIG:TIME:UPP?`, `TRIG:LEV:LOW?`, `TRIG:LEV:HIGH?` |
 
+## Scope, DMM and generator together
+
+`SYST:PAR ON` serves the scope, the DMM and the generator in one session. The mode is off
+by default and turns off again with `SYST:PAR OFF`. `SYST:PAR?` reads `1` or `0`. A device
+that cannot take the change answers `-221` and keeps its state. Turning it off while it is
+already off is always accepted.
+
+| Commands | Off | On |
+| --- | --- | --- |
+| Scope commands (`TIM:`, `TRIG:`, `CHAN<n>:`, `ACQ:`, `WAV:`, `RUN`, `STOP`, `SING`, ...) | Scope profile only | Either profile |
+| `SYST:DMM:...` | DMM profile only | Either profile |
+| `DMM:<command>`, for example `DMM:CONF:VOLT:DC`, `DMM:MEAS?`, `DMM:READ?`, `DMM:FUNC?`, `DMM:AUTO`, `DMM:RANG 2` | DMM profile only | Either profile |
+| Unprefixed DMM profile commands (`CONF:...`, `MEAS?`, `READ?`, `FUNC?`, `AUTO`, `RANG`, ...) | DMM profile only | DMM profile only |
+| Generator, files, decoder and other `SYST:` commands | Either profile | Either profile |
+
+`DMM:` takes every DMM profile command except `SYST:DMM:...`, which needs no prefix.
+An unknown `DMM:` command answers `-113`. Use `DMM:AUTO` for the DMM's automatic range and
+`AUToscale` for the scope's Auto Setup. In the scope profile `AUTO` is the short form of
+`AUToscale`. In the DMM profile it selects the DMM's automatic range, as it always has.
+
+The profile is the one in force when parallel mode turns on. `*IDN?` keeps that identity
+(`DS1052` or `XDM1041`), and the unprefixed commands keep following it. A new session on
+the same device gets the same profile. While parallel mode is on, `SYST:MODE` changes only
+the screen and keeps the session. After `SYST:PAR OFF` the profile follows the selected
+measurement again. If that measurement differs from the profile, the session restarts as
+after `SYST:MODE`. On the ZT703S, activating parallel mode from the DMM profile can also
+cause USB to re-enumerate as the scope powers up. After reconnecting, check `SYST:PAR?`
+before sending the command again.
+
+Set the generator with `SOUR:FUNC` and `SOUR:FREQ`. Use `OUTP ON` and `OUTP OFF` to
+control its output independently of the measurement modes.
+
+A DMM command that starts an operation (a function, `AUTO` or a range) holds the next
+command of its session until the operation ends, up to 8 seconds. `*OPC?`, `*OPC` and
+`*WAI` wait for any operation in progress, a generator command and a running `SING`. Each
+of these waits holds only the session that issued it. Acquisition and the other session
+continue. To read frames while the DMM changes function, use USBTMC for the scope and the
+virtual COM port for the DMM and the generator. You can also poll instead of waiting:
+`TRIG:STAT?` or `ACQ:FRAM?` for the scope, and the sequence field of `SYST:DMM:RES?` for
+the DMM.
+
 ## Measurements
 
 `WAV:MEAS? SCR` computes measurements for the sample window selected by

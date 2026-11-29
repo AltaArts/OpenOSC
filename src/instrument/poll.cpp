@@ -5,7 +5,7 @@
 
 namespace openosc {
 void DataAccess::followMeterGenerator() {
-    if (!active_ || stopping_ || watchdog_.off() || measurement_ != MeasurementMode::Multimeter) return;
+    if (!active_ || stopping_ || parallel_ || watchdog_.off() || !meterEnabled()) return;
     const uint16_t bits = generator::controlBits(generator_.offConfirmed());
     if (bits == meterGeneratorBits_) return;
     meterGeneratorBits_ = bits;
@@ -14,11 +14,9 @@ void DataAccess::followMeterGenerator() {
 // The UART stopped and started again in the foreground (dmm::LinkWatchdog's bounded retries).
 void DataAccess::restartDmmUart() {
     dmm_.abandon();
-    framer_.reset();
     meter_.interruptCharge(); // Readings are lost across the restart.
-    if (!uart_.stop() || !uart_.start()) { status_ = DataStatus::HardwareError; return; }
-    receiveErrors_ = uart_.errors();
-    receiveOverflows_ = uart_.overflows();
+    if (uart_.stop()) startMeterUart();
+    else reportMeterStatus(DataStatus::HardwareError);
 }
 // dmm::LinkWatchdog's decision carried out: a silent chip power-cycled, a deferred power-on, a UART restart.
 void DataAccess::serviceDmmWatchdog(uint32_t now) {
@@ -28,29 +26,25 @@ void DataAccess::serviceDmmWatchdog(uint32_t now) {
     case Action::None: return;
     case Action::RestartUart: restartDmmUart(); return;
     case Action::PowerOn:
-        meterGeneratorBits_ = generator::controlBits(generator_.offConfirmed());
-        frontend_.multimeter(meterGeneratorBits_);
-        framer_.reset();
+        applyMeterPower(true);
         meter_.interruptCharge();
         dmmActivatedAtUs_ = std::min(dmmActivatedAtUs_, timeUs_);
-        if (!uart_.start()) { status_ = uart_.status(); return; } // HardwareError: the bounded retries.
-        receiveErrors_ = uart_.errors();
-        receiveOverflows_ = uart_.overflows();
+        startMeterUart(); // A hardware error will be handled by the bounded retries.
         return;
     case Action::PowerOff:
-        if (!uart_.stop()) { watchdog_.stopFailed(timeUs_); status_ = DataStatus::HardwareError; return; }
+        if (!uart_.stop()) { watchdog_.stopFailed(timeUs_); reportMeterStatus(DataStatus::HardwareError); return; }
         dmm_.abandon();
         meter_.interruptCharge(); // The DMM chip goes off: no reading until it is back.
-        frontend_.multimeterOff();
+        applyMeterPower(false);
         dmmActivatedAtUs_ = timeUs_ + uint64_t(dmm::LinkWatchdog::OffMs) * 1000;
-        status_ = DataStatus::NoData;
+        reportMeterStatus(DataStatus::NoData);
         return;
     }
 }
 // The streams: no FAT, no UI and no LVGL. Also run while a refresh waits on DMA2D.
 bool DataAccess::referenceAllowed() const {
     return generator::ReferencePolicy::allowed({initialized_, active_, stopping_, clockSuspended_,
-                                                measurement_ == MeasurementMode::Oscilloscope, zeroBusy(), serial_.enabled()});
+                                                scopeEnabled(), zeroBusy(), serial_.enabled()});
 }
 void DataAccess::serviceStreams(uint32_t now) {
     timeUs_ += uint64_t(uint32_t(now - previousTick_)) * 1000;
@@ -60,7 +54,7 @@ void DataAccess::serviceStreams(uint32_t now) {
     generator_.service();
     generator_.reference(referenceAllowed()); // Output::reference keeps the jack quiet after a fault until OFF.
     followBusLoad(); // After a generator fault too: the plans follow the bus load it leaves.
-    if (active_ && !stopping_ && measurement_==MeasurementMode::Oscilloscope) counters_.service(now);
+    if (active_ && !stopping_ && scopeEnabled()) counters_.service(now);
     uart_.service(now);
     capture_.service(now);
     store_.service(now);
@@ -74,13 +68,13 @@ void DataAccess::serviceBackground(uint32_t now) {
 }
 void DataAccess::poll(uint32_t now) {
     serviceStreams(now);
-    if (active_ && !stopping_ && measurement_ == MeasurementMode::Multimeter) {
+    if (active_ && !stopping_ && meterEnabled()) {
         if (receiveErrors_ != uart_.errors() || receiveOverflows_ != uart_.overflows()) {
             framer_.reset();
             meter_.interruptCharge(); // Bytes were lost: the ampere-hour run ends here, its charge stays.
             receiveErrors_ = uart_.errors();
             receiveOverflows_ = uart_.overflows();
-            status_ = DataStatus::Overflow;
+            reportMeterStatus(DataStatus::Overflow);
         }
         uint8_t byte, packet[dmm::Packet::Bytes];
         for (unsigned n = 0; n < 256 && uart_.read(byte); ++n) {
@@ -90,7 +84,7 @@ void DataAccess::poll(uint32_t now) {
             if (!framed) continue;
             watchdog_.packet(timeUs_);
             if (meter_.accept(packet, sizeof packet, timeUs_, dmm_.functionPending(meter_.latest()))) {
-                status_ = meter_.latest().primary.status;
+                reportMeterStatus(meter_.latest().primary.status);
                 const auto &reading = meter_.live().primary.quantity == Quantity::Temperature ? meter_.live() : meter_.latest();
                 if (logger_.active()) logger_.append(reading, meter_.userHeld());
                 session_.observe(reading, meterFunction());
@@ -98,8 +92,8 @@ void DataAccess::poll(uint32_t now) {
         }
         meter_.service(timeUs_); // The hold mode's countdown and freshness, with or without packets.
         serviceDmmWatchdog(now);
+        dmm_.service(uart_, meter_.latest(), now);
     }
-    if (active_ && !stopping_ && measurement_ == MeasurementMode::Multimeter) dmm_.service(uart_, meter_.latest(), now);
     if (dmmClosing_) serviceDmmClose(now); // Shutdown: the owed 21 before the UART stops.
     if (recordPending_ && !stopping_) {
         scope::FrameLease lease;
@@ -115,7 +109,7 @@ void DataAccess::poll(uint32_t now) {
     if (recording && !recorder_.busy()) recordStatus_ = recorder_.status();
     logger_.service();
     session_.service(timeUs_); // Time and the commit, also while stopping (beginShutdown ended it).
-    if (active_ && !stopping_ && measurement_==MeasurementMode::Multimeter) serial_.service(meter_.latest(),now);
+    if (active_ && !stopping_ && meterEnabled()) serial_.service(meter_.latest(),now);
     serviceZero(now);
     serviceScopeCapture(now);
 }

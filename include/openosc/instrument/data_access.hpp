@@ -315,7 +315,12 @@ class DataAccess : private calibration::ZeroInstrument, private generator::BusCl
     // start) the capture's maximum sample rate is halved (captureRateLimit). PWM and the ZT706S
     // module never load it. The one rule for the plans and for what the UI says about them.
     bool generatorLoadsBus() const;
+    // The current compatibility profile. Parallel mode keeps it when only the screen changes.
     MeasurementMode measurementMode() const { return measurement_; }
+    bool parallel() const { return parallel_; }
+    bool setParallel(bool enabled, MeasurementMode view);
+    bool scopeEnabled() const { return parallel_ || measurement_ == MeasurementMode::Oscilloscope; }
+    bool meterEnabled() const { return parallel_ || measurement_ == MeasurementMode::Multimeter; }
     void poll(uint32_t nowMs);
     // What poll() does to the capture, generator, counter and UART streams, without FAT, UI or
     // LVGL: for the render idle hook while DMA2D draws (a frame's draw tasks hold their own
@@ -418,6 +423,10 @@ class DataAccess : private calibration::ZeroInstrument, private generator::BusCl
     bool triggerAccepts(const scope::FrameMetadata &frame, bool found) const;
     void countTriggerEvent(bool accepted, const scope::FrameMetadata &frame); // scopeTriggerEvents.
     void serviceStreams(uint32_t now);
+    bool startMeter();
+    bool startMeterUart();
+    void applyMeterPower(bool enabled);
+    void reportMeterStatus(DataStatus status) { if (!parallel_) status_ = status; }
     // The ZT703S calibration reference's policy (GitHub #32), each pass: as the factory main firmware,
     // in Scope only (its DMM start never runs the output); never while stopping, across a clock change,
     // during a zero calibration or while the DMM serial output has the jack.
@@ -498,6 +507,7 @@ class DataAccess : private calibration::ZeroInstrument, private generator::BusCl
     uint32_t holdDeadline_ = 0;
     static constexpr uint32_t HoldWaitMs = 2000;
     dmm::UartDma uart_;
+    bool parallel_ = false;
     board::GeneratorOutput generator_;
     board::DmmSerialOutput serial_;
     bool clockSuspended_ = false, generatorRetime_ = false, serialRetime_ = false;

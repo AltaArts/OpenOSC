@@ -27,11 +27,13 @@ class PeripheralResources {
     // never enabled (HistoryCopy). The lease also stands for what only HistoryCopy uses: MDMA channels
     // 0-3 and DMAMUX1 request generators 0-2. DMA2 S7 is no pacer: lane 3 copies on lane 1's trigger.
     static constexpr uint32_t ScopeHistory = (1U << 2) | (1U << 3) | (1U << 7) | (1U << 14);
-    static constexpr uint32_t DmmDma = 1U << 0, GeneratorDma = 1U << 16;
+    static constexpr uint32_t DmmDma = 1U << 4, GeneratorDma = 1U << 16;
     static constexpr uint32_t DmmSerialDma=1U<<13,OutputJack=1U<<24;
     static constexpr uint32_t ScopeCounters=(1U<<20)|(1U<<21)|(1U<<22);
     static constexpr uint32_t ScopeTrigger=1U<<23;
     bool acquire(uint32_t mask, PeripheralLease &lease);
+    static_assert(!(DmmDma & (ScopeDma | ScopeHistory | StorageDma | DmmSerialDma | GeneratorDma)),
+                  "The meter receive stream remains available during a scope capture");
     static_assert(!(ScopeHistory & (ScopeDma | StorageDma | DmmDma | GeneratorDma | DmmSerialDma | OutputJack | ScopeCounters | ScopeTrigger)),
                   "The pacing streams are no other user's");
 

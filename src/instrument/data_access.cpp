@@ -58,10 +58,10 @@ unsigned DataAccess::calibrationArchived() const {
            (gainFile_.repaired() ? unsigned(GainJson) : 0u) | (interleaveFile_.repaired() ? unsigned(InterleaveJson) : 0u);
 }
 bool DataAccess::select(MeasurementMode view) {
+    const bool valid = initialized_ && !stopping_ && unsigned(view) < InstrumentModeCount;
+    if (parallel_) return valid; // Both measurements keep running while the display changes.
     revokeBackground(); // Revoked first: nothing waits for a background reader.
-    if (zeroBusy()) return false;
-    if (!initialized_ || stopping_ || unsigned(view) >= InstrumentModeCount)
-        return false;
+    if (!valid || zeroBusy()) return false;
     if (view == MeasurementMode::Generator)
         return true;
     if (active_ && view == measurement_)
@@ -110,33 +110,99 @@ bool DataAccess::activate(MeasurementMode view) {
     framer_.reset();
     captureFailed_ = false;
     measurement_ = view;
-    if (view != MeasurementMode::Multimeter) session_.stop(timeUs_, dmm::LogEnd::ModeChange); // Committed by poll().
-    if (view == MeasurementMode::Multimeter) meter_.expire(timeUs_); // A reading from before is not current.
-    uint32_t remainingMs = 0;
-    if (view != MeasurementMode::Multimeter) watchdog_.deactivate();
-    else if (watchdog_.activate(Board::milliseconds(), timeUs_, remainingMs)) { // Powered on by serviceDmmWatchdog.
-        frontend_.multimeterOff();
-        dmmActivatedAtUs_ = timeUs_ + uint64_t(remainingMs) * 1000; // A selection waits for the power-on.
+    if (meterEnabled()) {
+        if (!startMeter()) return false;
         active_ = true;
-        status_ = DataStatus::NoData;
-        return true;
-    }
-    if (view == MeasurementMode::Multimeter) {
-        dmmActivatedAtUs_ = timeUs_;
-        meterGeneratorBits_ = generator::controlBits(generator_.offConfirmed());
-        frontend_.multimeter(meterGeneratorBits_);
-        if (!uart_.start()) {
-            status_ = uart_.status();
-            return false;
-        }
-        receiveErrors_ = uart_.errors();
-        receiveOverflows_ = uart_.overflows();
-        active_ = true;
-        status_ = DataStatus::NoData;
-        return true;
+        if (!parallel_) return true;
+    } else {
+        session_.stop(timeUs_, dmm::LogEnd::ModeChange); // Committed by poll().
+        watchdog_.deactivate();
     }
     restartTriggerEvents(); // A record captured before this entry is no trigger of it.
     return activateScope();
+}
+void DataAccess::applyMeterPower(bool enabled) {
+    if (parallel_) {
+        frontend_.scopeMeterPower(enabled);
+    } else if (enabled) {
+        meterGeneratorBits_ = generator::controlBits(generator_.offConfirmed());
+        frontend_.multimeter(meterGeneratorBits_);
+    } else {
+        frontend_.multimeterOff();
+    }
+}
+bool DataAccess::startMeterUart() {
+    framer_.reset();
+    if (!uart_.start()) {
+        reportMeterStatus(uart_.status());
+        return false;
+    }
+    receiveErrors_ = uart_.errors();
+    receiveOverflows_ = uart_.overflows();
+    return true;
+}
+bool DataAccess::startMeter() {
+    meter_.expire(timeUs_ + 1);
+    uint32_t remainingMs = 0;
+    const bool deferred = watchdog_.activate(Board::milliseconds(), timeUs_, remainingMs);
+    dmmActivatedAtUs_ = timeUs_ + uint64_t(remainingMs) * 1000;
+    reportMeterStatus(DataStatus::NoData);
+    if (deferred) {
+        applyMeterPower(false); // Restart after the minimum off-time via serviceDmmWatchdog().
+        return true;
+    }
+    if (!startMeterUart()) return false;
+    applyMeterPower(true);
+    return true;
+}
+bool DataAccess::setParallel(bool enabled, MeasurementMode view) {
+    if (enabled == parallel_) return true;
+    if (!active_ || stopping_ || clockSuspended_ || zeroBusy()) return false;
+    if (enabled) {
+        parallel_ = true;
+        if (measurement_ == MeasurementMode::Oscilloscope) {
+            if (startMeter()) {
+                meter_.resetCharge();
+                return true;
+            }
+            watchdog_.deactivate();
+        } else {
+            // Keep the live DMM and its in-flight commands while the scope starts.
+            frontend_.scopeMeterPower(!watchdog_.off());
+            captureFailed_ = false;
+            restartTriggerEvents();
+            if (activateScope()) return true;
+            active_ = true;
+        }
+        parallel_ = false;
+        if (measurement_ == MeasurementMode::Multimeter) applyMeterPower(!watchdog_.off());
+        return false;
+    }
+    const auto remaining = view == MeasurementMode::Generator ? measurement_ : view;
+    if (remaining == MeasurementMode::Multimeter) {
+        if (scopeRecording() || internalCapture() || interleaveMeasure_.active()) return false;
+        revokeBackground();
+        if (!stopCapture(true)) return false;
+        counters_.stop();
+        parallel_ = false;
+        measurement_ = remaining;
+        applyMeterPower(!watchdog_.off()); // Preserve the supply on the transition to the DMM word.
+        return true;
+    }
+    if (!dmm_.close(Board::milliseconds()) || uart_.txStatus() == DataStatus::Busy ||
+        !serial_.stop() || !uart_.stop()) return false;
+    watchdog_.left(Board::milliseconds());
+    watchdog_.deactivate();
+    frontend_.scopeMeterPower(false);
+    meter_.cancelHold();
+    meter_.hold(false);
+    meter_.expire(timeUs_ + 1);
+    meter_.resetCharge();
+    logger_.finish();
+    session_.stop(timeUs_, dmm::LogEnd::ModeChange);
+    parallel_ = false;
+    measurement_ = remaining;
+    return true;
 }
 bool DataAccess::generatorLoadsBus() const {
     // The ZT703S DAC stream, also while it announces its start; the ZT706S module's UART never.
@@ -214,7 +280,7 @@ bool DataAccess::acquireScopeWait(scope::FrameLease &lease,uint32_t timeoutMs) {
     return true;
 }
 bool DataAccess::sendDmmGroup(dmm::CommandGroup group) {
-    if (unsigned(group) >= 5 || !active_ || measurement_ != MeasurementMode::Multimeter || watchdog_.off() ||
+    if (unsigned(group) >= 5 || !active_ || !meterEnabled() || watchdog_.off() ||
         !dmm_.pressGroup(group, meter_.latest(), Board::milliseconds(), dmmActivatedAtUs_)) return false;
     meter_.typeK(false, timeUs_);
     meter_.reselect(); // No function is awaited: the packets show which one the key gave.
@@ -225,7 +291,7 @@ bool DataAccess::selectDmmFunction(dmm::Function function) { // Also while off: 
     const uint32_t waitMs = dmmActivatedAtUs_ > timeUs_ ? uint32_t(std::min<uint64_t>((dmmActivatedAtUs_ - timeUs_) / 1000, dmm::FunctionSelector::PowerOnWaitMs)) : 0;
     const bool typeK = function == dmm::Function::Temperature;
     const auto physical = typeK ? dmm::Function::MillivoltsDc : function;
-    if (!active_ || measurement_ != MeasurementMode::Multimeter ||
+    if (!active_ || !meterEnabled() ||
         (typeK && !meter_.temperatureSettings().configured()) ||
         !dmm_.selectFunction(physical, meter_.latest(), Board::milliseconds() + waitMs, dmmActivatedAtUs_)) return false;
     meter_.typeK(typeK, timeUs_);
@@ -234,7 +300,7 @@ bool DataAccess::selectDmmFunction(dmm::Function function) { // Also while off: 
     return true;
 }
 bool DataAccess::pressDmmRange() {
-    if (!active_ || measurement_ != MeasurementMode::Multimeter || watchdog_.off() || meter_.typeK() ||
+    if (!active_ || !meterEnabled() || watchdog_.off() || meter_.typeK() ||
         !dmm_.pressRange(meter_.latest(), Board::milliseconds(), timeUs_, dmmActivatedAtUs_)) return false;
     meter_.rangeCommand();
     return true;
@@ -243,7 +309,7 @@ bool DataAccess::releaseDmmRange(bool sendRelease) { return dmm_.releaseRange(se
 bool DataAccess::holdDmmRange() { return dmm_.holdRange(Board::milliseconds()); }
 void DataAccess::closeDmmRange() { if (dmm_.rangeOpen()) dmm_.close(Board::milliseconds()); }
 bool DataAccess::requestDmmKey(dmm::KeyCommand::Action action) {
-    if (!active_ || measurement_ != MeasurementMode::Multimeter || watchdog_.off() ||
+    if (!active_ || !meterEnabled() || watchdog_.off() ||
         !dmm_.requestKey(action, meter_.latest(), Board::milliseconds(), dmmActivatedAtUs_)) return false;
     using Action = dmm::KeyCommand::Action;
     if (action == Action::NextRange || action == Action::Auto || action == Action::Manual) meter_.rangeCommand();
@@ -253,19 +319,19 @@ bool DataAccess::setDmmAuto(bool automatic) {
     return !meter_.typeK() && requestDmmKey(automatic ? dmm::KeyCommand::Action::Auto : dmm::KeyCommand::Action::Manual);
 }
 bool DataAccess::holdMeter(bool held) {
-    if (!active_ || measurement_ != MeasurementMode::Multimeter) return false;
+    if (!active_ || !meterEnabled()) return false;
     if (held && dmm_.functionPending(meter_.latest())) return false;
     if (!held && meter_.latest().packetHold && !requestDmmKey(dmm::KeyCommand::Action::ReleaseHold)) return false;
     if (!held) meter_.cancelHold();
     return meter_.hold(held);
 }
 bool DataAccess::armMeterHold() {
-    if (!active_ || measurement_ != MeasurementMode::Multimeter || meter_.userHeld() ||
+    if (!active_ || !meterEnabled() || meter_.userHeld() ||
         dmm_.functionPending(meter_.latest())) return false;
     return meter_.armHold(timeUs_);
 }
 bool DataAccess::relativeMeter(bool enabled) {
-    if (!active_ || measurement_ != MeasurementMode::Multimeter) return false;
+    if (!active_ || !meterEnabled()) return false;
     if (meter_.latest().peerRelative) {
         if (enabled) return true;
         if (!requestDmmKey(dmm::KeyCommand::Action::RelativeOff)) return false;
@@ -274,7 +340,7 @@ bool DataAccess::relativeMeter(bool enabled) {
     return meter_.relative(enabled);
 }
 bool DataAccess::setDmmRange(unsigned index) {
-    if (!active_ || measurement_ != MeasurementMode::Multimeter || watchdog_.off() || meter_.typeK() ||
+    if (!active_ || !meterEnabled() || watchdog_.off() || meter_.typeK() ||
         !dmm_.setRange(index, meter_.latest(), Board::milliseconds(), dmmActivatedAtUs_)) return false;
     meter_.rangeCommand(); // A new scale: a hold mode's window starts again.
     return true;
@@ -293,7 +359,7 @@ bool DataAccess::recordScope(ScopeRecorder::Format format) {
     if (zeroBusy()) return false;
     if (!ScopeRecorder::supported(format))
         return false;
-    if (recordPending_ || recorder_.busy() || (!scopeHeld_ && measurement_ != MeasurementMode::Oscilloscope))
+    if (recordPending_ || recorder_.busy() || (!scopeHeld_ && !scopeEnabled()))
         return false;
     recordPending_ = true;
     recordDeadlineUs_ = timeUs_ + 2000000;
@@ -327,7 +393,7 @@ dmm::Function DataAccess::meterFunction() const {
     return meter_.typeK() ? dmm::Function::Temperature : dmm::Functions::identify(meter_.latest());
 }
 bool DataAccess::startMeterSession(const dmm::LogSettings &settings) {
-    if (!active_ || stopping_ || measurement_ != MeasurementMode::Multimeter) return false;
+    if (!active_ || stopping_ || !meterEnabled()) return false;
     const auto &reading = meter_.live().primary.quantity == Quantity::Temperature ? meter_.live() : meter_.latest();
     return session_.begin(settings, reading, meterFunction(), timeUs_, board::Current::Name);
 }

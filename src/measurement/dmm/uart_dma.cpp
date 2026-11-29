@@ -42,9 +42,9 @@ bool UartDma::start() {
     UART5->BRR = (HAL_RCC_GetPCLK1Freq() + 4800) / 9600;
     UART5->ICR = 0xffffffff;
     UART5->RQR = USART_RQR_RXFRQ;
-    DMA1_Stream0->CR &= ~DMA_SxCR_EN;
+    DMA1_Stream4->CR &= ~DMA_SxCR_EN;
     const uint32_t started = Board::milliseconds();
-    while (DMA1_Stream0->CR & DMA_SxCR_EN) {
+    while (DMA1_Stream4->CR & DMA_SxCR_EN) {
         Board::service();
         if (Board::milliseconds() - started > 10) {
             lease_.release();
@@ -52,13 +52,13 @@ bool UartDma::start() {
             return false;
         }
     }
-    DMA1->LIFCR = 0x3d;
-    DMAMUX1_Channel0->CCR = DMA_REQUEST_UART5_RX;
-    DMA1_Stream0->PAR = uint32_t(reinterpret_cast<uintptr_t>(&UART5->RDR));
-    DMA1_Stream0->M0AR = uint32_t(reinterpret_cast<uintptr_t>(receiveBuffer));
-    DMA1_Stream0->NDTR = 64;
-    DMA1_Stream0->FCR = DMA_SxFCR_FEIE;
-    DMA1_Stream0->CR = DmaStream::UartProtocol | (1U << 16) | DMA_SxCR_MINC | DMA_SxCR_CIRC | DMA_SxCR_TCIE | DMA_SxCR_HTIE |
+    DMA1->HIFCR = 0x3d;
+    DMAMUX1_Channel4->CCR = DMA_REQUEST_UART5_RX;
+    DMA1_Stream4->PAR = uint32_t(reinterpret_cast<uintptr_t>(&UART5->RDR));
+    DMA1_Stream4->M0AR = uint32_t(reinterpret_cast<uintptr_t>(receiveBuffer));
+    DMA1_Stream4->NDTR = 64;
+    DMA1_Stream4->FCR = DMA_SxFCR_FEIE;
+    DMA1_Stream4->CR = DmaStream::UartProtocol | (1U << 16) | DMA_SxCR_MINC | DMA_SxCR_CIRC | DMA_SxCR_TCIE | DMA_SxCR_HTIE |
                        DMA_SxCR_TEIE | DMA_SxCR_DMEIE;
     written_ = 0;
     read_ = 0;
@@ -66,8 +66,8 @@ bool UartDma::start() {
     errors_ = overflows_ = 0;
     active_ = this;
     Interrupts::attach(UART5_IRQn, uartInterrupt);
-    Interrupts::attach(DMA1_Stream0_IRQn, dmaInterrupt);
-    DMA1_Stream0->CR |= DMA_SxCR_EN;
+    Interrupts::attach(DMA1_Stream4_IRQn, dmaInterrupt);
+    DMA1_Stream4->CR |= DMA_SxCR_EN;
     UART5->CR3 = USART_CR3_DMAR | USART_CR3_EIE;
     UART5->CR1 = USART_CR1_TE | USART_CR1_RE | USART_CR1_IDLEIE | USART_CR1_UE;
     const uint32_t ready = Board::milliseconds();
@@ -88,13 +88,13 @@ bool UartDma::stop() {
         return true;
     UART5->CR1 = 0;
     UART5->CR3 = 0;
-    if (!DmaStream::disable(DMA1_Stream0)) {
+    if (!DmaStream::disable(DMA1_Stream4)) {
         status_ = DataStatus::HardwareError;
         return false;
     }
     Interrupts::detach(UART5_IRQn);
-    Interrupts::detach(DMA1_Stream0_IRQn);
-    DMA1->LIFCR = 0x3d;
+    Interrupts::detach(DMA1_Stream4_IRQn);
+    DMA1->HIFCR = 0x3d;
     __DSB();
     active_ = nullptr;
     lease_.release();
@@ -103,7 +103,7 @@ bool UartDma::stop() {
     return true;
 }
 void UartDma::receive() {
-    const unsigned current = (64 - DMA1_Stream0->NDTR) & 63;
+    const unsigned current = (64 - DMA1_Stream4->NDTR) & 63;
     const volatile uint8_t *source = receiveBuffer;
     __DMB();
     while (received_ != current) {
@@ -171,9 +171,9 @@ void UartDma::uartInterrupt() {
     if (active_)
         active_->interrupt();
 }
-// Stream 0's error flags as the vendor HAL treats them (HAL_DMA_IRQHandler, stm32h7xx_hal_dma.c): a
-// FIFO error (FEIF0) or direct mode error (DMEIF0) is recorded and cleared and the stream runs on;
-// only a transfer error (TEIF0) ends it. So FEIF/DMEIF on a running stream is a lost byte, counted
+// Stream 4's error flags as the vendor HAL treats them (HAL_DMA_IRQHandler, stm32h7xx_hal_dma.c): a
+// FIFO error (FEIF4) or direct mode error (DMEIF4) is recorded and cleared and the stream runs on;
+// only a transfer error (TEIF4) ends it. So FEIF/DMEIF on a running stream is a lost byte, counted
 // as a UART line error is (DataAccess resets the packet framer): the link and its commands stay up
 // (issue #23: it was HardwareError for good, every later command refused). TEIF, or a stream that
 // no longer runs, is HardwareError until the UART is started again (DataAccess::activate, a clock
@@ -182,11 +182,11 @@ void UartDma::dmaInterrupt() {
     if (!active_)
         return;
     static constexpr uint32_t Fifo = 1U << 0, DirectMode = 1U << 2, Transfer = 1U << 3;
-    const uint32_t flags = DMA1->LISR;
-    DMA1->LIFCR = 0x3d;
+    const uint32_t flags = DMA1->HISR;
+    DMA1->HIFCR = 0x3d;
     if (flags & (Fifo | DirectMode | Transfer)) {
         ++active_->errors_;
-        if ((flags & Transfer) || !(DMA1_Stream0->CR & DMA_SxCR_EN)) {
+        if ((flags & Transfer) || !(DMA1_Stream4->CR & DMA_SxCR_EN)) {
             active_->status_ = DataStatus::HardwareError;
             return;
         }

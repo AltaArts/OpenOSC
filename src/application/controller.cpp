@@ -32,7 +32,7 @@
 namespace openosc {
 void ApplicationController::serviceMcuTemperature(uint32_t now) {
     auto &meter = data_.meter();
-    const bool enabled = data_.measurementMode() == MeasurementMode::Multimeter &&
+    const bool enabled = data_.meterEnabled() &&
                          prefs_.meter.temperature.source == dmm::JunctionSource::McuLive;
     const auto reading = mcuTemperature_.poll(now, enabled);
     if (meter.liveJunction(reading) && enabled && panel_ == Panel::Meter) {
@@ -229,6 +229,11 @@ void ApplicationController::serviceMcuTemperature(uint32_t now) {
             if (uiReady_) { view_.service(now); render(); }
         } else {
             if (InputService::take(input)) { onKeys(input.events,now); refreshSoftKeys(); } // Captions follow at once.
+            if (data_.parallel() && (!uiReady_ || state_.mode != MeasurementMode::Oscilloscope)) {
+                // A hidden trace has no display consumer, including in single-slot capture modes.
+                if (prefs_.scope.decoder.enabled && data_.frameHosts().demanding(now)) feedDecoder();
+                else data_.skipScopeDisplayFrame();
+            }
             if (prefs_.scope.decoder.enabled) serviceDecoder(now); // After input, USB and the instruments (plan §5.2).
             serviceDecoderCsv(now); // A file being saved: one bounded slice; nothing when none is.
             store(now);
@@ -440,7 +445,8 @@ void ApplicationController::store(uint32_t now) {
     // shutdown or the Recovery handoff runs: after its unmount nothing may touch the volume again.
     const bool unused = !shutdownSequence_.active() && !recoveryPending_ && idle_.quietMs(now) >= UnusedMs && !(usb_ && usb_->hostActive(now)) && !autoBusy() && !data_.zeroBusy() &&
                         !shots_.busy() && !imageReader_.busy() && !data_.scopeHoldPending() && // HOLD waits for its record: no NOR transfer.
-                        !(state_.mode == MeasurementMode::Oscilloscope && data_.scopeRequest().trigger.mode == scope::TriggerMode::Single && !data_.scopeHeld());
+                        !((state_.mode == MeasurementMode::Oscilloscope || data_.parallel()) &&
+                          data_.scopeRequest().trigger.mode == scope::TriggerMode::Single && !data_.scopeHeld());
     if (fs_.service(now, unused)) stalls_.mark(StallLog::Save); // A cache flush happened: a NOR erase in this pass.
     followGeneratorOutput(now); // A confirmed OUTP ON just before a save is in it.
     // The power-off save's volume while changes wait (UI only): every minute, at once when they start or Settings opens.

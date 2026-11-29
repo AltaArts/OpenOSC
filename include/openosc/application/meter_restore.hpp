@@ -1,5 +1,4 @@
 #pragma once
-#include "openosc/instrument/mode.hpp"
 #include "openosc/measurement/dmm/function.hpp"
 #include "openosc/measurement/dmm/ranges.hpp"
 #include "openosc/data/status.hpp"
@@ -22,15 +21,15 @@ public:
     void cancel() { owed_ = false; }
     bool owed() const { return owed_; }
     // Still owed and still able to happen: the DMM measures and its selection has not failed.
-    bool pending(MeasurementMode measurement, DataStatus selection) const {
-        return owed_ && measurement == MeasurementMode::Multimeter &&
+    bool pending(bool meterEnabled, DataStatus selection) const {
+        return owed_ && meterEnabled &&
                (selection == DataStatus::Busy || selection == DataStatus::Ok);
     }
     // serviceInstruments, each pass: drops a restore that can no longer happen. True once, when the
     // decision is due (the selection confirmed, no DMM command running); it is then taken (no longer
     // owed) whatever the reading shows.
-    bool due(MeasurementMode measurement, DataStatus selection, bool commandRunning) {
-        if (owed_ && !pending(measurement, selection)) owed_ = false;
+    bool due(bool meterEnabled, DataStatus selection, bool commandRunning) {
+        if (owed_ && !pending(meterEnabled, selection)) owed_ = false;
         if (!owed_ || selection != DataStatus::Ok || commandRunning) return false;
         owed_ = false;
         return true;

@@ -22,6 +22,8 @@ InstrumentBackend::InstrumentBackend(ApplicationController &application)
     for (unsigned w = 0; w < 3; ++w) for (unsigned i = 0; i < 8; ++i) serial_[8*w+i] = hex[(uid[w] >> (28-4*i)) & 15];
 }
 bool InstrumentBackend::multimeter() const { return application_.data_.measurementMode() == MeasurementMode::Multimeter; }
+bool InstrumentBackend::parallel() const { return application_.data_.parallel(); }
+bool InstrumentBackend::parallel(bool enabled) { return application_.setParallel(enabled, Board::milliseconds()); }
 const ScopeRequest &InstrumentBackend::scopeRequest() const { return application_.data_.scopeRequest(); }
 const scope::FrameMetadata *InstrumentBackend::configuration() const {
     if (application_.data_.zeroBusy()) return nullptr;
@@ -54,7 +56,7 @@ bool InstrumentBackend::run(bool single) {
 }
 bool InstrumentBackend::autoScale() {
     auto &a=application_;
-    if (a.data_.measurementMode()!=MeasurementMode::Oscilloscope || a.data_.zeroBusy() ||
+    if (!a.data_.scopeEnabled() || a.data_.zeroBusy() ||
         a.data_.scopeRecording() || a.autoBusy() || a.bodeOwns()) return false;
     a.startAuto(Board::milliseconds());
     return a.autoBusy();
@@ -63,14 +65,14 @@ bool InstrumentBackend::autoScale() {
 // done are DataAccess's.
 bool InstrumentBackend::forceTrigger() {
     auto &a = application_;
-    if (a.data_.measurementMode() != MeasurementMode::Oscilloscope || a.autoBusy() || a.bodeOwns()) return false;
+    if (!a.data_.scopeEnabled() || a.autoBusy() || a.bodeOwns()) return false;
     demand(); // The forced record is read next (Root HIL 2026-11-13: Normal TFOR lost it to the next capture).
     return a.data_.forceScope();
 }
 uint32_t InstrumentBackend::frameSequence() const {
     const auto &a = application_;
     const auto &d = a.data_;
-    if (d.measurementMode() != MeasurementMode::Oscilloscope || d.zeroBusy() || a.bodeOwns()) return 0;
+    if (!d.scopeEnabled() || d.zeroBusy() || a.bodeOwns()) return 0;
     demand(); // ACQ:FRAME?: the host polls for the record it will read.
     if (!decodedRecords()) return d.scopeFrameSequence();
     // The decoder on (plan §5.3): the record record() serves: the decoded one kept for hosts, else the
@@ -355,7 +357,7 @@ bool InstrumentBackend::counter(unsigned channel,scope::CounterReading &reading)
 bool InstrumentBackend::shortWindowCounter() const { return application_.prefs_.scope.measurements.shortWindowCounter; }
 scope::CaptureProgress InstrumentBackend::captureProgress() const {
     const auto &data=application_.data_;
-    return data.measurementMode()==MeasurementMode::Oscilloscope && !data.zeroBusy() ? data.scopeProgress() : scope::CaptureProgress{};
+    return data.scopeEnabled() && !data.zeroBusy() ? data.scopeProgress() : scope::CaptureProgress{};
 }
 bool InstrumentBackend::performance(PerformanceSnapshot &p) const {
     auto &a = application_;
