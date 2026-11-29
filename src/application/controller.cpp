@@ -1,3 +1,4 @@
+#include "openosc/ui/external_fonts/external_fonts.hpp"
 #include "openosc/application/boot_timing.hpp"
 #include <utility>
 #include <initializer_list>
@@ -50,6 +51,7 @@ void ApplicationController::serviceMcuTemperature(uint32_t now) {
     else if (preferences_.repaired() && preferences_.restored()) view_.notify(Tooltip::Critical, tr(TextId::MsgBadSettingsArchivedBackupCopyRestored), Board::milliseconds());
     else if (preferences_.repaired()) view_.notify(Tooltip::Critical, tr(TextId::MsgBadSettingsArchivedDefaultsWritten), Board::milliseconds());
     else if (preferences_.restored()) view_.notify(Tooltip::Critical, tr(TextId::MsgSettingsRestoredFromABackupCopy), Board::milliseconds());
+    else if (fontsNotice_) view_.notify(Tooltip::Critical, tr(TextId::MsgLanguageFontsMissing), Board::milliseconds());
     else if (const char *theme = ThemeNotice::text(themes_)) view_.notify(Tooltip::Critical, theme, Board::milliseconds());
     else if (themes_.error()) view_.notify(Tooltip::Critical, themes_.error(), Board::milliseconds());
     else if (data_.zeroFile().error()) view_.notify(Tooltip::Critical, data_.zeroFile().error(),Board::milliseconds());
@@ -164,6 +166,7 @@ void ApplicationController::serviceMcuTemperature(uint32_t now) {
         probe.poll();
 #endif
         serviceRecovery(now);
+        serviceFonts(now);
         if (uiReady_) {
             view_.usbConnected(usb.connected());
             view_.uptime(data_.nowUs());
@@ -281,11 +284,40 @@ void ApplicationController::applyPreferences() {
     battery_.trim(prefs_.batteryGainPermille, prefs_.batteryOffsetMv);
     view_.tooltips(prefs_.tooltipsHidden); // Boot and Reload settings JSON (GitHub #108).
     view_.menuContrast(prefs_.menuContrast); // GitHub #44: the menus drawn from now on.
-    i18n::select(prefs_.language); // Boot and Reload settings JSON: their buildView() draws in it.
+    // Boot and Reload settings JSON: their buildView() draws in it. A language whose fonts are missing
+    // gives way to English (the notice tells why); Settings > Language offers it again.
+    if (!selectLanguage(prefs_.language)) {
+        prefs_.language = i18n::language();
+        if (uiReady_) view_.notify(Tooltip::Critical, tr(TextId::MsgLanguageFontsMissing), Board::milliseconds());
+        else fontsNotice_ = true; // The boot's: bootNotice() shows it on the built view.
+    }
     view_.channelView(plot::ChannelView{prefs_.swapChannels != 0}); // Swap CH1/CH2: the Scope view only.
     dimmed_=false;
     applyBrightness();
     dataRefresh_=true;
+}
+bool ApplicationController::selectLanguage(uint8_t language) {
+    if (!fonts::ExternalFonts::needs(language)) { // English: its cache's GUI heap back, the verified map kept.
+        fonts::ExternalFonts::release();
+        return i18n::select(language);
+    }
+    // Another language's cache shape (ExternalFonts): taken again by the first glyph drawn in this one.
+    if (fonts::ExternalFonts::activate(fs_)) {
+        if (language != i18n::language()) fonts::ExternalFonts::release();
+        return i18n::select(language);
+    }
+    if (fonts::ExternalFonts::needs(i18n::language())) i18n::select(i18n::English);
+    return false;
+}
+void ApplicationController::serviceFonts(uint32_t now) {
+    if (!fonts::ExternalFonts::service(now) || !fonts::ExternalFonts::needs(i18n::language())) return;
+    i18n::select(i18n::English);
+    prefs_.language = i18n::English;
+    fonts::ExternalFonts::release();
+    if (!uiReady_) return;
+    buildView();
+    if (state_.settingsOpen) showSettings();
+    view_.notify(Tooltip::Critical, tr(TextId::MsgLanguageFontsMissing), now);
 }
 void ApplicationController::powerOff(uint32_t now) {
     if (powerFired_) return; // Once a hold: a refusal is not repeated every pass.

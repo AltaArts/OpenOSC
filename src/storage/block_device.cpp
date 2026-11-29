@@ -73,8 +73,12 @@ bool BlockDevice::valid(uint32_t lba, uint32_t count, MediaOwner requester) cons
 }
 bool BlockDevice::read(uint32_t lba, uint32_t count, uint8_t* data, MediaOwner requester) {
     if (!valid(lba, count, requester) || (!data && count)) return false;
-    if (!count) return true;
-    const uint32_t address = lba * sectorSize_, bytes = count * sectorSize_;
+    return !count || readBytes(lba * sectorSize_, count * sectorSize_, data, requester);
+}
+bool BlockDevice::readBytes(uint32_t address, uint32_t bytes, uint8_t* data, MediaOwner requester) {
+    const uint64_t capacity = uint64_t(sectorCount()) * sectorSize_;
+    if (requester != owner_ || (!data && bytes) || address > capacity || bytes > capacity - address) return false;
+    if (!bytes) return true;
     if (!nor_.read(address, data, bytes)) return false;
     if (cacheValid_ && dirty_ && address < cached_ + 4096 && cached_ < address + bytes) { // Newer than the NOR.
         const uint32_t from = address > cached_ ? address : cached_, to = address + bytes < cached_ + 4096 ? address + bytes : cached_ + 4096;

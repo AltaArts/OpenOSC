@@ -46,6 +46,8 @@ const char* ImageValidator::message(ImageError error) {
     case ImageError::HeaderCrc: return "IMAGE HEADER CRC FAILED";
     case ImageError::Vectors: return "INVALID STACK OR RESET VECTOR";
     case ImageError::Marker: return "BIN HAS NO BOARD MARKER";
+    case ImageError::Format: return "PACKAGE NEEDS A NEWER RECOVERY";
+    case ImageError::Resource: return "PACKAGE RESOURCE IS INVALID";
     }
     return "IMAGE ERROR";
 }

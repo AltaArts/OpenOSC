@@ -2560,6 +2560,7 @@
         "generator_fault_limit": {
             "full": "Generador inactivo: frecuencia sobre el límite del DAC con este reloj",
             "short": "Generador inactivo: frec. > límite DAC"
-        }
+        },
+        "msg_language_fonts_missing": "No se encontraron las fuentes del idioma; instale el firmware .OSC en Recovery"
     }
 }

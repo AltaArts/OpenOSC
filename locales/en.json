@@ -1926,6 +1926,10 @@
         "cal_cannot_preserve_invalid_zero_json": "Cannot preserve invalid zero JSON",
         "generator_fault_underrun": "Generator stopped: DAC underrun",
         "generator_fault_transfer": "Generator stopped: DMA transfer error",
-        "generator_fault_limit": "Generator off: frequency above this clock's DAC limit"
+        "generator_fault_limit": "Generator off: frequency above this clock's DAC limit",
+        "msg_language_fonts_missing": {
+            "full": "Language fonts not found; install the firmware .OSC in Recovery",
+            "note": "The font pack (/openosc/FONTS) of this firmware is missing or damaged: Chinese, Russian and Spanish stay unavailable until Recovery installs the firmware .OSC again"
+        }
     }
 }

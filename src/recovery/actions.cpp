@@ -31,7 +31,8 @@ void RecoveryController::filesKey(uint32_t key) {
 void RecoveryController::drawConfirm() {
     switch (action_) {
     case Action::Update:
-        views_.confirm("INSTALL FIRMWARE?", catalog_.name(file_), yes_, &update_.image(), update_.rawBinary()); break;
+        views_.confirm("INSTALL FIRMWARE?", catalog_.name(file_), yes_, &update_.image(), update_.rawBinary(),
+                       PackageValidator::find(update_.package(), ResourceKind::Fonts) != nullptr); break;
     case Action::Backup:
         views_.confirm(overwrite_ ? "REPLACE EXISTING FACTORY BACKUP?" : "CREATE FACTORY BACKUP?",
                        storage::Layout::FactoryBackup, yes_); break;
@@ -59,6 +60,8 @@ void RecoveryController::perform() {
     Watchdog::expect(LongOperationMs);
     if (action_ == Action::Update) {
         screen_.clear();
+        // Fonts are published on the volume: only while Recovery, not the USB host, owns it.
+        if (disk_.owner() != MediaOwner::Local) { message("UPDATE FAILED", "USB HOST STILL OWNS THE DISK"); return; }
         if (!update_.install(imagePath_)) { message("UPDATE FAILED", update_.error()); return; }
         // START APPLICATION offered at once, on its own check of the installed image, CONFIRM preselected.
         if (!update_.installed(true)) { message("CANNOT START APPLICATION", update_.error()); return; }

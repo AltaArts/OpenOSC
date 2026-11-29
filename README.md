@@ -339,6 +339,12 @@ Captured on a ZT703S running OpenOSC. The Bode screens replay a recorded twin-T 
 - LVGL-based user interface in English, Simplified Chinese, Russian and Spanish. Choose it in
   **Settings → Language**; it applies at once and is saved with the settings. Recovery stays in
   English. [Translating OpenOSC](docs/TRANSLATING.md)
+- English is built into the firmware, together with each language's own name in
+  **Settings → Language**. The other glyphs of Simplified Chinese, Russian and Spanish (Cyrillic,
+  accented letters, ideographs) form a font pack in the firmware `.OSC`. Recovery installs it to
+  `/openosc/FONTS/LNG-XXXXXXXX.FNT` on the storage drive. If one of these languages is selected and the
+  pack is unavailable, the firmware uses English and shows a notice. Reinstalling the firmware `.OSC`
+  in Recovery restores the pack.
 - The Settings header shows the time since the firmware started (hours, minutes and seconds)
 - Rearrangeable screens: on the oscilloscope, choose the order of the waveform, the measurements
   and the soft-keys (**Analyze → Layout**); on the multimeter, the order of the reading, the
@@ -370,6 +376,7 @@ Captured on a ZT703S running OpenOSC. The Bode screens replay a recorded twin-T 
 
 - Shows the device storage as a USB drive and installs firmware from `/openosc/UPDATE/`
 - Accepts `.OSC` packages and raw `.bin` images; verifies the board model and CRC before erasing
+- Copies the font pack of an `.OSC` to the storage drive and checks it before the firmware is erased
 - Shows the factory calibration data and its format (long or compact) and can save a copy of the
   factory Flash block
 - Checks and repairs the FAT file system, and can format the storage drive
@@ -472,6 +479,26 @@ reconnects when you return to the Recovery menu.
 Recovery checks the board model, CRC and vector table of the image before erasing anything.
 An image for another model is rejected. Later updates of the main firmware use step 2 only.
 
+The `.OSC` file also carries the font pack of Chinese, Russian and Spanish. Recovery checks both parts, copies the pack to
+`/openosc/FONTS/` and verifies it there before erasing the firmware. After a successful install,
+Recovery removes the previous firmware's pack. The copy needs about 220 KiB of free space on the
+drive. If that space is split into many small pieces, Recovery stops with
+**DISK TOO FRAGMENTED FOR FONTS** before erasing. Delete files from the drive and try again.
+If an update stops, start it again. Recovery reuses a verified copy.
+
+> **One-time Recovery update.** An `.OSC` with the font pack of Chinese, Russian and Spanish needs
+> the Recovery of the same release. A Recovery built before package format 2 rejects it with
+> **INVALID OPENOSC IMAGE HEADER**. A Recovery that installs the earlier Chinese-only font pack does
+> not read this pack and rejects it with **FONT PACK IS INVALID**. Both leave the installed firmware
+> as it is. Install the Recovery `.ZTK` of the same release once, as in
+> [step 1](#step-1-install-the-recovery-bootloader-standard-update), then install the firmware
+> `.OSC` in step 2. This Recovery also installs older `.OSC` files, including those with the
+> Chinese-only pack, and raw `.bin` images.
+
+After **FORMAT EXTERNAL DISK** in Recovery (or formatting the drive on a computer), the font pack
+is gone with the other files. The firmware starts in English and shows a notice when Chinese, Russian
+or Spanish was selected. Install the firmware `.OSC` again in Recovery to restore the pack.
+
 ### Going back to the stock firmware
 
 You can return to the stock firmware at any time. OpenOSC only replaces the application area. The
@@ -518,7 +545,13 @@ STM32 output files:
 | ZT706S | `.pio/build/zt706s_recovery/OpenOSC-Recovery-ZT706S.ZTK` | `.pio/build/zt706s_firmware/OpenOSC-Firmware-ZT706S.OSC` |
 
 Each build folder also contains `firmware.bin`. For the firmware environments, this `.bin`
-has a board marker and Recovery accepts it as well.
+has a board marker and Recovery accepts it as well. After a `.bin` install, Chinese, Russian and Spanish
+use the matching font pack already on the drive.
+
+The firmware build keeps the metrics of the localized fonts (`src/ui/fonts/`) and the bitmaps English
+needs in the firmware and takes the other bitmaps into the font pack of the `.OSC`
+([`scripts/font_pack.py`](scripts/font_pack.py)).
+The host tests draw the checked-in fonts as they are.
 To build one device only, run, for example, `pio run -e recovery -e firmware` for ZT703S.
 
 The firmware version is taken from [`VERSION`](VERSION).

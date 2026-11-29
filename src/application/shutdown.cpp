@@ -1,3 +1,4 @@
+#include "openosc/ui/external_fonts/external_fonts.hpp"
 #include "openosc/application/controller.hpp"
 #include "openosc/i18n/text.hpp"
 #include "openosc/application/decode_csv_file.hpp"
@@ -66,7 +67,12 @@ public:
         cancelCsvFiles(); // Already ended in prepare(): idempotent.
     }
     // Finished steps, failed or not (each may end after a NOR timeout): watchdog progress.
-    bool unmount() override { const bool done = a_.fs_.unmount(); Watchdog::progress(); return done; }
+    bool unmount() override {
+        fonts::ExternalFonts::suspend(); // The font pack is read past FatFs: not after the volume goes.
+        const bool done = a_.fs_.unmount();
+        Watchdog::progress();
+        return done;
+    }
     bool restoreAddressing() override { const bool done = a_.nor_.restoreLegacyAddressing(); Watchdog::progress(); return done; }
     void notice(const char *text) override { a_.shutdownNotice(text, Board::milliseconds()); }
     void finish(ShutdownAction action) override {
@@ -86,7 +92,11 @@ private:
 class ApplicationController::RefusedRestartSteps final : public RefusedRestart::Steps {
 public:
     explicit RefusedRestartSteps(ApplicationController &a) : a_(a) {}
-    bool mount() override { return a_.fs_.mountPrepared(); }
+    bool mount() override {
+        const bool mounted = a_.fs_.mountPrepared();
+        if (mounted && fonts::ExternalFonts::needs(i18n::language())) fonts::ExternalFonts::activate(a_.fs_);
+        return mounted;
+    }
     bool guardedRuns() override { return ClockControl::activeMode() == OverclockedRunMode; }
     bool arm() override { const bool armed = a_.guard_ && a_.guard_->arm(); Watchdog::progress(); return armed; }
     bool retimeSafe() override {

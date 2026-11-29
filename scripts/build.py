@@ -49,6 +49,16 @@ env.BuildSources(env.subst("$BUILD_DIR/vendor/fatfs"), str(root / "vendor/fatfs"
 
 if image_kind == "application":
     import cmsis_dsp  # noqa: E402
+    import font_pack  # noqa: E402
+    # The localized faces: their metrics and English's bitmaps into this build, the others into the
+    # package's font pack.
+    fonts = generated / "fonts"
+    try:
+        font_pack.generate(fonts)
+    except (OSError, font_pack.PackError) as error:
+        sys.exit(f"Font pack: {error}")
+    env.Append(CPPPATH=[str(fonts), str(root / "vendor/lvgl")]) # lvgl.h for these files as for the project's.
+    env.BuildSources(env.subst("$BUILD_DIR/generated_fonts"), str(fonts), src_filter=["+<*.c>"])
     env.Append(CPPPATH=[str(cmsis_dsp.INCLUDE)], CPPDEFINES=cmsis_dsp.DEFINES)
     dsp_root = root / "vendor/cmsis_dsp/Source"
     env.BuildSources(env.subst("$BUILD_DIR/vendor/cmsis_dsp"), str(dsp_root),
@@ -72,8 +82,11 @@ if image_kind == "application":
         output = image.with_name(module.image_name(board))
         marked = module.add_trailer(image.read_bytes(), board)
         image.write_bytes(marked)
-        output.write_bytes(module.package(marked, version, board))
-        print(f"Packaged {output.name}: {output.stat().st_size} bytes, version {version}")
+        pack = (fonts / "font_pack.bin").read_bytes() # The pack this image was compiled against.
+        output.write_bytes(module.bundle(module.package(marked, version, board),
+                                         [(module.RESOURCE_FONTS, pack)], board))
+        print(f"Packaged {output.name}: {output.stat().st_size} bytes, version {version}, "
+              f"font pack {font_pack.file_name(pack)}")
 
     env.AddPostAction("$BUILD_DIR/${PROGNAME}.bin", package_application)
 elif image_kind == "recovery":

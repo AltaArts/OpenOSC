@@ -1,6 +1,8 @@
 #include "openosc/companion/file_storage.hpp"
 #if defined(__arm__)
 #include "openosc/storage/open_readers.hpp"
+#include "openosc/storage/font_pack_file.hpp"
+#include "openosc/ui/external_fonts/external_fonts.hpp"
 #include "lvgl.h"
 #include <algorithm>
 #include <cstring>
@@ -207,6 +209,8 @@ FileStorage::Status FileStorage::perform(Operation op, const uint8_t *data, unsi
         if (size || openDirectory_ || download_ || upload_) return Status::Invalid;
         if (!mayModify_ || storage::openReaders) return Status::Busy;
         if (op == Operation::MakeDirectory) return status(f_mkdir(path_[0]));
+        // The font pack in use is read past FatFs: its file stays where it is (Recovery replaces it).
+        if (fonts::ExternalFonts::ready() && FontPackFile::guards(path_[0])) return Status::Denied;
         if (op == Operation::Remove) return status(f_unlink(path_[0]));
         return pathSize_[1] && validPath(path_[1], false) ? status(f_rename(path_[0], path_[1])) : Status::Invalid;
     default: return Status::Invalid;

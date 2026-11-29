@@ -17,7 +17,7 @@ public:
     RecoveryController(Display& screen, NorFlash& nor, Filesystem& fs,
                        UsbMassStorage& usb, UpdateOperation& update, FatCheckOperation& fatCheck, BlockDevice& disk, bool storageReady)
         : screen_(screen), views_(screen), nor_(nor), fs_(fs), usb_(usb),
-          update_(update), fatCheck_(fatCheck), formatter_(disk,fs),backup_(screen, fs), storageReady_(storageReady) {}
+          update_(update), fatCheck_(fatCheck), disk_(disk), formatter_(disk,fs),backup_(screen, fs), storageReady_(storageReady) {}
     [[noreturn]] void run();
     void reportFatRepairFailure() { repairFailed_ = true; } // Shown instead of the main menu once.
 private:
@@ -45,6 +45,7 @@ private:
     UsbMassStorage& usb_;
     UpdateOperation& update_;
     FatCheckOperation& fatCheck_;
+    BlockDevice& disk_;
     fat::Formatter formatter_;
     FactoryBackup backup_;
     ImageCatalog catalog_;

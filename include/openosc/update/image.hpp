@@ -33,7 +33,7 @@ struct ImageTrailer {
 static_assert(sizeof(ImageTrailer) == 28);
 
 enum class ImageError {
-    None, Header, Board, Range, HeaderCrc, Vectors, Marker
+    None, Header, Board, Range, HeaderCrc, Vectors, Marker, Format, Resource
 };
 class ImageValidator {
 public:

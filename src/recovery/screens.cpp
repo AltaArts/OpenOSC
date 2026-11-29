@@ -39,14 +39,15 @@ void RecoveryScreens::files(const ImageCatalog& catalog, unsigned selected) {
     screen_.present();
 }
 void RecoveryScreens::confirm(const char* title, const char* detail, bool yes,
-                              const ImageHeader* image, bool rawBinary) {
+                              const ImageHeader* image, bool rawBinary, bool fonts) {
     frame(title, "F2=CANCEL  F3=CONFIRM  MENU=OK");
     screen_.text(8, 40, detail);
     if (image) {
         screen_.text(8, 64, "VERSION:"); screen_.text(62, 64, image->version);
         screen_.text(8, 82, "BYTES:"); screen_.number(50, 82, image->payloadBytes);
         screen_.text(8, 98, "CRC32:"); screen_.number(50, 98, image->payloadCrc, 8, 16);
-        screen_.text(8, 116, rawBinary ? "RAW BIN: BOARD MARKER OK" : "APPLICATION WILL BE REPLACED.",
+        screen_.text(8, 116, rawBinary ? "RAW BIN: BOARD MARKER OK"
+                             : fonts ? "APPLICATION AND LANGUAGE FONTS WILL BE REPLACED." : "APPLICATION WILL BE REPLACED.",
                      rawBinary ? Display::Green : Display::White);
     }
     screen_.rectangle(yes ? 168 : 16, 130, 136, 28, Display::Selected);

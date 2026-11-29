@@ -9,6 +9,8 @@ public:
     explicit BlockDevice(NorFlash& nor) : nor_(nor) {}
     bool initialize();
     bool read(uint32_t lba, uint32_t count, uint8_t* data, MediaOwner requester);
+    // Any bytes of the medium, as read() gives their sectors (the owner's rule, the newest cached block).
+    bool readBytes(uint32_t address, uint32_t bytes, uint8_t* data, MediaOwner requester);
     bool write(uint32_t lba, uint32_t count, const uint8_t* data, MediaOwner requester);
     bool sync(); // The cached block written, then the NOR idle.
     bool flush(); // The cached block written; no NOR access when nothing is cached.

@@ -11,8 +11,9 @@ public:
     void menu(unsigned selected, uint32_t jedec, uint32_t bytes, const char* status);
     void files(const ImageCatalog& catalog, unsigned selected);
     void calibration(unsigned channel, bool hex);
+    // `fonts`: the package also brings a font pack (package format 2).
     void confirm(const char* title, const char* detail, bool yes,
-                 const ImageHeader* image = nullptr, bool rawBinary = false);
+                 const ImageHeader* image = nullptr, bool rawBinary = false, bool fonts = false);
     void message(const char* title, const char* detail);
     void disconnect(bool yes);
     void backupResult(uint32_t crc);

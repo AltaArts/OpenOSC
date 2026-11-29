@@ -1487,6 +1487,7 @@
         "cal_cannot_preserve_invalid_zero_json": "无法归档无效的零点 JSON",
         "generator_fault_underrun": "信号源已停止：DAC 欠载",
         "generator_fault_transfer": "信号源已停止：DMA 传输错误",
-        "generator_fault_limit": "信号源已关闭：频率超出当前时钟的 DAC 上限"
+        "generator_fault_limit": "信号源已关闭：频率超出当前时钟的 DAC 上限",
+        "msg_language_fonts_missing": "语言字体文件不可用；请在 Recovery 中更新固件 .OSC"
     }
 }

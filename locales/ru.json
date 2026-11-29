@@ -1697,6 +1697,7 @@
         "cal_cannot_preserve_invalid_zero_json": "Не удалось сохранить в архив неверный JSON нуля",
         "generator_fault_underrun": "Генератор остановлен: опустошение ЦАП",
         "generator_fault_transfer": "Генератор остановлен: ошибка передачи DMA",
-        "generator_fault_limit": "Генератор выключен: частота выше предела ЦАП для этого такта"
+        "generator_fault_limit": "Генератор выключен: частота выше предела ЦАП для этого такта",
+        "msg_language_fonts_missing": "Шрифты языка не найдены; установите прошивку .OSC в Recovery"
     }
 }

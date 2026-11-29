@@ -1,4 +1,5 @@
 #include "openosc/update/update_operation.hpp"
+#include "openosc/update/resource_installer.hpp"
 #include "openosc/update/internal_flash.hpp"
 #include "openosc/update/crc32.hpp"
 #include "openosc/platform/board.hpp"
@@ -25,6 +26,7 @@ private:
 bool UpdateOperation::install(const char* path) {
     if (!inspected_) return fail("INSPECT IMAGE BEFORE INSTALLING");
     const ImageHeader approved = image_;
+    const PackageHeader approvedPackage = package_;
     const uint32_t approvedOffset = payloadOffset_;
     inspected_ = false;
     fileKind_ = ImageFile::kind(path);
@@ -32,8 +34,13 @@ bool UpdateOperation::install(const char* path) {
     if (f_open(&file, path, FA_READ) != FR_OK) return fail("CANNOT OPEN IMAGE FILE");
     FileGuard fileGuard(file);
     if (!validateFile(file)) return false;
-    if (approvedOffset != payloadOffset_ || std::memcmp(&approved, &image_, sizeof image_))
+    if (approvedOffset != payloadOffset_ || std::memcmp(&approved, &image_, sizeof image_)
+        || std::memcmp(&approvedPackage, &package_, sizeof package_))
         return fail("IMAGE CHANGED. SELECT IT AGAIN.");
+    // Resources first: a failure here leaves the installed application as it was.
+    ResourceInstaller resources(screen_, buffer_, sizeof buffer_);
+    for (unsigned i = 0; i < package_.resourceCount; ++i)
+        if (!resources.publish(file, package_.resources[i])) return fail(resources.error());
     if (f_lseek(&file, payloadOffset_) != FR_OK) return fail("CANNOT SEEK IMAGE FILE");
     InternalFlash flash;
     FlashGuard flashGuard(flash);
@@ -71,6 +78,8 @@ bool UpdateOperation::install(const char* path) {
         || !flash.program(layout::ApplicationBase, header, 16)) return fail(flash.error());
     if (std::memcmp(header, reinterpret_cast<const void*>(layout::ApplicationBase), sizeof image_))
         return fail("IMAGE HEADER READBACK FAILED");
+    if (PackageValidator::find(package_, ResourceKind::Fonts))
+        resources.prune(); // The replaced application's pack is no longer needed.
     screen_.progress("UPDATE VERIFIED", image_.payloadBytes, image_.payloadBytes);
     error_ = nullptr;
     return true;

@@ -16,6 +16,7 @@ public:
         return ok && prepareDirectories();
     }
     bool mounted() const { return mounted_; }
+    BlockDevice& device() { return disk_; } // Its sectors under the volume (FileExtents).
     uint32_t freeBytes() const { return freeBytes_; }
     FRESULT result() const { return result_; }
     bool refreshFree();

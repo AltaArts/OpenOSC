@@ -91,8 +91,9 @@ interfaces or fixed-width listings:
    network access once (the sources are pinned by URL and SHA-256 and cached in `build/fonts/`),
    Python `fontTools`, and Node.js for `lv_font_conv`. Scripts beyond Latin, Cyrillic and CJK need a
    source font with those glyphs in `config/fonts.json`.
-5. Build both models and check the flash use (`pio run`). The firmware stores every language, and the
-   CJK fonts are the largest part.
+5. Build both models and check the flash use (`pio run`). The firmware stores every language's texts.
+   The glyph bitmaps a language adds beyond English go to the font pack of the `.OSC` (see
+   [Fonts](#fonts)), so they count against the storage drive.
 
 ## Checks
 
@@ -142,3 +143,12 @@ Each face keeps the line height and baseline of its ASCII set, so English layout
 fonts are 4 bits per pixel. `cjk_24` is RLE-compressed (`LV_USE_FONT_COMPRESSED`). The 12 and 14 px
 subsets stay uncompressed because every menu draws them. The font licenses (SIL Open Font License 1.1)
 are next to the fonts in `src/ui/fonts/`.
+
+The firmware build splits the localized faces (`ui_*`, `mono_*` and `cjk_*`) with
+`scripts/font_pack.py`. The firmware keeps every glyph's metrics, the character maps and line metrics,
+and the bitmaps of ASCII, the default symbols, every character of the English texts and of each
+language's own name, so English and **Settings → Language** never depend on the pack. The other
+bitmaps, unchanged, form the font pack of the `.OSC` file. Recovery publishes it as
+`/openosc/FONTS/LNG-XXXXXXXX.FNT`, named by its CRC-32, and the firmware uses the pack it was built with.
+A refresh reads those glyphs through a small cache. A language whose texts use any of them (now
+Chinese, Russian and Spanish) needs the pack; while it is unavailable, the firmware uses English. The host tests (`pio test -e native_ui`) exercise the checked-in fonts and the glyph cache.

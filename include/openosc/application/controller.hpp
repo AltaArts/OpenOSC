@@ -231,6 +231,11 @@ private:
     void changed(uint32_t now);
     void store(uint32_t now);
     void applyPreferences();
+    // The language in force, through the font pack a language may need (ExternalFonts). False when
+    // that pack is not usable: the language stays as it was, or English when it needs the pack too.
+    bool selectLanguage(uint8_t language);
+    void serviceFonts(uint32_t now); // A pack that stopped reading: English, and the notice.
+    bool fontsNotice_ = false; // The boot's language needed a pack it did not find.
     PreferencesResult applyDataPreferences();
     void bootNotice(const PreferencesResult &applied); // run(): the first notice on the built view.
     // Boot only, after applyDataPreferences: Startup output Restore last (GeneratorStartup). True: started.
