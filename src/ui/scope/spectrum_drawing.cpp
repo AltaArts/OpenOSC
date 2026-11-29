@@ -18,26 +18,25 @@ void Painter::spectrum() {
     constexpr const char *windows[]={"Rect","Hann","Hamming","Blackman"};
     char label[64],value[32];
     std::snprintf(label,sizeof label,"FFT CH%u %s %s N%u",palette_.view.number(options.channel),DisplayScale::coupling(model_.metadata().channels[options.channel]),windows[unsigned(options.window)],result.count);
-    // The top line: 0 Hz left, the header centred, the span's end right; the trace's lower edge stays clear.
     char low[24],high[24];
     Format::quantity(model_.spectrumFrequency(0),"Hz",low,sizeof low);
     Format::quantity(model_.spectrumFrequency(1000),"Hz",high,sizeof high);
     const int lw=ui::Elements::textWidth(low)+2,hw=ui::Elements::textWidth(high)+2,w=ui::Elements::textWidth(label)+2;
-    const bool row=lw+w+hw+16<=width;
-    text(label,row ? std::clamp((width-w)/2,lw+8,width-hw-8-w) : 4,2,color,w,true);
-    text(low,4,row ? 2 : 17,palette_.readout,lw,true);
-    text(high,width-hw-2,row ? 2 : 17,palette_.readout,hw,true);
-    // Scale ends as bare numbers, see-through.
-    const int scaleY=row ? 17 : 32;
-    if (options.scale==scope::SpectrumScale::Dbfs) text("0",width-12,scaleY,palette_.readout,12,false);
-    else {
+    const bool dbfs=options.scale==scope::SpectrumScale::Dbfs;
+    if (!dbfs) {
         const auto &channel=model_.metadata().channels[options.channel];
         const double factor=channel.calibrated ? channel.voltsPerCode*channel.probeNumerator/channel.probeDenominator : 1;
         Format::quantity(result.maximum/.85*factor,channel.calibrated ? "Vpk" : "cnt",value,sizeof value,3);
-        const int vw=ui::Elements::textWidth(value)+2;
-        text(value,width-vw-2,scaleY,palette_.readout,vw,false);
     }
-    if (options.scale==scope::SpectrumScale::Dbfs) text("-80",width-24,height-28,palette_.readout,24,false);
+    // The top line: 0 Hz left, the header centred, the span's end right; the trace's lower edge stays clear.
+    spectrumLabels_=SpectrumLabels::of(width,height,w,lw,hw,dbfs,dbfs ? 0 : ui::Elements::textWidth(value)+2);
+    const auto &l=spectrumLabels_;
+    text(label,l.caption.x,l.caption.y,color,w,true);
+    text(low,l.low.x,l.low.y,palette_.readout,lw,true);
+    text(high,l.high.x,l.high.y,palette_.readout,hw,true);
+    // Scale ends as bare numbers, see-through; the level cursors' tags keep clear of them (cursors()).
+    text(dbfs ? "0" : value,l.top.x,l.top.y,palette_.readout,l.top.width,false);
+    if (dbfs) text("-80",l.bottom.x,l.bottom.y,palette_.readout,l.bottom.width,false);
     if (model_.options().mode==Mode::Spectrum && (model_.options().cursors.time || model_.options().cursors.voltage)) cursors();
 }
 } // namespace openosc::plot

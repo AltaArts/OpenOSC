@@ -47,8 +47,14 @@ void Painter::cursors() {
     if (c.voltage && (readout.codesValid || readout.decibelsValid)) {
         const auto color = palette_.channel(spectrum ? model_.options().spectrum.channel : c.channel);
         const int a = cursorPixel(c.yA, h), b = cursorPixel(c.yB, h);
-        cursorLine(CursorLine::LevelA, "a", 0, a, w, a, w - 14, std::min(a + 1, h - 14), color);
-        cursorLine(CursorLine::LevelB, "b", 0, b, w, b, w - 14, std::min(b + 1, h - 14), color);
+        // FFT: the tags keep clear of the top line, the see-through scale ends and each other. The
+        // box covers the active tag (textWidth + 4) and the plain letter drawn 2 pixels in.
+        const int ya = std::min(a + 1, h - 14), yb = std::min(b + 1, h - 14);
+        const int width = std::max(ui::Elements::textWidth("a"), ui::Elements::textWidth("b")) + 4;
+        const auto tags = spectrum ? spectrumLabels_.levels(w - 14, ya, yb, width)
+                                   : SpectrumLabels::Pair{{w - 14, ya}, {w - 14, yb}};
+        cursorLine(CursorLine::LevelA, "a", 0, a, w, a, tags.a.x, tags.a.y, color);
+        cursorLine(CursorLine::LevelB, "b", 0, b, w, b, tags.b.x, tags.b.y, color);
         Format::quantity(readout.decibelsValid ? readout.deltaDecibels : readout.voltsValid ? readout.deltaVolts : readout.deltaCodes,
                          readout.decibelsValid ? "dB" : readout.voltsValid ? "V" : "cnt", values[0], sizeof values[0]);
         std::snprintf(textBuffer, sizeof textBuffer, "%s %s", readout.decibelsValid ? "dL" : readout.voltsValid ? "dV" : "dC", values[0]);

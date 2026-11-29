@@ -4,6 +4,7 @@
 #include "openosc/ui/scope/channel_view.hpp"
 #include "openosc/ui/scope/plot_frame.hpp"
 #include "openosc/ui/scope/record_gaps.hpp"
+#include "openosc/ui/scope/spectrum_labels.hpp"
 #include "openosc/settings/color_value.hpp"
 
 namespace openosc::plot {
@@ -77,6 +78,7 @@ private:
     bool inlineScales_;
     TriggerMark trigger_;
     int counterHeight_;
+    SpectrumLabels spectrumLabels_{}; // The FFT view's labels, set by spectrum() before its cursors().
 };
 class Path {
 public:
