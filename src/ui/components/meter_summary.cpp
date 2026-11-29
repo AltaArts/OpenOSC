@@ -204,8 +204,7 @@ void MeterSummary::update(const dmm::Result &result, const dmm::Statistics *stat
                                          : result.range == dmm::RangeMode::Manual ? TextId::RangeManual : TextId::RangeUnknown));
     if (changed) flowMeta();
     Elements::textColor(range_, accent);
-    // Statistics shown (On, not Trend): the names stay, and an empty period (after a reset, an
-    // overload or no reading, or of another quantity) shows "--" as the factory's placeholders.
+    // The names stay while statistics are shown. An empty period or one for another quantity shows "--".
     const bool shown = statistics != nullptr;
     const auto view = shown ? dmm::StatisticsView::of(*statistics, result.primary.quantity, offset) : dmm::StatisticsView{};
     char texts[Columns][sizeof(Statistic::number) + sizeof(Statistic::unit)] = {};

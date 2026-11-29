@@ -17,7 +17,7 @@ enum class MeterRole : uint8_t {
     Range,                            // Range / REL reference.
     Secondary,                        // The secondary reading (Hz beside V AC, ...).
     Mode,                             // AUTO / MANUAL.
-    Details,                          // The info line: jacks, RMS, MEAN.
+    Details,                          // The info line: jacks, RMS.
     Bar,                              // The bargraph's lit segments and the trend's line.
     CardActive, CardInactive,         // The F1..F4 cards' function signs: the decoded one, the others.
     CardText,                         // The cards' text (F1..F4, the unit on the selected one).

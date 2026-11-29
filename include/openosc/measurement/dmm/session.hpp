@@ -11,9 +11,9 @@
 
 namespace openosc::dmm {
 enum class Function : unsigned; // function.hpp
-// Running statistics of the factory firmware: min, max and sum/count over every valid reading
-// since the last reset, no time window and no cap (the trend's 260 slots are separate). Values
-// are SI, so a range change alone keeps them. docs/DMM_STATISTICS.md has the reset matrix.
+// Running statistics over valid readings since the last reset. Values are SI, so a range change
+// keeps the period. Overload and other readings without a number pause it (GitHub #218).
+// The trend's 260 slots are separate.
 // Each value also keeps the quantum it is known to (GitHub #168: DisplayPrefix::exponent of the
 // readings' Resolution): MIN and MAX their own reading's, AVG the coarsest of the period's (Unknown
 // when any reading had none), so the screen never shows them finer than the readings across a range
@@ -177,8 +177,6 @@ public:
     void reselect();
     Function awaited() const; // The selection's target while awaited, else Unknown.
     bool awaitingFunction() const { return awaiting_; }
-    // The factory's no-reading placeholder: "--." in the first three characters.
-    static bool placeholder(const Result &result) { return !std::strncmp(result.mainText, "--.", 3); }
 
 private:
     void resetTemperatureReading(uint64_t nowUs);

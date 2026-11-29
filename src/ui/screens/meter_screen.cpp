@@ -239,17 +239,15 @@ void MeterScreen::update(const dmm::Result &result, bool held, DataStatus status
     const double reference = relative ? context.relative->reference().si : 0;
     const auto *statistics = context.statistics;
     // The digits and their unit (MeterText::shown: a resistance or capacitance in the prefix of its
-    // magnitude, GitHub #168), the same for the digital and analog faces, a held reading, REL and MEAN.
+    // magnitude, GitHub #168), the same for the digital and analog faces, a held reading and REL. The
+    // Statistics display shows the reading too (or its state, or HOLD): AVG is on the bar (GitHub #218).
     char text[128];
     const char *shownUnit = nullptr;
     if (!MeterText::shown(result, text, sizeof text, shownUnit)) std::snprintf(text, sizeof text, "----.--");
-    const bool mean = context.display == 1 && statistics && statistics->count() &&
-                      statistics->quantity() == result.primary.quantity;
-    if ((relative || mean) && result.primary.valid()) {
-        const double measured = (mean ? statistics->average() : result.primary.si) - reference;
-        // The prefixed form at the reading's quantum, MEAN at the coarsest of its period's (Statistics).
-        auto prefix = dmm::DisplayPrefix::of(result);
-        if (mean && statistics->averageExponent() != dmm::DisplayPrefix::Unknown) prefix = prefix.at(statistics->averageExponent());
+    if (relative && result.primary.valid()) {
+        const double measured = result.primary.si - reference;
+        // The prefixed form at the reading's quantum.
+        const auto prefix = dmm::DisplayPrefix::of(result);
         const char *prefixed = nullptr;
         if (prefix.format(measured, text, sizeof text, prefixed)) shownUnit = MeterText::unit(prefixed);
         else {
@@ -258,7 +256,7 @@ void MeterScreen::update(const dmm::Result &result, bool held, DataStatus status
             std::snprintf(text, sizeof text, "--");
             const unsigned decimals = dmm::Resolution::decimals(result);
             const double value = result.primary.quantity == Quantity::Temperature
-                ? dmm::TypeK::display(measured, result.unit, relative || result.peerRelative) : measured / factor;
+                ? dmm::TypeK::display(measured, result.unit, true) : measured / factor;
             if (!Decimal::fixed(value, decimals, text, sizeof text)) Decimal::number(value, text, sizeof text, 6);
             shownUnit = MeterText::unit(result.unit);
         }
@@ -268,7 +266,7 @@ void MeterScreen::update(const dmm::Result &result, bool held, DataStatus status
     elements.text(ElementId::Unit, state == DataStatus::Overload ? "" : shownUnit);
     const auto function = context.selecting != dmm::Function::Unknown ? context.selecting : dmm::Functions::identify(result);
     const char *terminals = dmm::Terminals::forFunction(function);
-    // The function as its sign; the row says only what the sign cannot: MEAN, RMS, the jacks.
+    // The function as its sign; the row says only what the sign cannot: RMS, the jacks.
     host_.functionIcon().show(function, result.kind == dmm::Kind::DiodeWithBeeper, look_.color(MeterRole::Function));
     reading(text, state);
     // AC V.F.C. (the ZT706S's third F1 position) is V AC with its mark, as on the factory screen:
@@ -276,7 +274,7 @@ void MeterScreen::update(const dmm::Result &result, bool held, DataStatus status
     // slot holds the AC frequency), and on the F1 card's value line.
     const bool vfc = dmm::Functions::vfc(result);
     char details[64];
-    if (!analog_) std::snprintf(details, sizeof details, "%s%s%s%s", vfc ? "VFC  " : "", mean ? "MEAN  " : "", result.trueRms ? "RMS  " : "", terminals);
+    if (!analog_) std::snprintf(details, sizeof details, "%s%s%s", vfc ? "VFC  " : "", result.trueRms ? "RMS  " : "", terminals);
     else { // The meta row is the range's, its mode's and the AC frequency's; RMS and the jacks are the dial's marking.
         char marking[32];
         std::snprintf(marking, sizeof marking, "%s%s%s", vfc ? "VFC " : "", result.trueRms ? "RMS " : "", terminals);

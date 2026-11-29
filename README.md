@@ -254,9 +254,12 @@ Captured on a ZT703S running OpenOSC. The Bode screens replay a recorded twin-T 
 - Auto and manual ranges (the AUTO/RANGE key works as in the stock firmware) and REL
 - HOLD modes (**MENU → Measurement → Hold**): Manual, Delayed (after a countdown), Stable (waits
   for a stable reading) and Auto (holds every new stable reading)
-- Statistics, trend chart and CSV logging
-- Resistance and capacitance use Ω, kΩ, MΩ and pF, nF, µF on the display, including for REL,
-  MEAN and MIN/MAX/AVG. The displayed precision follows the meter resolution. For example,
+- Statistics, trend chart and CSV logging. MIN, MAX and AVG stay visible during OL. Accumulation
+  resumes with the next valid reading in the same measurement context, including after an AUTO
+  range change. A function change, REL and **Reset statistics** start a new period.
+  **MENU → Display → Statistics** shows the current reading in large digits with MIN/MAX/AVG below it.
+- Resistance and capacitance use Ω, kΩ, MΩ and pF, nF, µF on the display, including for REL
+  and MIN/MAX/AVG. The displayed precision follows the meter resolution. For example,
   0.6700 MΩ appears as 670.0 kΩ, 0.090 nF as 90 pF, and 22.00 mF as 22000 µF. **Range** shows
   the meter's range limit in its own unit, so a 90 pF reading on the 9.999 nF range shows
   `Range 9.999 nF` with the reading in pF.

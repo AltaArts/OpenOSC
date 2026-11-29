@@ -147,10 +147,9 @@ bool Session::accept(const uint8_t *packet, size_t bytes, uint64_t timestampUs, 
     contextPeerRelative_ = candidate.peerRelative; contextKnown_ = true;
     // After a selection, the first reading of the selected function (or the selector's deadline) seeds.
     if (awaiting_ && settles) awaiting_ = false;
-    // "--." (the factory's placeholder) and overload restart the running statistics; the trend only
-    // skips them. Other readings without a number (NoReading, Unsupported) neither count nor reset.
-    if (placeholder(candidate) || candidate.primary.status == DataStatus::Overload) { stats_.reset(); return true; }
-    if (awaiting_ || !candidate.primary.valid()) return true; // Unparsed or non-finite: neither counted nor a reset.
+    // Skip OL and other invalid readings, including the "--." placeholder. The next valid reading
+    // in the same measurement context continues the statistics and trend (GitHub #218).
+    if (awaiting_ || !candidate.primary.valid()) return true;
     if (trendQuantity_ != candidate.primary.quantity) { history_.reset(); trendQuantity_ = candidate.primary.quantity; }
     if (stats_.push(candidate.primary, DisplayPrefix::exponent(Resolution::of(candidate).quantum())))
         history_.push(candidate.primary.si);
