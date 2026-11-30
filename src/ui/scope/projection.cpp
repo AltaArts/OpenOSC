@@ -126,14 +126,13 @@ bool Model::projectTime(const scope::FrameView &frame, bool fresh, uint32_t now,
             // The inputs share a capture word. Keep the same corrected points and ordered extrema
             // as the point path, without checking each lane's compatibility and layout per point.
             auto reader = frame.pairCursor(first);
-            for (uint32_t i = first; i < last; ++i) {
-                int16_t firstCode, secondCode;
-                if (!reader.next(firstCode, secondCode)) return false;
-                const int32_t a = firstCode * 256, b = secondCode * 256;
-                if (showFirst) bucket[0].push(a);
-                if (showSecond) bucket[1].push(b);
-                bucket[math].push(source.combine(a, b));
-            }
+            const uint32_t n = last - first;
+            if (reader.run(n, [&](int16_t firstCode, int16_t secondCode) __attribute__((always_inline)) {
+                    const int32_t a = firstCode * 256, b = secondCode * 256;
+                    if (showFirst) bucket[0].push(a);
+                    if (showSecond) bucket[1].push(b);
+                    bucket[math].push(source.combine(a, b));
+                }) != n) return false;
             statistics_.sourceReads += 2 * (last - first);
         } else for (uint32_t i = first; i < last; ++i) {
             int32_t values[3];

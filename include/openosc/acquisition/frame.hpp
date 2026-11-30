@@ -313,7 +313,39 @@ public:
     // The next point's two codes (false once the record ends): the same word, bus correction and
     // order as column() and as each channel's Cursor (the decoder's CANH - CANL).
     bool next(int16_t &ch1, int16_t &ch2);
+    // The next n points in order, f(ch1, ch2) for each (fewer once the record ends; returns how many):
+    // the codes, bus correction and order of n calls of next(), the layout resolved once for the run.
+    template <class F> __attribute__((always_inline)) uint32_t run(uint32_t n, F &&f) {
+        if (n > remaining_) n = remaining_;
+        if (frame_.split_.historyWords) { // Each word through the split mapping, as next() reads it.
+            int16_t ch1 = 0, ch2 = 0;
+            for (uint32_t k = 0; k < n; ++k) { next(ch1, ch2); f(ch1, ch2); }
+            return n;
+        }
+        const uint16_t *const *banks = frame_.banks_;
+        if (frame_.metadata_.layout == Layout::FourBanks)
+            loop(n, f, [banks](uint32_t p) __attribute__((always_inline)) { return banks[p & 3][p >> 2]; });
+        else
+            loop(n, f, [bank = banks[0]](uint32_t p) __attribute__((always_inline)) { return bank[p]; });
+        return n;
+    }
 private:
+    template <class F, class Read> __attribute__((always_inline)) void loop(uint32_t n, F &f, Read read) {
+        const uint32_t ring = frame_.metadata_.ring;
+        uint32_t index = index_, logical = logical_, position = position_; // Registers for the run.
+        for (uint32_t k = 0; k < n; ++k) {
+            const uint16_t word = read(position);
+            if (__builtin_expect(AdcBusGlitch::suspectWord(word), 0)) {
+                const uint32_t c = corrected(word, index);
+                f(int16_t(c), int16_t(int32_t(c) >> 16));
+            } else
+                f(int16_t(int8_t(word)), int16_t(int8_t(word >> 8)));
+            ++index;
+            if (++logical == 0 || ++position == ring) position = 0;
+        }
+        index_ = index; logical_ = logical; position_ = position;
+        remaining_ -= n;
+    }
     template <class Read> uint32_t reduce(uint32_t n, ColumnStats (&out)[2], Read read);
     uint32_t corrected(uint16_t word, uint32_t index) const; // A suspect point's codes, packed.
     const FrameView &frame_;

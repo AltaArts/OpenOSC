@@ -1,6 +1,5 @@
 #pragma once
 #include "openosc/ui/scope/model.hpp"
-#include <algorithm>
 
 namespace openosc::plot {
 class Source {
@@ -11,10 +10,11 @@ public:
     bool enabled(unsigned channel) const { return channel < 3 && enabled_[channel]; }
     double mathDivisionQ8(int divisions) const;
     static constexpr int32_t MathLimitQ8 = (1 << 30) - 1;
-    // Both inputs are signed ADC codes in Q8, including any per-sample correction.
-    int32_t combine(int32_t first, int32_t second) const {
-        const int64_t scaled = int64_t(second - zero2Q8_) * ratioQ24_ / 16777216;
-        return int32_t(std::clamp<int64_t>(first - zero1Q8_ + scaled, -MathLimitQ8, MathLimitQ8));
+    // Both inputs are signed ADC codes in Q8, including any per-sample correction. Inline in the
+    // projection's sample loop, with the limits compared directly (no call, no operands in memory).
+    __attribute__((always_inline)) int32_t combine(int32_t first, int32_t second) const {
+        const int64_t value = first - zero1Q8_ + int64_t(second - zero2Q8_) * ratioQ24_ / 16777216;
+        return int32_t(value < -MathLimitQ8 ? -MathLimitQ8 : value > MathLimitQ8 ? MathLimitQ8 : value);
     }
 
 private:
