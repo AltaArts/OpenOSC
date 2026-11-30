@@ -67,14 +67,14 @@ void ApplicationController::meterKeys(uint32_t keys, uint32_t now) {
         group = meter.latest().currentInput ? dmm::CommandGroup::Milliamps : dmm::CommandGroup::Millivolts;
     // With Remember function on, entering another key's group returns to the function last used there (GitHub #228).
     if (prefs_.meterRememberFunction && current != F::Unknown && dmm::Functions::group(current) != group) {
-        // The group key alone selects each group's first function, as it does with the option off.
+        // Confirm the switch even when returning to the first function. A raw group key only
+        // confirms transmission, and a later packet can still report the previous group.
         static constexpr F first[] = {F::VoltageDc, F::Resistance, F::CurrentDc, F::MillivoltsDc, F::MilliampsDc};
         const F last = meterGroupLast_[unsigned(group)];
-        if (last != F::Unknown && last != first[unsigned(group)] && (last != F::Temperature || prefs_.meter.temperature.configured())) {
-            if (!meterCommand(data_.selectDmmFunction(last)))
-                view_.notify(Tooltip::Unavailable, tr(TextId::MsgMeasurementCommandBusy), now);
-            return;
-        }
+        const bool usable = last != F::Unknown && (last != F::Temperature || prefs_.meter.temperature.configured());
+        if (!meterCommand(data_.selectDmmFunction(usable ? last : first[unsigned(group)])))
+            view_.notify(Tooltip::Unavailable, tr(TextId::MsgMeasurementCommandBusy), now);
+        return;
     }
     if ((keys & Keypad::F4) && meter.latest().sequence && !meter.latest().currentInput) {
         const bool needsJunction = current == F::MillivoltsAc && !prefs_.meter.temperature.configured();
