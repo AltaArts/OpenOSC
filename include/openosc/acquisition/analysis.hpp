@@ -11,7 +11,15 @@ enum class Edge : uint8_t { Rising, Falling };
 // low level, Rising; negative: at the high level, Falling), triggered where it returns. Transition:
 // a rise (Rising) from the low level to the high one or a fall (Falling) from the high to the low,
 // whose time meets the condition, triggered where it crosses the second level.
-enum class TriggerType : uint8_t { Edge, Width, Runt, Transition };
+// The Video trigger (GitHub #82) watches the composite sync pulses of videoStandard. `edge` is their
+// polarity and `level` the sync slice. It triggers at the trailing edge of the videoEvent's pulse,
+// where the pulse's width is known, as Pulse width does.
+enum class TriggerType : uint8_t { Edge, Width, Runt, Transition, Video };
+enum class VideoStandard : uint8_t { Pal, Ntsc }; // PAL and SECAM share 625 lines, 50 fields/s.
+// Field 1 is the vertical interval whose first broad pulse starts a whole number of lines after the
+// last line sync, and field 2 the one half a line later. Line is videoLine of the frame (PAL 1-625,
+// NTSC 1-525).
+enum class VideoEvent : uint8_t { AnyField, Field1, Field2, AnyLine, Line };
 // The time condition of a qualified trigger: Any (none), Less: t < maximumNs, Greater: t > minimumNs,
 // Inside: minimumNs < t < maximumNs, Outside: t < minimumNs or t > maximumNs.
 enum class TriggerCondition : uint8_t { Any, Less, Greater, Inside, Outside };
@@ -19,6 +27,7 @@ struct TriggerSettings {
     Channel channel = Channel::Ch1;
     Edge edge = Edge::Rising;
     TriggerMode mode = TriggerMode::Auto;
+    VideoStandard videoStandard = VideoStandard::Pal; // The video fields sit in padding, so TriggerSettings keeps its size.
     int16_t level = 0;
     uint16_t position=250; // Requested pre-trigger fraction, in thousandths of the record.
     // Noise reject: an edge counts only if, since the signal was last past the level, it went
@@ -32,9 +41,28 @@ struct TriggerSettings {
     // between `level` and `level2` in either order. Times in nanoseconds, MinimumNs..MaximumNs.
     TriggerType type = TriggerType::Edge;
     TriggerCondition condition = TriggerCondition::Greater;
+    VideoEvent videoEvent = VideoEvent::AnyField;
     int16_t level2 = -20;
+    uint16_t videoLine = 1;
     uint32_t minimumNs = 1000, maximumNs = 10000;
+    static unsigned videoLines(VideoStandard s) { return s == VideoStandard::Ntsc ? 525 : 625; }
     static constexpr uint32_t MinimumNs = 1, MaximumNs = 1000000000;
+    // The lowest rate at which the Video trigger tells its pulses apart: a width measured in whole points
+    // is within one period of the true one, and with the standards' tolerances (equalizing up to 2.45 us,
+    // line sync 4.5-4.9 us, broad from 26.9 us) the classes then stay inside their bounds. Below it no
+    // video event triggers.
+    static constexpr uint32_t MinimumVideoRate = 1000000;
+    // Timed searches cover a complete recurrence, plus the sync history needed to qualify it.
+    constexpr uint32_t videoSearchMs() const {
+        if (type != TriggerType::Video) return 0;
+        switch (videoEvent) {
+        case VideoEvent::AnyField: return 22; // PAL fields recur every 20 ms.
+        case VideoEvent::Field1: case VideoEvent::Field2: return 42; // A PAL frame plus parity context.
+        case VideoEvent::Line: return 64; // A PAL frame plus up to a field of line-number history.
+        case VideoEvent::AnyLine: return 0; // A single line pulse can qualify around a comparator event.
+        }
+        return 0;
+    }
     bool valid() const;
     bool qualified() const { return type != TriggerType::Edge; }
     bool twoLevels() const { return type == TriggerType::Runt || type == TriggerType::Transition; }
@@ -48,7 +76,7 @@ struct TriggerSettings {
     // ring before it holds the candidate's start (TriggerQualifier qualifies it at the freeze).
     int16_t comparatorLevel() const { return comparatorUsesLevel2() ? level2 : level; }
     Edge comparatorEdge() const {
-        if (type != TriggerType::Width && type != TriggerType::Runt) return edge;
+        if (type != TriggerType::Width && type != TriggerType::Runt && type != TriggerType::Video) return edge;
         return edge == Edge::Rising ? Edge::Falling : Edge::Rising;
     }
     bool comparatorUsesLevel2() const;
@@ -59,7 +87,8 @@ struct TriggerSettings {
     // The same search: every field a found index depends on (not the mode's or pretrigger's use of it).
     bool sameSearch(const TriggerSettings &o) const {
         return channel == o.channel && edge == o.edge && level == o.level && reject == o.reject && type == o.type &&
-               condition == o.condition && level2 == o.level2 && minimumNs == o.minimumNs && maximumNs == o.maximumNs;
+               condition == o.condition && level2 == o.level2 && minimumNs == o.minimumNs && maximumNs == o.maximumNs &&
+               videoStandard == o.videoStandard && videoEvent == o.videoEvent && videoLine == o.videoLine;
     }
     bool operator==(const TriggerSettings &o) const { return sameSearch(o) && mode == o.mode && position == o.position; }
     bool operator!=(const TriggerSettings &o) const { return !(*this == o); }

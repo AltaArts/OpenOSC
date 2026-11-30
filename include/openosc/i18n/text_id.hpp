@@ -4,7 +4,7 @@
 #include <cstdint>
 
 namespace openosc::i18n {
-inline constexpr unsigned TextCount = 1452;
+inline constexpr unsigned TextCount = 1462;
 enum class TextId : uint16_t {
     AcquisitionTitle,
     AdcCodes, // {value}
@@ -1419,6 +1419,16 @@ enum class TextId : uint16_t {
     TriggerTransition,
     TriggerType,
     TriggerUpperLimit,
+    TriggerVideo,
+    TriggerVideoAnyField,
+    TriggerVideoAnyLine,
+    TriggerVideoEvent,
+    TriggerVideoField1,
+    TriggerVideoField2,
+    TriggerVideoLine,
+    TriggerVideoNtsc,
+    TriggerVideoPal,
+    TriggerVideoStandard,
     Unknown,
     UnsavedDiscarded, // {result}
     Uptime, // {time}
@@ -1506,8 +1516,8 @@ inline constexpr uint8_t ArgumentCounts[TextCount] = {
     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 1, 0, 2, 2, 2, 2, 0, 0, 0, 0, 0,
     0, 1, 1, 0, 1, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 1, 0, 0, 0, 0, 3, 3, 0, 1, 1, 0, 0, 0, 1, 2, 2, 2, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 1, 0, 0, 0, 0, 3, 3, 0, 1, 1, 0,
+    0, 0, 1, 2, 2, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2,
 };
 constexpr unsigned argumentCount(TextId id) { return id < TextId::Count ? ArgumentCounts[unsigned(id)] : 0; }
 inline constexpr unsigned GeneratedLanguageCount = 4;

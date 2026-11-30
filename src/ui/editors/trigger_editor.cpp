@@ -26,7 +26,10 @@ bool TriggerEditor::midpoint(const scope::FrameView &frame, scope::Channel chann
 unsigned TriggerEditor::rows(Field (&out)[Fields]) const {
     unsigned n = 0;
     for (const Field f : {Type, Source, Slope, Level}) out[n++] = f;
-    if (settings_.qualified()) {
+    if (settings_.type == TriggerType::Video) {
+        out[n++] = Standard; out[n++] = Event;
+        if (settings_.videoEvent == scope::VideoEvent::Line) out[n++] = VideoLine;
+    } else if (settings_.qualified()) {
         if (settings_.twoLevels()) out[n++] = Level2;
         out[n++] = Condition;
         const auto c = settings_.condition;
@@ -54,7 +57,7 @@ int16_t &TriggerEditor::levelField(Field f) { return primary(f) ? settings_.leve
 int16_t TriggerEditor::levelValue(Field f) const { return primary(f) ? settings_.level : settings_.level2; }
 PropertyKind TriggerEditor::kind(unsigned row) const {
     switch (field(row)) {
-    case Level: case Level2: case Pretrigger: case Lower: case Upper: return PropertyKind::Number;
+    case Level: case Level2: case Pretrigger: case Lower: case Upper: case VideoLine: return PropertyKind::Number;
     case Center: case Midpoint: return PropertyKind::Action;
     case Reject: return PropertyKind::Toggle;
     default: return PropertyKind::Choice;
@@ -63,7 +66,8 @@ PropertyKind TriggerEditor::kind(unsigned row) const {
 TextId TriggerEditor::label(unsigned row) const {
     static constexpr TextId names[] = {TextId::TriggerType, TextId::TriggerSource, TextId::TriggerEdge, TextId::Level, TextId::Mode,
                                        TextId::TriggerPretrigger, TextId::TriggerCenter, TextId::TriggerNoiseReject, TextId::AnalyzeTriggerMidpoint,
-                                       TextId::TriggerLowLevel, TextId::TriggerTime, TextId::TriggerLowerLimit, TextId::TriggerUpperLimit};
+                                       TextId::TriggerLowLevel, TextId::TriggerTime, TextId::TriggerLowerLimit, TextId::TriggerUpperLimit,
+                                       TextId::TriggerVideoStandard, TextId::TriggerVideoEvent, TextId::TriggerVideoLine};
     const Field f = field(row);
     if (f == Slope && settings_.qualified()) return settings_.type == TriggerType::Transition ? TextId::TriggerSlope : TextId::TriggerPolarity;
     if (f == Level && settings_.twoLevels()) return TextId::TriggerHighLevel;
@@ -82,7 +86,9 @@ unsigned TriggerEditor::options(unsigned row) const {
     switch (field(row)) {
     case Source: case Slope: case Reject: return 2;
     case Mode: return 3;
-    case Type: return 4;
+    case Type: return 5;
+    case Standard: return 2;
+    case Event: return 5;
     case Condition: return settings_.type == TriggerType::Runt ? 5 : 4; // Any: a runt of any width.
     default: return 0;
     }
@@ -94,6 +100,8 @@ unsigned TriggerEditor::option(unsigned row) const {
     case Mode: return unsigned(settings_.mode);
     case Reject: return unsigned(settings_.reject);
     case Type: return unsigned(settings_.type);
+    case Standard: return unsigned(settings_.videoStandard);
+    case Event: return unsigned(settings_.videoEvent);
     case Condition: {
         const unsigned c = unsigned(settings_.condition);
         return (c + 4) % 5; // Any is displayed when sent over SCPI, and selectable for Runt.
@@ -103,7 +111,10 @@ unsigned TriggerEditor::option(unsigned row) const {
 }
 void TriggerEditor::optionName(unsigned row, unsigned index, char *output, size_t capacity) const {
     static constexpr TextId modes[] = {TextId::Auto, TextId::TriggerNormal, TextId::TriggerSingle};
-    static constexpr TextId types[] = {TextId::TriggerEdge, TextId::TriggerPulseWidth, TextId::TriggerRunt, TextId::TriggerTransition};
+    static constexpr TextId types[] = {TextId::TriggerEdge, TextId::TriggerPulseWidth, TextId::TriggerRunt, TextId::TriggerTransition,
+                                       TextId::TriggerVideo};
+    static constexpr TextId events[] = {TextId::TriggerVideoAnyField, TextId::TriggerVideoField1, TextId::TriggerVideoField2,
+                                        TextId::TriggerVideoAnyLine, TextId::TriggerVideoLine};
     static constexpr TextId conditions[] = {TextId::TriggerLessThan, TextId::TriggerMoreThan, TextId::TriggerBetween, TextId::TriggerOutside,
                                             TextId::TriggerAny};
     const Field f = field(row);
@@ -113,7 +124,9 @@ void TriggerEditor::optionName(unsigned row, unsigned index, char *output, size_
                                                      : settings_.type == TriggerType::Transition ? (positive ? TextId::TriggerRise : TextId::TriggerFall)
                                                      : positive ? TextId::TriggerPositive : TextId::TriggerNegative);
     else if (f == Mode && index < 3) i18n::copy(output, capacity, modes[index]);
-    else if (f == Type && index < 4) i18n::copy(output, capacity, types[index]);
+    else if (f == Type && index < 5) i18n::copy(output, capacity, types[index]);
+    else if (f == Standard) i18n::copy(output, capacity, index ? TextId::TriggerVideoNtsc : TextId::TriggerVideoPal);
+    else if (f == Event && index < 5) i18n::copy(output, capacity, events[index]);
     else if (f == Condition && index < 5) i18n::copy(output, capacity, conditions[index]);
     else PropertyList::optionName(row, index, output, capacity); // Noise reject: Off/On.
 }
@@ -134,6 +147,7 @@ void TriggerEditor::value(unsigned row, char *output, size_t capacity) const {
         const uint32_t ns = f == Lower ? settings_.minimumNs : settings_.maximumNs;
         if (!plot::Format::quantity(ns * 1e-9, "s", output, capacity, 3)) std::snprintf(output, capacity, "%lu ns", (unsigned long)ns);
     } else if (f == Pretrigger) std::snprintf(output,capacity,"%u.%u%%",settings_.position/10,settings_.position%10);
+    else if (f == VideoLine) std::snprintf(output, capacity, "%u", unsigned(settings_.videoLine));
     else PropertyList::value(row, output, capacity);
 }
 int32_t TriggerEditor::number(unsigned row) const {
@@ -142,6 +156,7 @@ int32_t TriggerEditor::number(unsigned row) const {
     case Pretrigger: return settings_.position;
     case Lower: return int32_t(settings_.minimumNs);
     case Upper: return int32_t(settings_.maximumNs);
+    case VideoLine: return settings_.videoLine;
     default: return 0;
     }
 }
@@ -151,6 +166,9 @@ void TriggerEditor::setNumber(unsigned row, int32_t value) {
     case Pretrigger: settings_.position = uint16_t(value); break;
     case Lower: settings_.minimumNs = uint32_t(value); break;
     case Upper: settings_.maximumNs = uint32_t(value); break;
+    case VideoLine:
+        settings_.videoLine = uint16_t(std::clamp<int32_t>(value, 1, int32_t(scope::TriggerSettings::videoLines(settings_.videoStandard))));
+        break;
     default: break;
     }
 }
@@ -190,7 +208,7 @@ void TriggerEditor::adjust(unsigned row, int direction) {
     }
     case Mode: settings_.mode = scope::TriggerMode((unsigned(settings_.mode) + 3 + step) % 3); break;
     case Type:
-        settings_.type = TriggerType((unsigned(settings_.type) + 4 + step) % 4);
+        settings_.type = TriggerType((unsigned(settings_.type) + 5 + step) % 5);
         if (settings_.type != TriggerType::Runt && settings_.condition == TriggerCondition::Any)
             settings_.condition = TriggerCondition::Greater; // Any is a runt's only.
         break;
@@ -210,6 +228,16 @@ void TriggerEditor::adjust(unsigned row, int direction) {
         break;
     }
     case Pretrigger: settings_.position=std::clamp<int>(int(settings_.position)+(direction>0 ? 25 : -25),0,1000); break;
+    case Standard:
+        settings_.videoStandard = scope::VideoStandard(unsigned(settings_.videoStandard) ^ 1);
+        settings_.videoLine = uint16_t(std::min<unsigned>(settings_.videoLine, scope::TriggerSettings::videoLines(settings_.videoStandard)));
+        break;
+    case Event: settings_.videoEvent = scope::VideoEvent((unsigned(settings_.videoEvent) + 5 + step) % 5); break;
+    case VideoLine: {
+        const int lines = int(scope::TriggerSettings::videoLines(settings_.videoStandard));
+        settings_.videoLine = uint16_t(std::clamp(int(settings_.videoLine) + direction, 1, lines));
+        break;
+    }
     case Reject: settings_.reject = !settings_.reject; break;
     default: break;
     }

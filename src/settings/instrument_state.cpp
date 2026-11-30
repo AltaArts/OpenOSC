@@ -8,14 +8,18 @@ ScopeRequest InstrumentState::scope(const Preferences &p) {
     request.recordPoints = p.scope.recordPoints;
     request.rollAuto=p.scope.rollAuto;
     request.longerRecord = p.scope.longerRecord;
-    request.trigger = {scope::Channel(p.scope.triggerSource), scope::Edge(p.scope.triggerEdge),
-                       scope::TriggerMode(p.scope.triggerMode), int16_t(p.scope.triggerLevel)};
+    request.trigger = {};
+    request.trigger.channel = scope::Channel(p.scope.triggerSource); request.trigger.edge = scope::Edge(p.scope.triggerEdge);
+    request.trigger.mode = scope::TriggerMode(p.scope.triggerMode); request.trigger.level = int16_t(p.scope.triggerLevel);
     request.trigger.position=p.scope.triggerPosition;
     request.trigger.reject=p.scope.triggerReject!=0;
     request.trigger.type = scope::TriggerType(p.scope.triggerType);
     request.trigger.condition = scope::TriggerCondition(p.scope.triggerCondition);
     request.trigger.level2 = int16_t(p.scope.triggerLevel2);
     request.trigger.minimumNs = p.scope.triggerMinimumNs; request.trigger.maximumNs = p.scope.triggerMaximumNs;
+    request.trigger.videoStandard = scope::VideoStandard(p.scope.triggerVideoStandard());
+    request.trigger.videoEvent = scope::VideoEvent(p.scope.triggerVideoEvent());
+    request.trigger.videoLine = p.scope.triggerVideoLine;
     for (unsigned c = 0; c < 2; ++c) {
         scope::AnalogFrontend::rangeForMillivolts(p.millivolts[c], request.frontend.range[c]);
         request.frontend.enabled[c] = p.scope.enabled[c];
@@ -38,6 +42,8 @@ void InstrumentState::capture(const ScopeRequest &r, Preferences &p) {
     p.scope.triggerType = unsigned(r.trigger.type); p.scope.triggerCondition = unsigned(r.trigger.condition);
     p.scope.triggerLevel2 = r.trigger.level2;
     p.scope.triggerMinimumNs = r.trigger.minimumNs; p.scope.triggerMaximumNs = r.trigger.maximumNs;
+    p.scope.triggerVideoMode(uint8_t(r.trigger.videoStandard), uint8_t(r.trigger.videoEvent));
+    p.scope.triggerVideoLine = r.trigger.videoLine;
     for (unsigned c = 0; c < 2; ++c) {
         p.millivolts[c] = scope::AnalogFrontend::millivoltsForRange(r.frontend.range[c]);
         p.scope.enabled[c] = r.frontend.enabled[c]; p.scope.coupling[c] = unsigned(r.frontend.coupling[c]);

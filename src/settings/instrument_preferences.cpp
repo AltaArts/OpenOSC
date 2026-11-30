@@ -7,7 +7,8 @@ namespace openosc {
 bool ScopePreferences::valid() const {
     if (!scope::RecordBudget::valid(recordPoints) || (!enabled[0] && !enabled[1]) ||
         triggerSource > 1 || triggerEdge > 1 || triggerMode > 2 || triggerPosition>1000 || triggerReject>1 ||
-        triggerType > 3 || triggerCondition > 4 ||
+        triggerType > 4 || triggerCondition > 4 || triggerVideo > 15 || triggerVideoEvent() > 4 || triggerVideoLine < 1 ||
+        triggerVideoLine > scope::TriggerSettings::videoLines(scope::VideoStandard(triggerVideoStandard())) ||
         triggerMinimumNs < scope::TriggerSettings::MinimumNs || triggerMinimumNs > scope::TriggerSettings::MaximumNs ||
         triggerMaximumNs < scope::TriggerSettings::MinimumNs || triggerMaximumNs > scope::TriggerSettings::MaximumNs ||
         !measurements.valid() ||
