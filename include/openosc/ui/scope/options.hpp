@@ -118,6 +118,7 @@ struct Options {
     CounterOptions counter;
     MathView mathView;
     bool usesSquareGrid() const { return squareGrid && mode != Mode::Spectrum; }
+    bool showsSpectrum() const { return mode == Mode::Spectrum || mode == Mode::SpectrumOverlay; }
     bool showsMath() const { return math != Math::Off && (mode == Mode::Time || mode == Mode::SpectrumOverlay); }
     // A density plane's history (GitHub #85): the persistence's, or DensityHistoryMs with none.
     static constexpr uint16_t DensityHistoryMs = 1000;

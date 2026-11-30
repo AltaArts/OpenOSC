@@ -1,9 +1,13 @@
 #include "openosc/ui/waveform.hpp"
 #include "openosc/ui/components/elements.hpp"
 #include "src/core/lv_obj_event_private.h" // lv_cover_check_info_t: LVGL's cover-check protocol.
+#include <algorithm>
 #include <cstring>
 
 namespace openosc {
+namespace {
+constexpr int NotePadding = 2, NotePlotRight = 30;
+}
 lv_obj_t *WaveformWidget::create(lv_obj_t *parent) {
     held_ = false;
     fadeAt_ = frozenAt_ = 0;
@@ -17,11 +21,13 @@ lv_obj_t *WaveformWidget::create(lv_obj_t *parent) {
     lv_obj_add_event_cb(object_, cover, LV_EVENT_COVER_CHECK, this);
     lv_obj_add_event_cb(object_, geometry, LV_EVENT_SIZE_CHANGED, this);
     lv_obj_add_event_cb(object_, geometry, LV_EVENT_DELETE, this);
-    note_ = lv_label_create(object_); noteLow_ = false;
+    note_ = lv_label_create(object_);
     lv_obj_remove_style_all(note_);
     lv_obj_set_style_text_font(note_, ui::Elements::font(12), 0);
     lv_obj_set_style_bg_opa(note_, LV_OPA_70, 0);
-    lv_obj_set_style_pad_hor(note_, 2, 0);
+    lv_obj_set_style_pad_hor(note_, NotePadding, 0);
+    lv_obj_set_height(note_, lv_font_get_line_height(ui::Elements::font(12)));
+    lv_label_set_long_mode(note_, LV_LABEL_LONG_MODE_DOTS);
     lv_obj_set_hidden(note_, true);
     counter_ = lv_label_create(object_);
     lv_obj_remove_style_all(counter_);
@@ -55,10 +61,11 @@ void WaveformWidget::roles(uint32_t trigger, uint32_t tagText, uint32_t readout)
     if (object_) lv_obj_invalidate(object_);
 }
 bool WaveformWidget::configure(const plot::Options &options) {
-    const bool changeGrid = options.usesSquareGrid() != model_.options().usesSquareGrid();
+    const bool geometryChanged = options.usesSquareGrid() != model_.options().usesSquareGrid() ||
+                                 options.showsSpectrum() != model_.options().showsSpectrum();
     if (!model_.configure(options))
         return false;
-    if (changeGrid) placeLabels();
+    if (geometryChanged) placeLabels();
     if (object_)
         lv_obj_invalidate(object_);
     return true;
@@ -114,21 +121,30 @@ void WaveformWidget::frontChannel(unsigned channel) {
     if (object_) lv_obj_invalidate(object_);
 }
 // A label over the plot on the plot's background; empty hides it.
-static void overlayLabel(lv_obj_t *label, const char *text, uint32_t color, uint32_t background) {
-    if (!label) return;
-    if (std::strcmp(lv_label_get_text(label), text)) lv_label_set_text(label, text);
+static bool overlayLabel(lv_obj_t *label, const char *text, uint32_t color, uint32_t background) {
+    const bool changed = std::strcmp(lv_label_get_text(label), text) != 0;
+    if (changed) lv_label_set_text(label, text);
     ui::Elements::textColor(label, color);
     if (!lv_color_eq(lv_obj_get_style_bg_color(label, LV_PART_MAIN), lv_color_hex(background)))
         lv_obj_set_style_bg_color(label, lv_color_hex(background), 0);
     lv_obj_set_hidden(label, !*text);
+    return changed;
 }
 void WaveformWidget::note(const char *text, uint32_t color) {
-    const bool low = options().mode == plot::Mode::SpectrumOverlay;
-    if (note_ && low != noteLow_) {
-        noteLow_ = low;
-        placeLabels();
+    if (note_ && overlayLabel(note_, text, color, palette_.background)) sizeNote();
+}
+int WaveformWidget::noteRoom() const {
+    if (options().showsSpectrum()) {
+        const int width = object_ ? plot::PlotFrame::plotWidth(lv_obj_get_width(object_)) : plot::PlotFrame::PlotWidth;
+        return std::max(0, width - 2 * NotePadding);
     }
-    overlayLabel(note_, text, color, palette_.background);
+    const auto area = plotArea();
+    const int width = object_ ? lv_area_get_width(&area) : plot::PlotFrame::PlotWidth;
+    return std::max(0, width - plot::PlotFrame::Right - NotePlotRight - plot::PlotFrame::Left - 2 * NotePadding);
+}
+void WaveformWidget::sizeNote() {
+    const int width = std::min(ui::Elements::textWidth(lv_label_get_text(note_)), noteRoom()) + 2 * NotePadding;
+    if (lv_obj_get_style_width(note_, LV_PART_MAIN) != width) lv_obj_set_width(note_, width);
 }
 void WaveformWidget::counter(const char *text, uint32_t color) {
     if (!counter_) return;
@@ -143,7 +159,8 @@ void WaveformWidget::setFrame(const scope::FrameView &frame) {
     lv_obj_update_layout(object_);
     const auto before = model_.statistics().projections;
     const bool dirty = model_.needsFrame();
-    model_.project(frame, plot::PlotFrame::plotWidth(lv_obj_get_width(object_)), plot::PlotFrame::plotHeight(lv_obj_get_height(object_)),
+    model_.project(frame, plot::PlotFrame::plotWidth(lv_obj_get_width(object_)),
+                   plot::PlotFrame::plotHeight(lv_obj_get_height(object_), options().showsSpectrum()),
                    held_ ? frozenAt_ : lv_tick_get(), held_ ? nullptr : cache_);
     if (dirty || model_.needsFrame() || before != model_.statistics().projections)
         lv_obj_invalidate(object_);
@@ -191,8 +208,9 @@ void WaveformWidget::placeLabels() {
     lv_obj_get_coords(object_, &frame);
     const auto area = plot::Painter::plotArea(frame, model_.options());
     const int left = area.x1 - frame.x1 + 1, top = area.y1 - frame.y1 + 1;
-    if (noteLow_) lv_obj_align(note_, LV_ALIGN_BOTTOM_LEFT, left, area.y2 - frame.y2 - 1);
-    else lv_obj_align(note_, LV_ALIGN_TOP_RIGHT, area.x2 - frame.x2 - 30, top);
+    sizeNote();
+    if (options().showsSpectrum()) lv_obj_align(note_, LV_ALIGN_TOP_RIGHT, -plot::PlotFrame::Right, 0);
+    else lv_obj_align(note_, LV_ALIGN_TOP_RIGHT, area.x2 - frame.x2 - NotePlotRight, top);
     lv_obj_align(counter_, LV_ALIGN_TOP_LEFT, left, top);
 }
 void WaveformWidget::draw(lv_event_t *event) {

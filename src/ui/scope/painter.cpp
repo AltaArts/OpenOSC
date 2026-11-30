@@ -83,12 +83,12 @@ void Painter::line(int x1, int y1, int x2, int y2, uint32_t color, uint8_t opaci
     lv_draw_line(layer_, &descriptor);
     ++model_.statistics().drawBatches;
 }
-void Painter::text(const char *value, int x, int y, uint32_t color, int width,bool solid) {
+void Painter::text(const char *value, int x, int y, uint32_t color, int width, bool solid, unsigned size) {
     lv_area_t box = {area_.x1 + x, area_.y1 + y, area_.x1 + x + width - 1, area_.y1 + y + 13};
     if (solid) fill(box, palette_.background);
     lv_draw_label_dsc_t descriptor;
     lv_draw_label_dsc_init(&descriptor);
-    descriptor.font = ui::Elements::font(12);
+    descriptor.font = ui::Elements::font(size);
     descriptor.color = lv_color_hex(color);
     descriptor.text = value;
     descriptor.text_local = 1;

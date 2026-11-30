@@ -190,6 +190,7 @@ void ScreenHost::scopeArrangement(const ScopeArrangement &order) {
 // fonts and the waveform's x and width stay.
 void ScreenHost::placeScope() {
     scopeSquare_ = waveform_.options().usesSquareGrid();
+    scopeSpectrum_ = waveform_.options().showsSpectrum();
     ScreenLayout::scope(scopeOrder_, true, scopeSpans_);
     const auto *t = theme().elements[unsigned(MeasurementMode::Oscilloscope)];
     const auto &readouts = scopeSpans_[unsigned(ScopeBlock::Measurements)], &plot = scopeSpans_[unsigned(ScopeBlock::Waveform)];
@@ -223,16 +224,17 @@ void ScreenHost::placeScope() {
     lv_obj_set_hidden(waveform, false);
     buttons(keys.y);
     // Wave + annotations: the strip over the plot's bottom rows, in the plot's columns.
-    const auto area = plot::PlotFrame::fit(plot::PlotFrame::plotWidth(w.width), plot::PlotFrame::plotHeight(plot.height), scopeSquare_);
-    if (decoderShown_ && area.height >= ScreenLayout::AnnotationStrip && area.width > 0)
-        decodeStrip_.place(w.x + plot::PlotFrame::Left + area.x,
-                           plot.y + plot::PlotFrame::Top + area.y + area.height - ScreenLayout::AnnotationStrip,
-                           area.width, ScreenLayout::AnnotationStrip);
+    const lv_area_t frame{w.x, plot.y, w.x + w.width - 1, plot.y + plot.height - 1};
+    const auto area = plot::Painter::plotArea(frame, waveform_.options());
+    if (decoderShown_ && lv_area_get_height(&area) >= ScreenLayout::AnnotationStrip && lv_area_get_width(&area) > 0)
+        decodeStrip_.place(area.x1, area.y2 + 1 - ScreenLayout::AnnotationStrip,
+                           lv_area_get_width(&area), ScreenLayout::AnnotationStrip);
     else decodeStrip_.hide();
 }
 void ScreenHost::decoder(bool shown, decoding::View view) {
     if (shown == decoderShown_ && view == decoderView_ &&
-        (!shown || view != decoding::View::Annotations || scopeSquare_ == waveform_.options().usesSquareGrid())) return;
+        (!shown || view != decoding::View::Annotations ||
+         (scopeSquare_ == waveform_.options().usesSquareGrid() && scopeSpectrum_ == waveform_.options().showsSpectrum()))) return;
     decoderShown_ = shown; decoderView_ = view;
     if (root_ && mode_ == MeasurementMode::Oscilloscope && !overlay_) placeScope();
 }

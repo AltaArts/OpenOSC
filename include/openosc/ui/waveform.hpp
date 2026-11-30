@@ -42,8 +42,9 @@ public:
     void triggerPulse(uint32_t now);
     static constexpr uint32_t PulseMs = 500, PulseBeatMs = 125; // Taller, normal, taller, normal.
     const plot::TriggerMark &triggerMark() const { return triggerMark_; } // On show (tests).
-    // A one-line note in the top right corner of the plot; empty hides it.
+    // The GEN or Zoom & Pan note. FFT views show it in a separate row above the plot.
     void note(const char *text, uint32_t color);
+    int noteRoom() const; // Text width, excluding padding.
     // The frequency counter overlay in the top left corner; empty hides it.
     void counter(const char *text, uint32_t color);
     const char *note() const { return note_ && !lv_obj_is_hidden(note_) ? lv_label_get_text(note_) : ""; } // On show.
@@ -65,9 +66,9 @@ private:
     static void cover(lv_event_t *event);
     static void geometry(lv_event_t *event);
     void placeLabels();
+    void sizeNote();
     void triggerMark(plot::TriggerMark mark); // Repaints the right margin when it changes.
     lv_obj_t *object_ = nullptr, *note_ = nullptr, *counter_ = nullptr;
-    bool noteLow_ = false; // The note in the plot's bottom left: Y-T+FFT has its header on the top line.
     plot::Model model_;
     plot::Palette palette_;
     uint32_t fadeAt_ = 0, frozenAt_ = 0, pulseAt_ = 0;

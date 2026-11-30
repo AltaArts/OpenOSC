@@ -1936,7 +1936,10 @@
         "counter_no_signal": "sin señal",
         "plot_xy_needs_both": "XY REQUIERE CH1 + CH2",
         "plot_math_unavailable": "MATH N/D",
-        "plot_fft_unavailable": "FUENTE FFT NO DISPONIBLE",
+        "plot_fft_unavailable": {
+            "full": "FUENTE FFT NO DISPONIBLE",
+            "short": "FFT NO DISPONIBLE"
+        },
         "record_outside": {
             "full": "FUERA DEL REGISTRO",
             "short": "FUERA"

@@ -28,14 +28,14 @@ struct SpectrumLabels {
         l.low = {4, l.row ? 2 : 17, lowWidth};
         l.high = {width - highWidth - 2, l.row ? 2 : 17, highWidth};
         l.top = dbfs ? LabelBox{width - 12, scaleY, 12} : LabelBox{width - topWidth - 2, scaleY, topWidth};
-        if (dbfs) l.bottom = {width - 24, height - 28, 24};
+        if (dbfs) l.bottom = {width - 24, std::max(height - 28, scaleY + LabelBox::Height), 24};
         return l;
     }
     struct Place { int x, y; };
     // A level cursor's tag of width, asked at (x, y) beside its line's right end: the scale ends
     // stay see-through over the trace, so the tag keeps clear of them instead. A tag that would
-    // meet the top line(s) goes under them (the generator's note shares the top line), and it
-    // moves left of a scale end it would meet; the line spans the plot, so the tag still marks it.
+    // meet the top line(s) goes under them and moves left of a scale end it would meet. The
+    // line spans the plot, so the tag still marks it.
     constexpr Place level(int x, int y, int width) const {
         const LabelBox asked{x, y, width};
         if (asked.overlaps(caption) || asked.overlaps(low) || asked.overlaps(high)) y = high.y + LabelBox::Height;

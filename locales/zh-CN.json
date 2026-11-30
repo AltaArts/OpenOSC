@@ -1184,7 +1184,10 @@
         "counter_no_signal": "无信号",
         "plot_xy_needs_both": "XY 需要 CH1 + CH2",
         "plot_math_unavailable": "MATH 不可用",
-        "plot_fft_unavailable": "FFT 信源不可用",
+        "plot_fft_unavailable": {
+            "full": "FFT 信源不可用",
+            "short": "FFT 不可用"
+        },
         "record_outside": {
             "full": "超出记录",
             "short": "超出"

@@ -8,6 +8,7 @@
 // argv[1]: the output directory (report.tsv; with --screenshots, <code>-<screen>.bmp).
 #include "openosc/decode/protocols/types.hpp"
 #include "openosc/decode/result.hpp"
+#include "openosc/generator/waveform.hpp"
 #include "openosc/i18n/text.hpp"
 #include "openosc/ui/application_view.hpp"
 #include "openosc/ui/components/text_fit.hpp"
@@ -97,6 +98,25 @@ void shot(lv_display_t *display) {
     labels(lv_screen_active());
     labels(lv_layer_top());
     if (screenshots) bmp(directory + "/" + language + "-" + screen + ".bmp");
+}
+// The translated GEN note must stay above the graticule even when the plot is square.
+bool spectrumNote(ApplicationView &view, const char *expected) {
+    auto *wave = view.element(ElementId::Waveform);
+    const auto area = view.waveform().plotArea();
+    const auto &model = view.waveform().model();
+    if (!model.hasFrame() || !model.spectrum().valid || model.viewport().width != lv_area_get_width(&area) ||
+        model.viewport().height != lv_area_get_height(&area)) return false;
+    for (unsigned i = 0; i < lv_obj_get_child_count(wave); ++i) {
+        auto *child = lv_obj_get_child(wave, int32_t(i));
+        if (!visible(child) || !lv_obj_check_type(child, &lv_label_class) ||
+            std::strcmp(lv_label_get_text(child), expected)) continue;
+        lv_area_t note, frame;
+        lv_obj_get_coords(child, &note);
+        lv_obj_get_coords(wave, &frame);
+        return note.y2 < frame.y1 + plot::PlotFrame::SpectrumStatusHeight && note.y2 < area.y1 &&
+               ui::TextFit::width(expected, lv_obj_get_style_text_font(child, LV_PART_MAIN)) <= lv_obj_get_content_width(child);
+    }
+    return false;
 }
 std::string cell(const char *text) {
     std::string out;
@@ -256,12 +276,69 @@ int main(int argc, char **argv) {
         shot(display);
         fresh();
         view.measurement(state);
-        begin("scope-fft");
         auto options = view.waveform().options();
-        options.mode = plot::Mode::Spectrum;
+        generator::Snapshot fftOutput;
+        fftOutput.enabled = true;
+        fftOutput.applied.actualHz = {1000, 1};
+        for (const auto mode : {plot::Mode::Spectrum, plot::Mode::SpectrumOverlay}) {
+            options.mode = mode;
+            options.squareGrid = mode == plot::Mode::SpectrumOverlay;
+            options.cursors.voltage = mode == plot::Mode::Spectrum;
+            view.waveform().configure(options);
+            view.capture(frame, true, 0, DataStatus::Ok);
+            const auto area = view.waveform().plotArea();
+            for (const auto shape : {generator::Shape::Sine, generator::Shape::PositiveSine}) {
+                fftOutput.requested.shape = shape;
+                const bool halved = shape == generator::Shape::PositiveSine;
+                if (mode == plot::Mode::Spectrum) begin(halved ? "scope-fft-gen-long" : "scope-fft-gen");
+                else begin(halved ? "scope-ytfft-gen-long" : "scope-ytfft-gen");
+                view.scopeGenerator(fftOutput, halved);
+                shot(display);
+                const auto *shapeName = tr(generator::ShapeTexts[unsigned(shape)]);
+                char expected[96];
+                if (halved) i18n::format<TextId::GeneratorNoteHalved>(expected, sizeof expected, shapeName, "1kHz");
+                else i18n::format<TextId::GeneratorNoteShape>(expected, sizeof expected, shapeName, "1kHz");
+                if (!spectrumNote(view, expected)) {
+                    std::printf("%s %s FAILED: expected a complete GEN note outside the plot: %s\n",
+                                language.c_str(), screen.c_str(), expected);
+                    return 1;
+                }
+            }
+            fftOutput.enabled = false;
+            view.scopeGenerator(fftOutput, false);
+            const auto hidden = view.waveform().plotArea();
+            if (*view.waveform().note() || hidden.x1 != area.x1 || hidden.x2 != area.x2 ||
+                hidden.y1 != area.y1 || hidden.y2 != area.y2) {
+                std::printf("%s %s FAILED: hiding GEN changed the plot or left its note visible\n", language.c_str(), screen.c_str());
+                return 1;
+            }
+            fftOutput.enabled = true;
+        }
+        // A square Y-T+FFT plot above the decoder table has only 151 columns.
+        begin("scope-ytfft-gen-decoder");
+        view.decoder(true, decoding::View::Split);
+        options.spectrum.window = scope::SpectrumWindow::Blackman;
         view.waveform().configure(options);
         view.capture(frame, true, 0, DataStatus::Ok);
+        view.scopeGenerator(fftOutput, true);
         shot(display);
+        char splitNote[96];
+        i18n::format<TextId::GeneratorNoteHalved>(splitNote, sizeof splitNote, tr(TextId::ShapePositiveSine), "1kHz");
+        if (!spectrumNote(view, splitNote) || view.waveform().model().viewport().width != 151) {
+            std::printf("%s %s FAILED: square split plot or GEN note\n", language.c_str(), screen.c_str());
+            return 1;
+        }
+        begin("scope-ytfft-unavailable");
+        auto shortRecord = metadata;
+        shortRecord.samples = shortRecord.ring = 512;
+        ++shortRecord.sequence;
+        view.capture(scope::FrameView(shortRecord, banks, Samples), true, 0, DataStatus::Ok);
+        if (!view.waveform().model().hasFrame() || view.waveform().model().spectrum().valid) {
+            std::printf("%s %s FAILED: expected a held record too short for FFT\n", language.c_str(), screen.c_str());
+            return 1;
+        }
+        shot(display);
+        view.decoder(false, decoding::View::Split);
         // The decoder over the record: its table and strip, then its panel.
         fresh();
         begin("decoder");

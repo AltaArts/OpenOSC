@@ -1509,7 +1509,10 @@
         "counter_no_signal": "no signal",
         "plot_xy_needs_both": "XY NEEDS CH1 + CH2",
         "plot_math_unavailable": "MATH N/A",
-        "plot_fft_unavailable": "FFT SOURCE UNAVAILABLE",
+        "plot_fft_unavailable": {
+            "full": "FFT SOURCE UNAVAILABLE",
+            "short": "FFT UNAVAILABLE"
+        },
         "record_outside": {
             "full": "OUTSIDE RECORD",
             "short": "OUTSIDE"

@@ -3,6 +3,7 @@
 #include "openosc/ui/scope/format.hpp"
 #include "openosc/ui/scope/display_scale.hpp"
 #include "openosc/ui/components/elements.hpp"
+#include "openosc/ui/components/text_fit.hpp"
 #include <algorithm>
 #include <cstdio>
 
@@ -11,17 +12,36 @@ void Painter::spectrum() {
     const auto &result=model_.spectrum();
     const auto &options=model_.options().spectrum;
     const int width=model_.viewport().width,height=model_.viewport().height;
-    if (!result.valid) { text(tr(TextId::PlotFftUnavailable),4,18,palette_.readout,width-8,true); return; }
+    if (!result.valid) {
+        const auto policy=ui::TextPolicy::faces(ui::Elements::font(12),ui::Elements::font(11));
+        const auto message=ui::TextFit::choose(ui::TextCandidates::of(TextId::PlotFftUnavailable),policy,width-8,LabelBox::Height);
+        if (message.fits() && height>=LabelBox::Height)
+            text(message.text,4,std::min(18,height-LabelBox::Height),palette_.readout,message.width+2,true,message.face ? 11 : 12);
+        return;
+    }
     const auto color=palette_.channel(options.channel);
     trace(model_.storage().fft,model_.options().mode==Mode::SpectrumOverlay ? palette_.math : color,255,1,Style::Vectors);
-    if (width<160 || height<60) return;
+    if (width<140 || height<60) return;
     constexpr const char *windows[]={"Rect","Hann","Hamming","Blackman"};
     char label[64],value[32];
-    std::snprintf(label,sizeof label,"FFT CH%u %s %s N%u",palette_.view.number(options.channel),DisplayScale::coupling(model_.metadata().channels[options.channel]),windows[unsigned(options.window)],result.count);
+    const unsigned channelNumber=palette_.view.number(options.channel);
+    const char *coupling=DisplayScale::coupling(model_.metadata().channels[options.channel]);
+    std::snprintf(label,sizeof label,"FFT CH%u %s %s N%u",channelNumber,coupling,windows[unsigned(options.window)],result.count);
+    // The square plot in a decoder split is narrower than the full FFT caption at 12 px.
+    unsigned labelSize=12;
+    int w=ui::Elements::textWidth(label)+2;
+    if (w>width-6) {
+        labelSize=11;
+        w=ui::Elements::textWidth(label,labelSize)+2;
+        if (w>width-6) {
+            std::snprintf(label,sizeof label,"FFT CH%u %s N%u",channelNumber,coupling,result.count);
+            w=ui::Elements::textWidth(label,labelSize)+2;
+        }
+    }
     char low[24],high[24];
     Format::quantity(model_.spectrumFrequency(0),"Hz",low,sizeof low);
     Format::quantity(model_.spectrumFrequency(1000),"Hz",high,sizeof high);
-    const int lw=ui::Elements::textWidth(low)+2,hw=ui::Elements::textWidth(high)+2,w=ui::Elements::textWidth(label)+2;
+    const int lw=ui::Elements::textWidth(low)+2,hw=ui::Elements::textWidth(high)+2;
     const bool dbfs=options.scale==scope::SpectrumScale::Dbfs;
     if (!dbfs) {
         const auto &channel=model_.metadata().channels[options.channel];
@@ -31,7 +51,7 @@ void Painter::spectrum() {
     // The top line: 0 Hz left, the header centred, the span's end right; the trace's lower edge stays clear.
     spectrumLabels_=SpectrumLabels::of(width,height,w,lw,hw,dbfs,dbfs ? 0 : ui::Elements::textWidth(value)+2);
     const auto &l=spectrumLabels_;
-    text(label,l.caption.x,l.caption.y,color,w,true);
+    text(label,l.caption.x,l.caption.y,color,w,true,labelSize);
     text(low,l.low.x,l.low.y,palette_.readout,lw,true);
     text(high,l.high.x,l.high.y,palette_.readout,hw,true);
     // Scale ends as bare numbers, see-through; the level cursors' tags keep clear of them (cursors()).

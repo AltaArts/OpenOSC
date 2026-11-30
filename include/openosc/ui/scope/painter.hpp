@@ -41,8 +41,8 @@ public:
     void draw();
     static lv_area_t plotArea(const lv_area_t &frame, const Options &options) {
         const auto fitted = PlotFrame::fit(PlotFrame::plotWidth(lv_area_get_width(&frame)),
-                                           PlotFrame::plotHeight(lv_area_get_height(&frame)), options.usesSquareGrid());
-        const int x = frame.x1 + PlotFrame::Left + fitted.x, y = frame.y1 + PlotFrame::Top + fitted.y;
+                                           PlotFrame::plotHeight(lv_area_get_height(&frame), options.showsSpectrum()), options.usesSquareGrid());
+        const int x = frame.x1 + PlotFrame::Left + fitted.x, y = frame.y1 + PlotFrame::topInset(options.showsSpectrum()) + fitted.y;
         return {x, y, x + fitted.width - 1, y + fitted.height - 1};
     }
 
@@ -66,7 +66,7 @@ private:
                bool center = false);
     void xy(const Point *points, unsigned count, uint32_t color, uint8_t opacity, unsigned width,
             Style style);
-    void text(const char *text, int x, int y, uint32_t color, int width = 90,bool solid=false);
+    void text(const char *text, int x, int y, uint32_t color, int width = 90, bool solid = false, unsigned size = 12);
     void tag(const char *text, int x, int y, uint32_t foreground, uint32_t background);
     void fill(const lv_area_t &box, uint32_t color);
     void line(int x1, int y1, int x2, int y2, uint32_t color, uint8_t opacity = 255, bool dashed = false, unsigned width = 1);

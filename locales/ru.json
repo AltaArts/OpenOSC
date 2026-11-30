@@ -1364,7 +1364,10 @@
         "counter_no_signal": "нет сигнала",
         "plot_xy_needs_both": "ДЛЯ XY НУЖНЫ CH1 + CH2",
         "plot_math_unavailable": "MATH Н/Д",
-        "plot_fft_unavailable": "ИСТОЧНИК FFT НЕДОСТУПЕН",
+        "plot_fft_unavailable": {
+            "full": "ИСТОЧНИК FFT НЕДОСТУПЕН",
+            "short": "FFT НЕДОСТУПНО"
+        },
         "record_outside": {
             "full": "ВНЕ ЗАПИСИ",
             "short": "ВНЕ"

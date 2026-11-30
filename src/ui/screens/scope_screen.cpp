@@ -4,7 +4,6 @@
 #include "openosc/ui/scope/format.hpp"
 #include "openosc/ui/scope/display_scale.hpp"
 #include "openosc/ui/scope/view_zoom.hpp"
-#include "openosc/ui/scope/plot_frame.hpp"
 #include "openosc/acquisition/readouts.hpp"
 #include <cstdio>
 #include <cstring>
@@ -60,9 +59,7 @@ void ScopeScreen::generator(const generator::Snapshot &output, bool captureHalve
     const bool gen = output.enabled && output.applied.actualHz.valid() &&
                      plot::Format::quantity(output.applied.actualHz.value(), "Hz", frequency, sizeof frequency, 3);
     const unsigned shape = unsigned(output.requested.shape);
-    // The note's room: the plot left of its anchor 30 px inside the right margin, less its padding.
-    const int width = widget.model().viewport().width ? int(widget.model().viewport().width) : plot::PlotFrame::PlotWidth;
-    const int room = width - (plot::PlotFrame::Right + 30) - plot::PlotFrame::Left - 4;
+    const int room = widget.noteRoom();
     for (unsigned detail = 3; detail-- > 0;) { // GEN as it is, without ", ADC max /2", without the shape.
         if (!gen) break;
         const char *name = shape < generator::ShapeCount ? tr(generator::ShapeTexts[shape]) : "?";
@@ -71,7 +68,7 @@ void ScopeScreen::generator(const generator::Snapshot &output, bool captureHalve
         else if (detail >= 1) i18n::format<TextId::GeneratorNoteShape>(note, sizeof note, name, frequency);
         else i18n::format<TextId::GeneratorNote>(note, sizeof note, frequency);
         std::snprintf(text + view, sizeof text - view, "%s%s", view ? "  " : "", note);
-        if (!view || Elements::textWidth(text, 12) <= room) break;
+        if (Elements::textWidth(text, 12) <= room) break;
     }
     widget.note(text, gen ? host_.theme().generator : host_.theme().cursor);
 }

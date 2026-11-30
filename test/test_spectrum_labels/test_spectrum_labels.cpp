@@ -83,6 +83,16 @@ void test_linear_scale_has_no_bottom_end() {
     TEST_ASSERT_TRUE(l.bottom.empty());
 }
 
+void test_scale_ends_clear_each_other_on_short_plots() {
+    const auto l = SpectrumLabels::of(151, 60, 133, 24, 48, true, 0);
+    TEST_ASSERT_FALSE(l.row);
+    TEST_ASSERT_FALSE(l.top.overlaps(l.bottom));
+    TEST_ASSERT_TRUE(l.bottom.y + LabelBox::Height <= 60);
+    for (int height : {60, 76})
+        for (bool dbfs : {true, false})
+            sweep(SpectrumLabels::of(151, height, 133, 24, 48, dbfs, 46), 151, height);
+}
+
 void test_a_clear_tag_stays_beside_its_line() {
     const auto l = SpectrumLabels::of(300, 156, 142, 24, 52, true, 0);
     const auto p = l.level(285, 70, TagWidth);
@@ -97,7 +107,7 @@ void test_a_tag_on_a_scale_end_moves_left_of_it() {
 }
 
 void test_a_tag_in_the_top_line_goes_under_it() {
-    // A cursor near 0 dBFS: under the top line (the span's end, the GEN note), left of "0".
+    // A cursor near 0 dBFS: under the top line (the span's end), left of "0".
     const auto l = SpectrumLabels::of(300, 156, 168, 58, 58, true, 0);
     const auto p = l.level(285, 1, TagWidth);
     TEST_ASSERT_EQUAL_INT(16, p.y);
@@ -164,6 +174,7 @@ int main() {
     RUN_TEST(test_caption_moves_clear_of_a_wide_end);
     RUN_TEST(test_two_lines_when_the_top_line_is_full);
     RUN_TEST(test_linear_scale_has_no_bottom_end);
+    RUN_TEST(test_scale_ends_clear_each_other_on_short_plots);
     RUN_TEST(test_a_clear_tag_stays_beside_its_line);
     RUN_TEST(test_a_tag_on_a_scale_end_moves_left_of_it);
     RUN_TEST(test_a_tag_in_the_top_line_goes_under_it);
