@@ -8,6 +8,7 @@ namespace openosc::scope {
 namespace {
 constexpr double Pi=3.14159265358979323846;
 constexpr unsigned CicOrder=SpectrumPeak::CicOrder; // Plain averaging leaves alias lobes at only -13 dB.
+static_assert(CicOrder == 4); // The sample loop below unrolls the four integrator stages.
 double fourthPower(double v) { const double squared=v*v; return squared*squared; }
 // The CIC correction visits contiguous bins. Generate sin(k * angle) using the
 // recurrence in double precision; the amplitude array ultimately stores floats.
@@ -76,9 +77,11 @@ bool Spectrum::calculate(SpectrumStorage &s,const FrameView &frame,const Spectru
     // Modular CIC: the integrators may wrap, the output may not. It reaches code*step^4: 2^39 at the
     // deepest decimation (524288/2048=256), so 64-bit registers (32 bits wrapped there before).
     uint64_t integrators[CicOrder]={},delays[CicOrder]={};
-    const auto push=[&](int32_t sample) {
+    const auto push=[&](int32_t sample) __attribute__((always_inline)) {
         integrators[0]+=uint64_t(int64_t(sample));
-        for (unsigned n=1;n<CicOrder;++n) integrators[n]+=integrators[n-1];
+        integrators[1]+=integrators[0];
+        integrators[2]+=integrators[1];
+        integrators[3]+=integrators[2];
     };
     const auto pull=[&]() {
         uint64_t value=integrators[CicOrder-1];
