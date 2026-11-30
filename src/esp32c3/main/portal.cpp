@@ -11,6 +11,7 @@
 #include "lwip/sockets.h"
 #include <cstring>
 #include <iterator>
+#include <string_view>
 
 namespace openosc::companion {
 using web::field;
@@ -52,8 +53,15 @@ esp_err_t Portal::redirect(httpd_req_t *req, httpd_err_code_t) {
 esp_err_t Portal::serve(httpd_req_t *req) {
     if (req->method == HTTP_GET) {
 #if OPENOSC_PANEL_BUNDLE
-        if (!std::strcmp(req->uri, "/panel/")) return panelPage(req, false);
-        if (!std::strcmp(req->uri, "/panel/download")) return panelPage(req, true);
+        const std::string_view uri(req->uri);
+        const auto path = uri.substr(0, uri.find('?'));
+        if (path == "/panel/") return panelPage(req, false);
+        if (path == "/panel/download") return panelPage(req, true);
+        if (path == "/panel") {
+            httpd_resp_set_status(req, "302 Found");
+            httpd_resp_set_hdr(req, "Location", "/panel/");
+            return httpd_resp_send(req, nullptr, 0);
+        }
 #endif
         return std::strcmp(req->uri, "/") ? ota::updateStatus(req, "application") :
             web::settings(req, network_.wifiPower(), network_.developmentAllowed(), network_.developmentEnabled());
@@ -160,7 +168,7 @@ void Portal::poll(bool up) {
     static constexpr const char *Paths[] = {
         "/", "/mode", "/join", "/services", "/development", "/time", "/tx-power", "/ap-password", "/files", "/update", "/update/recovery", "/update/status",
 #if OPENOSC_PANEL_BUNDLE
-        "/panel/", "/panel/download",
+        "/panel", "/panel/", "/panel/download",
 #endif
     };
     httpd_config_t config = HTTPD_DEFAULT_CONFIG();
@@ -179,7 +187,7 @@ void Portal::poll(bool up) {
     if (httpd_start(&server_, &config) != ESP_OK) return;
     for (const char *path : Paths) {
         httpd_uri_t route{};
-        const bool read = !std::strcmp(path, "/") || !std::strcmp(path, "/update/status") || !std::strncmp(path, "/panel/", 7);
+        const bool read = !std::strcmp(path, "/") || !std::strcmp(path, "/update/status") || !std::strncmp(path, "/panel", 6);
         route.uri = path; route.method = read ? HTTP_GET : HTTP_POST;
         route.handler = request; route.user_ctx = this;
         if (httpd_register_uri_handler(server_, &route) != ESP_OK) { stop(); return; }
