@@ -180,7 +180,10 @@ Captured on a ZT703S running OpenOSC. The Bode screens replay a recorded twin-T 
 - In the default **Quick** profile, tap **AUTO** to start Auto Setup or cancel it in progress.
   Hold **AUTO** for 2 s in Y-T to open **Zoom & Pan**. Up/Down zoom the view, Left/Right pan, and
   **F4** returns to the previous card. The **Classic** profile uses a tap to reset pan and a hold to
-  start Auto Setup. Choose the profile and the **F2**/**F4** hold actions in **Settings → Display → Scope shortcuts**
+  start Auto Setup. Choose the profile and the **F2**/**F4** hold actions in **Settings → Display → Scope shortcuts**.
+  Auto Setup can centre a signal with a DC offset and use its peak-to-peak span to choose V/div.
+  Enable **Keep zoom** there to preserve the horizontal zoom after Auto Setup or a time/div change in HOLD.
+  Auto Setup still centres the pan, and holding **F2** explicitly resets zoom and pan.
 - Hold **F1** to choose the selected channel's probe ratio, including 20:1, 200:1 and 10000:1 (**X10K** on the Position card).
   Hold **F2** for Home view or Reset zoom & pan. Hold **F4** to open the assigned editor.
   Returning from the Cursor settings shortcut selects the first enabled cursor for arrow-key control

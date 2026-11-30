@@ -64,7 +64,7 @@ PropertyKind SettingsProperties::kind(unsigned row) const {
     if (CalibrationRows::handles(entry.action)) return calibration_.kind(entry.action);
     switch (entry.action) {
     case Action::Brightness: case Action::BatteryGain: case Action::BatteryOffset: return PropertyKind::Number;
-    case Action::SwapChannels: case Action::MeterRememberFunction: return PropertyKind::Toggle;
+    case Action::SwapChannels: case Action::MeterRememberFunction: case Action::KeepScopeZoom: return PropertyKind::Toggle;
     case Action::ShowFps: case Action::ClockIndicator: case Action::PanDirection: case Action::MenuLeftKey: case Action::MenuContrast: case Action::HoldTime:
     case Action::BatteryDisplay: case Action::RunProfile: case Action::BufferSize:
     case Action::BacklightTimeout: case Action::BacklightIdleLevel: case Action::PowerOffTimeout: case Action::MeasurementWake:
@@ -81,7 +81,7 @@ unsigned SettingsProperties::options(unsigned row) const {
     case Action::Language: return i18n::languageCount();
     case Action::ShowFps: return 3;
     case Action::ClockIndicator: case Action::SwapChannels: case Action::MeterReadingSize: case Action::MeterRememberFunction: return 2;
-    case Action::PanDirection: case Action::MenuLeftKey: return 2;
+    case Action::PanDirection: case Action::MenuLeftKey: case Action::KeepScopeZoom: return 2;
     case Action::MenuContrast: return MenuContrastCount;
     case Action::HoldTime: return 3;
     case Action::BatteryDisplay: return 3;
@@ -108,6 +108,7 @@ unsigned SettingsProperties::option(unsigned row) const {
     case Action::ClockIndicator: return prefs_.clockIndicator;
     case Action::MeterReadingSize: return prefs_.meter.largeReading;
     case Action::MeterRememberFunction: return prefs_.meterRememberFunction;
+    case Action::KeepScopeZoom: return prefs_.scope.keys.keepZoom;
     case Action::SwapChannels: return prefs_.swapChannels;
     case Action::PanDirection: return prefs_.panReverse;
     case Action::MenuLeftKey: return prefs_.menuLeftStep;
@@ -140,7 +141,8 @@ void SettingsProperties::optionName(unsigned row, unsigned index, char *output, 
     case Action::MeterReadingSize: text(index ? TextId::ReadingLarge : TextId::ReadingNormal); break;
     case Action::MenuLeftKey: text(index ? TextId::LeftKeyStep : TextId::Back); break;
     case Action::MenuContrast: text(MenuContrastNames[index % MenuContrastCount]); break;
-    case Action::ClockIndicator: case Action::SwapChannels: case Action::MeterRememberFunction: case Action::TooltipUsage: case Action::TooltipUnavailable: case Action::TooltipProgress:
+    case Action::ClockIndicator: case Action::SwapChannels: case Action::MeterRememberFunction: case Action::KeepScopeZoom:
+    case Action::TooltipUsage: case Action::TooltipUnavailable: case Action::TooltipProgress:
     case Action::TooltipDone: case Action::TooltipAdvisory: text(index ? TextId::On : TextId::Off); break;
     case Action::HoldTime: { static constexpr const char *holds[] = {"1 s", "1.5 s", "2 s"}; std::snprintf(output, capacity, "%s", holds[index % 3]); break; }
     case Action::RunProfile: {
@@ -266,6 +268,7 @@ bool SettingsProperties::choose(unsigned row, unsigned index) {
     case Action::ClockIndicator: prefs_.clockIndicator = index; break;
     case Action::MeterReadingSize: prefs_.meter.largeReading = index != 0; break;
     case Action::MeterRememberFunction: prefs_.meterRememberFunction = index != 0; break;
+    case Action::KeepScopeZoom: prefs_.scope.keys.keepZoom = index != 0; break;
     case Action::SwapChannels: prefs_.swapChannels = index; break;
     case Action::PanDirection: prefs_.panReverse = index; break;
     case Action::MenuLeftKey: prefs_.menuLeftStep = index != 0; break;

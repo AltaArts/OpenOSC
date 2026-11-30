@@ -179,6 +179,31 @@ void test_dmm_function_memory_setting_round_trip() {
     }
 }
 
+void test_scope_keep_zoom_setting_round_trip() {
+    using Page = ui::SettingsPage;
+    using Action = ui::SettingsAction;
+    ui::SettingsMenu settings;
+    settings.open(Page::ScopeKeys, Action::KeepScopeZoom);
+    const auto row = settings.selected();
+    TEST_ASSERT_EQUAL(int(Action::KeepScopeZoom), int(settings.entry(row).action));
+
+    Preferences initial, decoded;
+    initial.scope.keys.automatic = ScopeKeys::Auto::Classic;
+    ui::SettingsProperties rows(settings, initial, initial.scope.runMode);
+    TEST_ASSERT_EQUAL(int(ui::PropertyKind::Toggle), int(rows.kind(row)));
+    TEST_ASSERT_EQUAL_UINT(0, rows.option(row));
+    static char json[PreferencesJson::MaxBytes + 1];
+    for (unsigned option : {1u, 0u}) {
+        TEST_ASSERT_TRUE(rows.choose(row, option));
+        const size_t bytes = PreferencesJson::encode(rows.preferences(), json, sizeof json);
+        TEST_ASSERT_GREATER_THAN_UINT(0, bytes);
+        TEST_ASSERT_EQUAL(option != 0, std::strstr(json, "\"keep_zoom\"") != nullptr);
+        TEST_ASSERT_TRUE(PreferencesJson::parse(json, bytes, decoded));
+        TEST_ASSERT_EQUAL(option != 0, decoded.scope.keys.keepZoom);
+        TEST_ASSERT_EQUAL(int(ScopeKeys::Auto::Classic), int(decoded.scope.keys.automatic));
+    }
+}
+
 int main() {
     lv_init();
     display = lv_display_create(320, 240);
@@ -198,5 +223,6 @@ int main() {
     UNITY_BEGIN();
     RUN_TEST(test_every_settings_page_in_every_language);
     RUN_TEST(test_dmm_function_memory_setting_round_trip);
+    RUN_TEST(test_scope_keep_zoom_setting_round_trip);
     return UNITY_END();
 }

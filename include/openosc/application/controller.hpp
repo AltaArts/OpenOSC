@@ -298,7 +298,7 @@ private:
     void openShortcut(uint32_t now); // F4 hold: the saved destination's editor, nothing changed by opening it.
     bool resetView(uint32_t now);    // F2 hold: Home view or Reset zoom & pan; explicit, so RUN keeps it.
     // Zoom 1x and the pan at the trigger reference, saved; also in the view RUN returns to from HOLD.
-    void homeZoom(uint32_t now);
+    void homeZoom(uint32_t now, bool keepZoom = false);
     // Zoom & Pan (issue #96, ViewZoom): a focus of its own; F4 returns to the card it came from.
     void enterZoom(uint32_t now);
     void leaveZoom();

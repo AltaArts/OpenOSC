@@ -62,7 +62,7 @@ void ApplicationController::serviceAuto(uint32_t now) {
     if (result == State::Complete) {
         data_.scopeTrials(false); // The found settings capture records again.
         if (!applyFound(autoSetup_.request(), now)) { data_.scopeTrials(true); autoSetup_.fail(); result = State::ApplyError; }
-        else homeZoom(now); // Issue #111: the signal it found, whole (Quick tap and Classic hold); a cancel or failure keeps the view.
+        else homeZoom(now, prefs_.scope.keys.keepZoom); // Successful Auto Setup centres the view.
     }
     if (result != State::Complete) {
         if (!restoreAuto()) return;

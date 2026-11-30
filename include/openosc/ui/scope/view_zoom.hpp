@@ -20,7 +20,7 @@ public:
     // direction > 0 zooms in, < 0 out; `options` is changed only on Changed.
     static Step step(Options &options, int direction, const Model &model);
     // 1x, the pan at the trigger reference; true when anything changed.
-    static bool reset(Options &options);
+    static bool reset(Options &options, bool keepZoom = false);
     // Zoom and pan are at the reset view.
     static bool home(const Options &options) { return options.zoom == 1 && options.zoomOut == 1 && !options.panPpb; }
     // "4x", "1x", "1/8x".

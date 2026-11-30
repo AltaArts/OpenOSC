@@ -41,9 +41,9 @@ ViewZoom::Step ViewZoom::step(Options &options, int direction, const Model &mode
     options = next;
     return Step::Changed;
 }
-bool ViewZoom::reset(Options &options) {
-    const bool changed = !home(options);
-    options.zoom = options.zoomOut = 1;
+bool ViewZoom::reset(Options &options, bool keepZoom) {
+    const bool changed = keepZoom ? options.panPpb != 0 : !home(options);
+    if (!keepZoom) options.zoom = options.zoomOut = 1;
     options.panPpb = 0;
     return changed;
 }

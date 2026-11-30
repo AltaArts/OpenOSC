@@ -162,7 +162,7 @@ void ApplicationController::followNextCapture() {
     const bool time = options.heldTimebaseNs != current.heldTimebaseNs;
     if (!time && !scales) return;
     if (held) beginHeldView();
-    if (held && time) { // The chosen time/div replaces the zoom, here and after RUN.
+    if (held && time && !prefs_.scope.keys.keepZoom) { // By default the new time/div replaces the zoom.
         options.zoom = options.zoomOut = 1;
         heldView_.zoom = heldView_.zoomOut = 1;
     }
@@ -483,11 +483,19 @@ bool ApplicationController::resetView(uint32_t now) {
     dataRefresh_ = true;
     return true;
 }
-void ApplicationController::homeZoom(uint32_t now) {
+void ApplicationController::homeZoom(uint32_t now, bool keepZoom) {
     auto options = view_.waveform().options();
-    bool changed = plot::ViewZoom::reset(options);
+    bool changed = plot::ViewZoom::reset(options, keepZoom);
     if (changed) view_.waveform().configure(options);
-    if (heldViewActive_) changed |= plot::ViewZoom::reset(heldView_);
+    if (heldViewActive_) {
+        changed |= plot::ViewZoom::reset(heldView_, keepZoom);
+        // A successful Auto Setup takes the displayed zoom into RUN, including from a held record.
+        if (keepZoom && (heldView_.zoom != options.zoom || heldView_.zoomOut != options.zoomOut)) {
+            heldView_.zoom = options.zoom;
+            heldView_.zoomOut = options.zoomOut;
+            changed = true;
+        }
+    }
     if (changed) queuePlotSave(now);
     dataRefresh_ = true;
 }

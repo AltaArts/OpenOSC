@@ -50,7 +50,8 @@ bool AutoSetup::observe(const FrameView &frame,uint32_t now,const CounterSnapsho
     for (unsigned c=0;c<2;++c) if (trial_.frontend.enabled[c]) {
         if (!metadata.channels[c].calibrated) { state_=State::Uncalibrated; return false; }
         if (metadata.channels[c].millivoltsPerDivision!=VoltageRanges::millivolts(trial_.frontend.range[c]) ||
-            metadata.channels[c].coupling!=trial_.frontend.coupling[c]) return false;
+            metadata.channels[c].coupling!=trial_.frontend.coupling[c] ||
+            metadata.channels[c].analogPosition!=trial_.frontend.position[c]) return false;
     }
     sequence_=metadata.sequence; hasSequence_=true;
     SignalSummary summaries[2]; uint8_t usable=0;

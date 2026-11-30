@@ -200,6 +200,7 @@
         "settings_auto_key": "Tecla AUTO",
         "settings_f2_hold": "F2 mantenida",
         "settings_f4_hold": "F4 mantenida",
+        "settings_keep_scope_zoom": "Conservar zoom",
         "settings_usage_tips": "Consejos de uso",
         "settings_action_unavailable": {
             "full": "Acción no disponible",
