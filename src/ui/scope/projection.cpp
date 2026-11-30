@@ -1,5 +1,6 @@
 #include "openosc/ui/scope/source.hpp"
 #include "openosc/ui/scope/column_cache.hpp"
+#include "openosc/ui/scope/math_scale.hpp"
 #include "openosc/ui/scope/trigger_phase.hpp"
 #include <algorithm>
 
@@ -49,8 +50,23 @@ bool Model::projectTime(const scope::FrameView &frame, bool fresh, uint32_t now,
     constexpr unsigned math = MathView::TraceIndex;
     constexpr int DcLimit = 4096, AcLimit = 16384;
     const bool removeDc = source.enabled(math) && options_.mathView.removeDc;
-    if (source.enabled(math)) axes_[math].configureMath(source.mathDivisionQ8(), options_.mathView, viewport_.height,
-                                                       PlotFrame::verticalDivisions(options_.usesSquareGrid()));
+    if (source.enabled(math)) {
+        const int divisions = PlotFrame::verticalDivisions(options_.usesSquareGrid());
+        const auto &view = options_.mathView;
+        const auto &input = frame.metadata().channels[0];
+        double divisionQ8 = source.mathDivisionQ8(divisions) * 100 / view.gainPercent;
+        if (input.calibrated) {
+            const double voltsPerQ8 = input.voltsPerCode / 256;
+            mathScaleStep_ = view.scaleStep ? view.scaleStep : MathScale::atLeast(divisionQ8 * voltsPerQ8);
+            const double inputVolts = MathScale::volts(mathScaleStep_);
+            mathPerDivision_ = inputVolts * input.probeNumerator / input.probeDenominator;
+            divisionQ8 = inputVolts / voltsPerQ8;
+        } else {
+            mathScaleStep_ = 0;
+            mathPerDivision_ = divisionQ8 / 256;
+        }
+        axes_[math].configureMath(divisionQ8, view.positionPermille, viewport_.height, divisions);
+    }
     int64_t mathSum = 0;
     uint32_t mathPoints = 0;
     // Columns reduced ahead (ColumnCache, while the display waited) for this frame and window.
@@ -268,11 +284,6 @@ bool Model::projectTime(const scope::FrameView &frame, bool fresh, uint32_t now,
         }
     xyCount_ = 0;
     return true;
-}
-double Model::mathPerDivision() const {
-    const auto &m = metadata_.channels[0];
-    const double codes = axes_[MathView::TraceIndex].codesPerDivisionQ8 * 100.0 / (256 * options_.mathView.gainPercent);
-    return m.calibrated ? codes * m.voltsPerCode * m.probeNumerator / m.probeDenominator : codes;
 }
 void Model::adapt(const int32_t (&excursion)[2], bool fresh, uint32_t now) {
     const auto &screen = storage_.screen;

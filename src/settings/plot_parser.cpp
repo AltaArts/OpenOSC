@@ -80,7 +80,8 @@ bool PlotJson::parse(JsonObjectConst object, plot::Options &output) {
         if (!object["math_view"].is<JsonObjectConst>()) return false;
         const auto input = object["math_view"].as<JsonObjectConst>();
         if (!integer(input, "position_permille", o.mathView.positionPermille) ||
-            !integer(input, "gain_percent", o.mathView.gainPercent) || !flag(input, "remove_dc", o.mathView.removeDc))
+            !integer(input, "gain_percent", o.mathView.gainPercent) || !flag(input, "remove_dc", o.mathView.removeDc) ||
+            !integer(input, "scale_step", o.mathView.scaleStep))
             return false;
     }
     if (object.containsKey("fft")) {

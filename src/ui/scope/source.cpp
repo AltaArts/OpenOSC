@@ -45,14 +45,17 @@ int32_t Source::combine(int32_t first, int32_t second) const {
     const int64_t value = first - zero1Q8_ + (options_.math == Math::Add ? b : -b);
     return int32_t(std::clamp<int64_t>(value, -MathLimitQ8, MathLimitQ8));
 }
-double Source::mathDivisionQ8() const {
+double Source::mathDivisionQ8(int divisions) const {
     // Bound the sum or difference by the two ADC spans, including their recorded DC zeros.
     const bool add = options_.math == Math::Add;
     const int32_t low = combine(-32768, add ? -32768 : 32512);
     const int32_t high = combine(32512, add ? 32512 : -32768);
     // With DC removal, the visible mean can sit anywhere in this interval.
     const int32_t reach = options_.mathView.removeDc ? high - low : std::max(std::abs(low), std::abs(high));
-    return std::max(1.0, reach / 3.75); // A small margin inside the four divisions on either side.
+    const double half = divisions * .5;
+    // Calibrated MATH rounds up to the next preset, which usually supplies its own margin.
+    const double fit = frame_.metadata().channels[0].calibrated ? half : half - .25;
+    return std::max(1.0, reach / fit);
 }
 uint8_t Source::byteAt(uint32_t index, unsigned channel) const {
     uint32_t position = uint32_t(origin_ + index);

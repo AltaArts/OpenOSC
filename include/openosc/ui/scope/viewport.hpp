@@ -60,7 +60,7 @@ private:
     uint64_t place(const scope::FrameMetadata &m, uint32_t point) const;
 };
 struct Axis {
-    int32_t zeroQ8 = 0, codesPerDivisionQ8 = 8192;
+    int32_t zeroQ8 = 0;
     int16_t origin = 0;
     int16_t basePermille = 500; // Where the analog zero of this record puts 0 V, without the digital offset.
     // Pixels per Q8 code in Q32: exact to well under a pixel at any V/div a held record is shown at
@@ -68,7 +68,7 @@ struct Axis {
     int64_t factor = 0;
     bool configure(const scope::ChannelMetadata &metadata, const ChannelOptions &options, unsigned height,
                    int divisions = PlotFrame::DefaultVerticalDivisions);
-    void configureMath(double divisionQ8, const MathView &options, unsigned height,
+    void configureMath(double divisionQ8, int position, unsigned height,
                        int divisions = PlotFrame::DefaultVerticalDivisions);
     // Whether a held record is drawn at the next capture's V/div (ChannelOptions::heldMillivoltsAtTip): a
     // calibrated record whose codes can be drawn at it; otherwise at its own.

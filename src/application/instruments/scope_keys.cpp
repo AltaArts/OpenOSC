@@ -5,6 +5,7 @@
 #include "openosc/acquisition/timebases.hpp"
 #include "openosc/acquisition/ranges.hpp"
 #include "openosc/ui/scope/display_scale.hpp"
+#include "openosc/ui/scope/math_scale.hpp"
 #include "openosc/ui/scope/trace_move.hpp"
 #include "openosc/ui/scope/view_zoom.hpp"
 #include <algorithm>
@@ -28,6 +29,24 @@ int axis(uint32_t keys, uint32_t negative, uint32_t positive) {
 void stepTimebase(ScopeRequest &request, uint32_t keys) {
     if (keys & Keypad::Right) request.timebaseNs = scope::Timebases::step(request.timebaseNs, 1);
     if (keys & Keypad::Left) request.timebaseNs = scope::Timebases::step(request.timebaseNs, -1);
+}
+bool stepMathScale(plot::MathView &view, const plot::Model &model, int direction) {
+    if (!direction || !model.hasFrame() || !model.storage().traces[plot::MathView::TraceIndex].enabled) return false;
+    if (model.metadata().channels[0].calibrated) {
+        const int current = view.scaleStep ? view.scaleStep : int(model.mathScaleStep());
+        const int next = std::clamp(current + direction, 1, int(plot::MathScale::Count));
+        if (next == current) return false;
+        view.scaleStep = uint8_t(next);
+        return true;
+    }
+    // An uncalibrated record still displays raw counts and adjusts their digital gain.
+    static constexpr uint16_t Gains[] = {1, 2, 3, 6, 12, 25, 50, 100, 200, 400, 800, 1600, 3200, 6400};
+    const auto before = view.gainPercent;
+    if (direction > 0 && before > Gains[0])
+        view.gainPercent = *std::prev(std::lower_bound(std::begin(Gains), std::end(Gains), before));
+    if (direction < 0 && before < Gains[std::size(Gains) - 1])
+        view.gainPercent = *std::upper_bound(std::begin(Gains), std::end(Gains), before);
+    return view.gainPercent != before;
 }
 }
 void ApplicationController::setScopeFocus(plot::Focus focus) {
@@ -330,17 +349,11 @@ void ApplicationController::scaleKeys(uint32_t keys, uint32_t now) {
     const bool held = data_.scopeHeld();
     uint32_t steps = keys;
     if (mathSelected_ && (steps & (Keypad::Up | Keypad::Down))) {
-        auto options = view_.waveform().options();
-        auto &gain = options.mathView.gainPercent;
-        const auto before = gain;
-        static constexpr uint16_t Gains[] = {1, 2, 3, 6, 12, 25, 50, 100, 200, 400, 800, 1600, 3200, 6400};
-        if ((steps & Keypad::Up) && gain > Gains[0])
-            gain = *std::prev(std::lower_bound(std::begin(Gains), std::end(Gains), gain));
-        if ((steps & Keypad::Down) && gain < Gains[std::size(Gains) - 1])
-            gain = *std::upper_bound(std::begin(Gains), std::end(Gains), gain);
-        if (gain != before) {
+        auto &waveform = view_.waveform();
+        auto options = waveform.options();
+        if (stepMathScale(options.mathView, waveform.model(), axis(steps, Keypad::Down, Keypad::Up))) {
             if (held) beginHeldView();
-            view_.waveform().configure(options);
+            waveform.configure(options);
             if (!held) queuePlotSave(now);
             dataRefresh_ = true;
         }

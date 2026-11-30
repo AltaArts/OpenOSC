@@ -8,7 +8,7 @@ public:
     bool sample(uint32_t index, int32_t (&values)[3]);
     bool interpolate(int64_t positionQ16, int32_t (&values)[3]);
     bool enabled(unsigned channel) const { return channel < 3 && enabled_[channel]; }
-    double mathDivisionQ8() const;
+    double mathDivisionQ8(int divisions) const;
     static constexpr int32_t MathLimitQ8 = (1 << 30) - 1;
 
 private:

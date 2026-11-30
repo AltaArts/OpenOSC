@@ -1347,7 +1347,10 @@
         "zoom_earlier_later": "раньше/позже",
         "zoom_later_earlier": "позже/раньше",
         "zoom_all": "всё",
-        "scale_of": "Масштаб {channel}",
+        "scale_of": {
+            "full": "Масштаб {channel}",
+            "short": "Шкала {channel}"
+        },
         "next_scale": "Далее {scale}",
         "card_position": "Положение",
         "card_trigger": "Запуск",

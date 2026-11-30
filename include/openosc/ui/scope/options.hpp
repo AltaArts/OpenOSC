@@ -83,8 +83,10 @@ struct MathView {
     int16_t positionPermille = 500;
     uint16_t gainPercent = 100;
     bool removeDc = false;
+    uint8_t scaleStep = 0; // Calibrated MATH uses this V/div preset, or the automatic scale at zero.
     bool operator==(const MathView &o) const {
-        return positionPermille == o.positionPermille && gainPercent == o.gainPercent && removeDc == o.removeDc;
+        return positionPermille == o.positionPermille && gainPercent == o.gainPercent &&
+               removeDc == o.removeDc && scaleStep == o.scaleStep;
     }
 };
 struct Options {

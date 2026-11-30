@@ -66,7 +66,8 @@ public:
         if (frontChannel_ == MathView::TraceIndex) return {0, 1, MathView::TraceIndex};
         return {MathView::TraceIndex, frontChannel_ ^ 1, frontChannel_};
     }
-    double mathPerDivision() const;
+    double mathPerDivision() const { return mathPerDivision_; }
+    unsigned mathScaleStep() const { return mathScaleStep_; }
     bool captureReference(unsigned channel);
     void clearReference() { reference_ = false; }
     void clearHistory();
@@ -127,8 +128,10 @@ private:
     Statistics statistics_;
     unsigned xyCount_ = 0;
     uint16_t readoutWidth_ = 0;
+    uint8_t mathScaleStep_ = 0;
     bool spectrumDirty_ = true;
     double firstBin_=0,binSpan_=0;
+    double mathPerDivision_ = 0;
     scope::Channel triggerChannel_ = scope::Channel::Ch1;
     double triggerLevel_ = 0;
     CursorLine cursorFocus_ = CursorLine::None;

@@ -116,7 +116,9 @@ double heldMillivolts(const scope::ChannelMetadata &m, const ChannelOptions &o) 
 }
 bool drawable(double scale) { return std::isfinite(scale) && scale >= 1 && scale <= 16777216; }
 int64_t axisFactor(unsigned height, unsigned gain, double scale, int divisions) {
-    return std::llround(double(height - 1) * 4294967296.0 * gain / (100 * divisions * scale));
+    const double factor = double(height - 1) * 4294967296.0 * gain / (100 * divisions * scale);
+    // An independent MATH preset can be much finer than the codes in a loaded record.
+    return std::llround(std::min(factor, double(int64_t{1} << 62)));
 }
 int16_t axisOrigin(unsigned height, int position, int divisions) {
     const int span = int(height) - 1;
@@ -134,13 +136,11 @@ double Axis::millivolts(const scope::ChannelMetadata &m, const ChannelOptions &o
 }
 bool Axis::configure(const scope::ChannelMetadata &m, const ChannelOptions &o, unsigned height, int divisions) {
     zeroQ8 = 0;
-    codesPerDivisionQ8 = 8192;
-    double scale = codesPerDivisionQ8;
+    double scale = 8192;
     if (m.calibrated) {
         scale = millivolts(m, o) * .256 / m.voltsPerCode;
         if (!drawable(scale) || std::abs(m.zeroCode) > 32768)
             return false;
-        codesPerDivisionQ8 = int32_t(std::lround(scale));
         zeroQ8 = int32_t(std::lround(m.zeroCode * 256));
     }
     basePermille = base(m);
@@ -152,11 +152,10 @@ bool Axis::configure(const scope::ChannelMetadata &m, const ChannelOptions &o, u
         factor = -factor;
     return factor != 0;
 }
-void Axis::configureMath(double divisionQ8, const MathView &options, unsigned height, int divisions) {
+void Axis::configureMath(double divisionQ8, int position, unsigned height, int divisions) {
     zeroQ8 = 0;
-    origin = axisOrigin(height, options.positionPermille, divisions);
-    codesPerDivisionQ8 = int32_t(std::lround(divisionQ8));
-    factor = axisFactor(height, options.gainPercent, divisionQ8, divisions);
+    origin = axisOrigin(height, position, divisions);
+    factor = axisFactor(height, 100, divisionQ8, divisions);
 }
 int16_t Axis::base(const scope::ChannelMetadata &m) {
     // A calibrated record compensates its codes for the analog zero, so the zero's line has to be

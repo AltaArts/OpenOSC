@@ -15,6 +15,7 @@ void PlotJson::encode(JsonObject root, const plot::Options &o) {
         mathView["position_permille"] = o.mathView.positionPermille;
         mathView["gain_percent"] = o.mathView.gainPercent;
         mathView["remove_dc"] = o.mathView.removeDc;
+        if (o.mathView.scaleStep) mathView["scale_step"] = o.mathView.scaleStep;
     }
     static constexpr const char *reductions[]={"peak","mean","auto"};
     root["reduction"]=reductions[unsigned(o.reduction)];

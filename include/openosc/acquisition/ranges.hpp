@@ -18,6 +18,6 @@ public:
         unsigned result;
         return index(millivolts, result);
     }
-    static uint32_t millivolts(unsigned index) { return index < Count ? Values[index] : 0; }
+    static constexpr uint32_t millivolts(unsigned index) { return index < Count ? Values[index] : 0; }
 };
 } // namespace openosc::scope

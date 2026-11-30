@@ -90,7 +90,7 @@ void ScopeScreen::cards() {
     const auto &view = host_.channelView(); // Each card names and tints its input by its on-screen slot.
     char scale[24], time[24], value[64], title[64], details[160];
     const bool mathReady = framed && model.storage().traces[plot::MathView::TraceIndex].enabled;
-    const auto scaleValue = mathSelected_ ? plot::ChannelScale{mathReady ? model.mathPerDivision() : 0, selected.calibrated ? "V" : "cnt"}
+    const auto scaleValue = mathSelected_ ? plot::ChannelScale{mathReady ? model.mathPerDivision() : 0, shown.channels[0].calibrated ? "V" : "cnt"}
         : plot::DisplayScale::channel(selected, framed ? model.options().channels[channel_] : plot::ChannelOptions{});
     if (!mathSelected_ || mathReady) plot::Format::quantity(scaleValue.perDivision, scaleValue.unit, scale, sizeof scale, 3);
     else std::snprintf(scale, sizeof scale, "--");
@@ -100,8 +100,11 @@ void ScopeScreen::cards() {
     plot::Format::quantity(secondsPerDivision, "s", time, sizeof time, 3);
     char probe[24], next[64] = "";
     plot::DisplayScale::probe(selected, probe, sizeof probe);
-    if (mathSelected_) i18n::format<TextId::ScaleOf>(title, sizeof title, "MATH");
-    else {
+    if (mathSelected_) {
+        i18n::format<TextId::ScaleOf>(title, sizeof title, "MATH");
+        if (Elements::textWidth(title, 12) > ScreenLayout::ButtonWidth - 8)
+            i18n::format<TextId::ScaleOf>(title, sizeof title, i18n::Variant::Short, "MATH");
+    } else {
         char channel[8];
         std::snprintf(channel, sizeof channel, "CH%u", view.number(channel_));
         i18n::format<TextId::ScaleOf>(title, sizeof title, channel);

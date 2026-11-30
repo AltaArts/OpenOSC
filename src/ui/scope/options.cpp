@@ -1,5 +1,6 @@
 #include "openosc/ui/scope/options.hpp"
 #include "openosc/acquisition/timebases.hpp"
+#include "openosc/ui/scope/math_scale.hpp"
 #include <algorithm>
 #include <cmath>
 #include <iterator>
@@ -24,13 +25,15 @@ bool Options::valid() const {
     const auto &c = cursors;
     return c.xA <= 1000 && c.xB <= 1000 && c.yA <= 1000 && c.yB <= 1000 && c.channel < 2 &&
            mathView.positionPermille >= -1000 && mathView.positionPermille <= 2000 &&
-           mathView.gainPercent >= MathView::MinimumGain && mathView.gainPercent <= MathView::MaximumGain;
+           mathView.gainPercent >= MathView::MinimumGain && mathView.gainPercent <= MathView::MaximumGain &&
+           mathView.scaleStep <= MathScale::Count;
 }
 void Options::restoreHeldView(const Options &saved) {
     zoom = saved.zoom; zoomOut = saved.zoomOut; panPpb = saved.panPpb; heldTimebaseNs = saved.heldTimebaseNs;
     centerHeldTrigger = saved.centerHeldTrigger;
     mathView.positionPermille = saved.mathView.positionPermille;
     mathView.gainPercent = saved.mathView.gainPercent;
+    mathView.scaleStep = saved.mathView.scaleStep;
     for (unsigned c = 0; c < 2; ++c) {
         channels[c].gainPercent = saved.channels[c].gainPercent;
         channels[c].positionPermille = saved.channels[c].positionPermille;
