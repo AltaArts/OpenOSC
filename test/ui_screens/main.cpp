@@ -1,6 +1,6 @@
 // The main screens in every language of locales/languages.json, drawn by the real views
 // (scripts/test_ui_screens.py builds and runs this): Scope with a record, its FFT and Trigger panel,
-// the DMM digital and analog, the generator and its Wave panel, the Bode plot, results and table, the
+// the DMM digital, analog and live trend, the generator and its Wave panel, the Bode plot, results and table, the
 // decoder's panel, table and strip with decoded events, and a long notice.
 // Gate for each language: no critical overflow (a setting, value, reading, state or warning that does
 // not fit: ui::TextDiagnostics), no label clipped (one ending in an ellipsis is a name and allowed) or
@@ -103,6 +103,32 @@ std::string cell(const char *text) {
     for (const char *p = text; *p; ++p) out += *p == '\n' ? "\\n" : *p == '\t' ? "\\t" : std::string(1, *p);
     return out;
 }
+bool trendOverloads() {
+    dmm::History history;
+    history.push(1000, 1000000);
+    history.overload(1300000);
+    history.overload(1600000);
+    history.push(3000, 1620000);
+    const auto check = [&](bool expectEmptyGap) {
+        bool emptyGap = false, mixed = false, low = false, high = false;
+        for (unsigned i = 0; i < dmm::History::Columns; ++i) {
+            dmm::History::Column column;
+            if (!history.column(i, 1620000, column)) continue;
+            if (column.empty()) {
+                emptyGap |= column.overload;
+                continue;
+            }
+            if (column.minimum < 1000 || column.maximum > 3000) return false;
+            low |= column.minimum == 1000;
+            high |= column.maximum == 3000;
+            mixed |= column.overload;
+        }
+        return low && high && mixed && emptyGap == expectEmptyGap;
+    };
+    return check(true) &&
+        history.span(dmm::History::DefaultSpan - 1) && check(true) &&
+        history.span(dmm::History::DefaultSpan + 1) && check(false);
+}
 } // namespace
 
 int main(int argc, char **argv) {
@@ -114,6 +140,10 @@ int main(int argc, char **argv) {
     lv_display_set_color_format(display, LV_COLOR_FORMAT_RGB565);
     lv_display_set_buffers(display, screens[0], screens[1], sizeof screens[0], LV_DISPLAY_RENDER_MODE_DIRECT);
     lv_display_set_flush_cb(display, flush);
+    if (!trendOverloads()) {
+        std::puts("DMM trend overload and span changes FAILED");
+        return 1;
+    }
     const auto theme = Theme::defaults();
     ApplicationView view;
 
@@ -265,6 +295,28 @@ int main(int argc, char **argv) {
         begin("dmm-analog");
         view.multimeter(result, false, DataStatus::Ok, ui::MeterContext{&statistics, nullptr, nullptr, 3, true, 0, 0});
         shot(display);
+        begin("dmm-trend");
+        dmm::History trend;
+        const auto interval = trend.spanUs() / dmm::History::Columns;
+        for (unsigned c = 0; c < dmm::History::Columns; ++c) {
+            const auto time = c * interval;
+            if (c >= 102 && c < 138) trend.overload(time);
+            else trend.push(12000 + 1800 * std::sin(c * .07), time);
+        }
+        result.kind = dmm::Kind::Resistance;
+        result.primary = {10600, Quantity::Resistance, DataStatus::Ok};
+        std::strcpy(result.mainText, "10.600"); result.rawMagnitude = 10600; std::strcpy(result.unit, "kOhm");
+        ui::MeterContext trendContext;
+        trendContext.history = &trend;
+        trendContext.display = 2;
+        trendContext.nowUs = trend.spanUs() - interval;
+        view.multimeter(result, false, DataStatus::Ok, trendContext);
+        shot(display);
+        lv_font_glyph_dsc_t omega{};
+        if (!lv_font_get_glyph_dsc(ui::Elements::font(12), &omega, U'Ω', 0) || !omega.resolved_font) {
+            std::printf("%s: Ω is missing from the DMM trend font\n", language.c_str());
+            ++failed;
+        }
         // The generator and its Wave panel.
         fresh();
         begin("generator");

@@ -5,6 +5,7 @@
 #include "openosc/measurement/dmm/result.hpp"
 #include "openosc/measurement/dmm/relative.hpp"
 #include "openosc/measurement/dmm/temperature.hpp"
+#include <bitset>
 #include <optional>
 #include <cstddef>
 #include <cstring>
@@ -55,25 +56,28 @@ struct StatisticsView {
            averageExponent = DisplayPrefix::Unknown; // Statistics' quanta.
     static StatisticsView of(const Statistics &statistics, Quantity shown, double offset);
 };
-// The live trend (ui::MeterTrend): the valid readings of the last span() reduced to Columns time
-// columns, the newest at the right, each the min/max envelope of its readings. The
+// The live trend (ui::MeterTrend): the last span() reduced to Columns time columns, the newest
+// at the right. Each keeps the min/max envelope of its readings and whether an overload occurred. The
 // columns are slots of absolute time (us * Columns / span), so the plot starts empty and fills from
-// the right at a fixed time per column. 8 bytes a column: the firmware's DTCM keeps 48 KiB of stack.
-// No slot is kept with a column: push() empties the columns of the slots it passes, so the array
-// always holds exactly the Columns slots ending at the newest reading's.
+// the right at a fixed time per column. Two floats and one bit per column keep the DTCM cost low.
+// Advancing empties the slots passed, so the array holds the Columns slots ending at the newest.
 // A new span (Up/Down on the trend) re-buckets what is kept:
 // coarser columns merge the finer ones; finer: each coarser column is one point at its middle.
 class History {
+    struct Range {
+        float minimum = 1, maximum = 0;
+        bool empty() const { return minimum > maximum; }
+    };
+
 public:
     static constexpr unsigned Columns = 240;
     static constexpr unsigned SpanCount = 8, DefaultSpan = 2;
     static constexpr uint32_t SpanSeconds[SpanCount] = {10, 30, 60, 120, 300, 600, 1800, 3600};
-    struct Column {
-        float minimum = 1, maximum = 0; // Empty while minimum > maximum.
-        bool empty() const { return minimum > maximum; }
-        bool overload() const { return minimum == 1 && maximum == -1; } // Only OL: the curve breaks there.
+    struct Column : Range {
+        bool overload = false;
     };
-    void push(double value, uint64_t timeUs); // HUGE_VAL: an OL (column() gives it, overload()).
+    void push(double value, uint64_t timeUs);
+    void overload(uint64_t timeUs);
     bool span(unsigned index); // Clamped to SpanCount; true when it changed (the columns re-bucketed).
     unsigned span() const { return span_; }
     uint64_t spanUs() const { return uint64_t(SpanSeconds[span_]) * 1000000; }
@@ -82,7 +86,8 @@ public:
     bool column(unsigned index, uint64_t endUs, Column &output) const;
     bool empty() const { return !any_; }
     void reset() {
-        any_ = false; latestUs_ = 0; for (auto &column : columns_) column = Column{};
+        any_ = false; latestUs_ = 0; for (auto &column : columns_) column = Range{};
+        overloads_.reset();
         for (auto &mark : marks_) mark = 0;
     }
     // A HOLD's marks: after one the trend's clock goes on MarkGapColumns later (gapUs) and marks the
@@ -101,8 +106,10 @@ public:
 
 private:
     uint32_t slotOf(uint64_t us) const { return uint32_t(us * Columns / spanUs()); }
-    static void merge(Column &into, const Column &from);
-    Column columns_[Columns]; // By slot % Columns.
+    unsigned advance(uint64_t timeUs); // Ring index, or Columns for a reading older than the window.
+    static void merge(Range &into, const Range &from);
+    Range columns_[Columns]; // By slot % Columns.
+    std::bitset<Columns> overloads_;
     uint64_t marks_[MaxMarks]{}; // Trend times + 1 (0: none), a ring from nextMark_.
     unsigned nextMark_ = 0;
     uint64_t latestUs_ = 0;
