@@ -73,11 +73,13 @@ void Session::typeK(bool enabled, uint64_t nowUs) {
 
 void History::merge(Column &into, const Column &from) {
     if (into.empty()) { into = from; return; }
+    if (from.empty()) return; // An OL does not clear a column's readings.
     into.minimum = std::min(into.minimum, from.minimum);
     into.maximum = std::max(into.maximum, from.maximum);
 }
 void History::push(double value, uint64_t timeUs) {
-    if (!std::isfinite(value))
+    const bool overload = value == HUGE_VAL;
+    if (!std::isfinite(value) && !(overload && any_))
         return;
     const uint32_t slot = slotOf(timeUs), latest = slotOf(latestUs_);
     if (any_ && slot + Columns <= latest) return; // Older than the window.
@@ -87,6 +89,7 @@ void History::push(double value, uint64_t timeUs) {
     const float reading = float(value);
     Column sample;
     sample.minimum = sample.maximum = reading;
+    if (overload) { sample.minimum = 1; sample.maximum = -1; }
     merge(columns_[slot % Columns], sample);
     if (!any_ || timeUs > latestUs_) latestUs_ = timeUs;
     any_ = true;
@@ -136,7 +139,7 @@ bool History::column(unsigned index, uint64_t endUs, Column &output) const {
     // Newer than the newest reading, or older than the slots kept.
     if (slot > latest || slot + Columns <= latest) return false;
     const auto &column = columns_[slot % Columns];
-    if (column.empty()) return false;
+    if (column.empty() && !column.overload()) return false;
     output = column;
     return true;
 }
@@ -207,6 +210,7 @@ bool Session::accept(const uint8_t *packet, size_t bytes, uint64_t timestampUs, 
     if (awaiting_ && settles) awaiting_ = false;
     // Skip OL and other invalid readings, including the "--." placeholder. The next valid reading
     // in the same measurement context continues the statistics and trend (GitHub #218).
+    if (!awaiting_ && candidate.primary.status == DataStatus::Overload) history_.push(HUGE_VAL, trendTime(timestampUs));
     if (awaiting_ || !candidate.primary.valid()) return true;
     if (trendQuantity_ != candidate.primary.quantity) { history_.reset(); trendQuantity_ = candidate.primary.quantity; }
     if (stats_.push(candidate.primary, DisplayPrefix::exponent(Resolution::of(candidate).quantum())))
