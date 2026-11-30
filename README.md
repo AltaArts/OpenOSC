@@ -5,6 +5,7 @@
 [![ZT706S firmware downloads](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fbve%2FOpenOSC%2Fdownload-badges%2Fdownloads.json&query=%24.ZT706S&label=ZT706S%20downloads&color=brightgreen&style=plastic)](https://github.com/bve/OpenOSC/releases)
 [![Latest release](https://img.shields.io/github/v/release/bve/OpenOSC?style=plastic)](https://github.com/bve/OpenOSC/releases/latest)
 [![GitHub stars](https://img.shields.io/github/stars/bve/OpenOSC?style=plastic)](https://github.com/bve/OpenOSC/stargazers)
+[![OpenOSC on Upstar](https://upstar.dev/badge/bve/OpenOSC.svg)](https://upstar.dev/r/bve/OpenOSC)
 
 Open-source firmware for the **ZT703S** and **ZT706S** handheld oscilloscope multimeters.
 
