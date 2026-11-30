@@ -181,7 +181,7 @@ Captured on a ZT703S running OpenOSC. The Bode screens replay a recorded twin-T 
   Hold **AUTO** for 2 s in Y-T to open **Zoom & Pan**. Up/Down zoom the view, Left/Right pan, and
   **F4** returns to the previous card. The **Classic** profile uses a tap to reset pan and a hold to
   start Auto Setup. Choose the profile and the **F2**/**F4** hold actions in **Settings → Display → Scope shortcuts**
-- Hold **F1** to choose the selected channel's probe ratio, including 10000:1 (**X10K** on the Position card).
+- Hold **F1** to choose the selected channel's probe ratio, including 20:1, 200:1 and 10000:1 (**X10K** on the Position card).
   Hold **F2** for Home view or Reset zoom & pan. Hold **F4** to open the assigned editor.
   Returning from the Cursor settings shortcut selects the first enabled cursor for arrow-key control
 - Configurable on-screen measurements, two per channel in the footer, time and level cursors
