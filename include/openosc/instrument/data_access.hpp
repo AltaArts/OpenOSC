@@ -179,6 +179,7 @@ class DataAccess : private calibration::ZeroInstrument, private generator::BusCl
     bool serialMeter(bool enabled);
     const board::DmmSerialOutput &meterSerial() const { return serial_; }
     bool dmmBusy() const { return dmm_.busy(); }
+    bool dmmFunctionPending() const { return dmm_.functionPending(meter_.latest()); }
     // DMM chip restarts that brought it back (dmm::LinkWatchdog); its function is then lost.
     uint32_t dmmRestarts() const { return watchdog_.restarts(); }
     uint32_t dmmReselects() const { return watchdog_.reselects(); } // Powered again in its default function, silently.

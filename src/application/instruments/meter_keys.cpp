@@ -52,6 +52,12 @@ void ApplicationController::meterKeys(uint32_t keys, uint32_t now) {
         view_.notify(Tooltip::Unavailable, tr(TextId::MsgReleaseHoldToChangeFunction), now);
         return;
     }
+    // Hold off deciding whether to recall or step until the current group is known. The UART
+    // can finish sending a group key before the DMM sends a reading for its new function.
+    if (prefs_.meterRememberFunction && data_.dmmFunctionPending()) {
+        view_.notify(Tooltip::Unavailable, tr(TextId::MsgMeasurementCommandBusy), now);
+        return;
+    }
     using F = dmm::Function;
     const auto current = !meter.latest().sequence ? F::Unknown : meter.typeK() ? F::Temperature : dmm::Functions::identify(meter.latest());
     dmm::CommandGroup group = dmm::CommandGroup::Voltage;
@@ -65,8 +71,7 @@ void ApplicationController::meterKeys(uint32_t keys, uint32_t now) {
         static constexpr F first[] = {F::VoltageDc, F::Resistance, F::CurrentDc, F::MillivoltsDc, F::MilliampsDc};
         const F last = meterGroupLast_[unsigned(group)];
         if (last != F::Unknown && last != first[unsigned(group)] && (last != F::Temperature || prefs_.meter.temperature.configured())) {
-            // A second press while the selection is still stepping is refused, as a group key would be.
-            if (data_.dmmSelectionStatus() == DataStatus::Busy || !meterCommand(data_.selectDmmFunction(last)))
+            if (!meterCommand(data_.selectDmmFunction(last)))
                 view_.notify(Tooltip::Unavailable, tr(TextId::MsgMeasurementCommandBusy), now);
             return;
         }

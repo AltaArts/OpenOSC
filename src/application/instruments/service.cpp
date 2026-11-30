@@ -62,7 +62,8 @@ void ApplicationController::serviceInstruments(uint32_t now) {
         const bool selectable = function != dmm::Function::Unknown && (function != dmm::Function::Temperature || meter.typeK());
         // Remember function (GitHub #228) records each confirmed function, whether chosen by a key, over SCPI
         // or restored at startup.
-        if (selectable) meterGroupLast_[unsigned(dmm::Functions::group(function))] = function;
+        if (selectable && !data_.dmmFunctionPending())
+            meterGroupLast_[unsigned(dmm::Functions::group(function))] = function;
         if (selectable && prefs_.meterFunction != unsigned(function)) {
             prefs_.meterFunction = state_.meter.function = unsigned(function); changed(now); dataRefresh_ = true;
             if (visible) refreshMeterPanel();

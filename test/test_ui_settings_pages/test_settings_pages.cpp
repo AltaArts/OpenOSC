@@ -6,7 +6,7 @@
 // With OPENOSC_SCREENSHOTS=<directory>, every page is also written there as settings-<code>-<n>.bmp.
 #include "openosc/i18n/text.hpp"
 #include "openosc/platform/input.hpp"
-#include "openosc/settings/preferences.hpp"
+#include "openosc/settings/preferences_json.hpp"
 #include "openosc/ui/components/menu_palette.hpp"
 #include "openosc/ui/components/text_fit.hpp"
 #include "openosc/ui/editors/property_navigator.hpp"
@@ -156,6 +156,29 @@ void test_every_settings_page_in_every_language() {
     if (critical || clipped) TEST_FAIL_MESSAGE(failures.c_str());
 }
 
+void test_dmm_function_memory_setting_round_trip() {
+    using Page = ui::SettingsPage;
+    using Action = ui::SettingsAction;
+    ui::SettingsMenu settings;
+    settings.open(Page::Display, Action::MeterRememberFunction);
+    const auto row = settings.selected();
+    TEST_ASSERT_EQUAL(int(Action::MeterRememberFunction), int(settings.entry(row).action));
+
+    Preferences initial, decoded;
+    ui::SettingsProperties rows(settings, initial, initial.scope.runMode);
+    TEST_ASSERT_EQUAL(int(ui::PropertyKind::Toggle), int(rows.kind(row)));
+    TEST_ASSERT_EQUAL_UINT(0, rows.option(row));
+    static char json[PreferencesJson::MaxBytes + 1];
+    for (unsigned option : {1u, 0u}) {
+        TEST_ASSERT_TRUE(rows.choose(row, option));
+        const size_t bytes = PreferencesJson::encode(rows.preferences(), json, sizeof json);
+        TEST_ASSERT_GREATER_THAN_UINT(0, bytes);
+        TEST_ASSERT_EQUAL(option != 0, std::strstr(json, "\"remember_function\"") != nullptr);
+        TEST_ASSERT_TRUE(PreferencesJson::parse(json, bytes, decoded));
+        TEST_ASSERT_EQUAL(option != 0, decoded.meterRememberFunction);
+    }
+}
+
 int main() {
     lv_init();
     display = lv_display_create(320, 240);
@@ -174,5 +197,6 @@ int main() {
     lv_obj_set_scrollable(menu, false);
     UNITY_BEGIN();
     RUN_TEST(test_every_settings_page_in_every_language);
+    RUN_TEST(test_dmm_function_memory_setting_round_trip);
     return UNITY_END();
 }
