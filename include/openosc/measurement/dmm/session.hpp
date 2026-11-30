@@ -71,13 +71,14 @@ public:
     struct Column {
         float minimum = 1, maximum = 0; // Empty while minimum > maximum.
         bool empty() const { return minimum > maximum; }
+        bool overload() const { return minimum == 1 && maximum == -1; } // Only OL: the curve breaks there.
     };
-    void push(double value, uint64_t timeUs);
+    void push(double value, uint64_t timeUs); // HUGE_VAL: an OL (column() gives it, overload()).
     bool span(unsigned index); // Clamped to SpanCount; true when it changed (the columns re-bucketed).
     unsigned span() const { return span_; }
     uint64_t spanUs() const { return uint64_t(SpanSeconds[span_]) * 1000000; }
     // Column `index` (0 oldest .. Columns-1 newest) of the window ending at endUs (or at the newest
-    // reading, when that is later); false without readings in it.
+    // reading, when that is later); false without readings or OL in it.
     bool column(unsigned index, uint64_t endUs, Column &output) const;
     bool empty() const { return !any_; }
     void reset() {

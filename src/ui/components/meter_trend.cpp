@@ -17,6 +17,7 @@ constexpr int LabelHeight = MeterTrend::LabelHeight, LabelInset = 0; // The scal
 constexpr int DashWidth = 3, DashGap = 3, ExtremumGap = 3; // The extrema's dashed lines, after their labels.
 constexpr int MarkDash = 2, MarkGap = 2; // A HOLD's two dashed lines: their dashes, the pixels between them.
 constexpr unsigned ValueDivisions = 4; // About this many round value steps over the window's range.
+constexpr uint8_t BreakRow = 254; // An OL column (rows_): the curve breaks there.
 void duration(unsigned seconds, char *output, size_t capacity) { // "2 s", "5 min", "1 h".
     if (seconds >= 3600 && seconds % 3600 == 0) std::snprintf(output, capacity, "%u h", seconds / 3600);
     else if (seconds >= 60 && seconds % 60 == 0) std::snprintf(output, capacity, "%u min", seconds / 60);
@@ -151,7 +152,7 @@ void MeterTrend::drawCurve(lv_layer_t *layer, const lv_area_t &area) const {
     if (!rows_) return;
     lv_draw_line_dsc_t line;
     lv_draw_line_dsc_init(&line);
-    line.color = lv_color_hex(curveColor_); line.width = 1;
+    line.color = lv_color_hex(curveColor_); line.width = 2;
     const lv_area_t &clip = layer->_clip_area;
     const auto segment = [&](int x1, int y1, int x2, int y2) {
         if (std::max(x1, x2) < clip.x1 || std::min(x1, x2) > clip.x2 || std::max(y1, y2) < clip.y1 || std::min(y1, y2) > clip.y2) return;
@@ -174,7 +175,8 @@ void MeterTrend::drawCurve(lv_layer_t *layer, const lv_area_t &area) const {
     };
     for (unsigned c = 0; c < dmm::History::Columns; ++c) {
         while (mark < markCount_ && unsigned(marks_[mark]) <= c) { finish(); ++mark; }
-        if (rows_[2 * c] == NoRow) continue;
+        if (rows_[2 * c] == BreakRow) finish();
+        if (rows_[2 * c] >= BreakRow) continue;
         const int x = columnX(area, c);
         int a = area.y1 + rows_[2 * c], b = area.y1 + rows_[2 * c + 1];
         if (joined && std::abs(lastY - b) < std::abs(lastY - a)) std::swap(a, b);
@@ -250,7 +252,7 @@ void MeterTrend::update(const dmm::History *history, uint64_t nowUs, Quantity qu
     double low = 0, high = 0;
     dmm::History::Column column;
     for (unsigned c = 0; history && c < dmm::History::Columns; ++c) {
-        if (!history->column(c, nowUs, column)) continue;
+        if (!history->column(c, nowUs, column) || column.overload()) continue;
         if (!any || column.minimum < low) low = column.minimum;
         if (!any || column.maximum > high) high = column.maximum;
         any = true;
@@ -282,12 +284,15 @@ void MeterTrend::update(const dmm::History *history, uint64_t nowUs, Quantity qu
     bool changed = false;
     for (unsigned c = 0; c < dmm::History::Columns; ++c) {
         uint8_t low = NoRow, high = NoRow;
-        if (any && history->column(c, nowUs, column)) { low = row(column.minimum); high = row(column.maximum); }
+        if (any && history->column(c, nowUs, column)) {
+            if (column.overload()) low = high = BreakRow;
+            else { low = row(column.minimum); high = row(column.maximum); }
+        }
         if (rows_[2 * c] != low || rows_[2 * c + 1] != high) { rows_[2 * c] = low; rows_[2 * c + 1] = high; changed = true; }
     }
     if (changed) lv_obj_invalidate(plot_);
     if (texts_->empty == any) { texts_->empty = !any; lv_obj_invalidate(plot_); }
-    static constexpr const char *units[] = {"", "V", "A", "Ohm", "F", "Hz"};
+    static constexpr const char *units[] = {"", "V", "A", "\xce\xa9", "F", "Hz"};
     const char *unit = unsigned(quantity) < 6 ? units[unsigned(quantity)] : "";
     // A value as shown, its unit (with its prefix) a space after the number: "10.4 mV", "20.5 °C".
     const auto format = [&](double value, unsigned precision, char *output, size_t capacity) {
