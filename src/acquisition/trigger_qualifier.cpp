@@ -13,6 +13,7 @@ TriggerQualifier::TriggerQualifier(const TriggerSettings &s, Rational rate)
     : type_(s.type), condition_(s.condition), rate_(rate), event_(s.videoEvent) {
     if (s.type == TriggerType::Video) {
         const bool ntsc = s.videoStandard == VideoStandard::Ntsc;
+        resolved_ = rate.valid() && uint64_t(rate.numerator) >= uint64_t(TriggerSettings::MinimumVideoRate) * rate.denominator;
         lineNs_ = ntsc ? 63556 : 64000; halfLineNs_ = lineNs_ / 2;
         const unsigned n = s.videoLine;
         // Count line n in half lines from the closest field start before it. PAL line 1 starts with field 1's
@@ -47,12 +48,13 @@ bool TriggerQualifier::qualifies(uint64_t points) const {
     return false;
 }
 bool TriggerQualifier::videoPulse() {
+    if (!resolved_) return false; // The sample rate is too low to tell the pulse widths apart.
     const uint32_t s = start_;
     // Compare widths in time rather than whole points: at 1 MS/s a 2.35 us equalizing pulse spans 2 or 3 points.
-    const double ns = rate_.valid() ? double(end_ - start_) * 1e9 / rate_.value() : 0;
+    const double ns = double(end_ - start_) * 1e9 / rate_.value();
     const bool broad = ns >= 12000, line = ns > 3500 && ns < 8000; // Equalizing pulses are 2.3 us, line syncs 4.7 us and broad pulses 27 us.
     bool hit = false;
-    if (lineArmed_ && rate_.valid()) {
+    if (lineArmed_) {
         // Count half lines from the last counted pulse rather than from the field start, so that a source
         // whose line rate is off by a percent still reaches the right line. Pulses between the counted
         // positions (noise) are ignored.
@@ -64,9 +66,8 @@ bool TriggerQualifier::videoPulse() {
         }
     }
     if (broad && !lastBroad_) { // The first broad pulse of a vertical interval starts a field.
-        unsigned field = 0;
-        // Below 1 MS/s an equalizing pulse can measure as a line sync, so the field is left unknown there.
-        if (lastValid_ && s - lastLine_ <= points(8 * uint64_t(lineNs_)) && rate_.valid() && rate_.value() >= 1e6) {
+        unsigned field = 0; // Unknown without a line sync shortly before.
+        if (lastValid_ && s - lastLine_ <= points(8 * uint64_t(lineNs_))) {
             const double halves = double(s - lastLine_) * 1e9 / rate_.value() / halfLineNs_;
             field = uint64_t(halves + .5) % 2 ? 2 : 1; // A whole number of lines after the last line sync is field 1.
         }

@@ -28,7 +28,7 @@ bool TriggerGate::prepare(const TriggerSettings &settings,Rational rate,uint32_t
         !TriggerDelayPlan::sampleTicks(pre+slack,rate,clock_,preTicks_) ||
         !TriggerDelayPlan::sampleTicks(samples-1-pre+slack,rate,clock_,postTicks_) ||
         !resources_.acquire(PeripheralResources::ScopeTrigger,lease_)) return false;
-    preTicks_+=uint64_t(clock_)*settleMs/1000;
+    preTicks_+=uint64_t(clock_)*(uint64_t(settleMs)+settings.videoSearchMs())/1000;
     settings_=settings;
     line_=settings_.channel==Channel::Ch1 ? 1U<<15 : 1U;
     configureLines();
@@ -111,7 +111,8 @@ void TriggerGate::elapsed() {
     TIM14->DIER=0; deadlineValid_=false;
     if (phase_==Phase::Filling) {
         phase_=Phase::Armed;
-        if (forcePending_) { forcePending_=false; event(false); return; } // Forced while filling.
+        // A timed video search has already collected the sync history in the ring.
+        if (forcePending_ || settings_.videoSearchMs()) { forcePending_=false; event(false); return; } // Forced while filling.
         // The vector first (its NVIC pending cleared, then enabled), then the one SRD write: the
         // line unmasked. Masked through the prefill, it holds no request; from here every edge is
         // taken, after this ISR returns (the same priority).

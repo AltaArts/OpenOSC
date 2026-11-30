@@ -1,6 +1,8 @@
 // The video trigger (TriggerType::Video, GitHub #82) on synthetic PAL and NTSC sync: negative sync
 // tips at -60 codes, blanking at 0, picture at +30, fed point by point to TriggerQualifier.
 #include "openosc/acquisition/trigger_qualifier.hpp"
+#include "openosc/acquisition/sample_plan.hpp"
+#include "openosc/acquisition/trigger_record.hpp"
 #include <cmath>
 #include <vector>
 #include <unity.h>
@@ -34,14 +36,15 @@ double widthNs(Kind k) { return k == Eq ? 2350 : k == Line ? 4700 : 27300; }
 uint32_t point(double ns) { return uint32_t(std::ceil(ns * Rate / 1e9)); }
 
 struct Run { std::vector<uint32_t> hits; uint32_t frames; };
-// `frames` frames from line 1.0 of the first, after the previous frame's last 12 lines.
-Run run(const Standard &s, VideoEvent event, unsigned line = 1, unsigned frames = 3, uint32_t rate = Rate) {
+// `frames` frames from line 1.0 of the first, after the previous frame's last 12 lines. The record
+// starts `skip` points into that stream (a capture that began inside a pulse); hits count from the stream.
+Run run(const Standard &s, VideoEvent event, unsigned line = 1, unsigned frames = 3, Rational rate = {Rate, 1}, uint32_t skip = 0) {
     TriggerSettings t;
     t.type = TriggerType::Video; t.edge = Edge::Falling; t.level = -30;
     t.videoStandard = s.lines == 525 ? VideoStandard::Ntsc : VideoStandard::Pal;
     t.videoEvent = event; t.videoLine = uint16_t(line);
-    TriggerQualifier q(t, Rational{rate, 1});
-    const auto point = [rate](double ns) { return uint32_t(std::ceil(ns * rate / 1e9)); };
+    TriggerQualifier q(t, rate);
+    const auto point = [&rate](double ns) { return uint32_t(std::ceil(ns * rate.value() / 1e9)); };
     const double frameNs = s.lineNs * s.lines, lead = 12 * s.lineNs;
     std::vector<std::pair<uint32_t, uint32_t>> tips;
     for (int f = -1; f < int(frames); ++f)
@@ -56,7 +59,7 @@ Run run(const Standard &s, VideoEvent event, unsigned line = 1, unsigned frames 
     for (uint32_t i = 0; i < total; ++i) {
         while (k < tips.size() && tips[k].second <= i) ++k;
         const bool tip = k < tips.size() && i >= tips[k].first && i < tips[k].second;
-        if (q.feed(int16_t(tip ? -60 : i % 640 > 120 ? 30 : 0))) r.hits.push_back(q.point());
+        if (i >= skip && q.feed(int16_t(tip ? -60 : i % 640 > 120 ? 30 : 0))) r.hits.push_back(skip + q.point());
     }
     return r;
 }
@@ -118,20 +121,141 @@ void test_ntsc() {
     TEST_ASSERT_EQUAL(2, two.hits.size());
     near(at(s, 1, 2, Eq), two.hits[0]);
 }
-// At 1 MS/s an equalizing pulse spans 2 or 3 points: never a line sync, so field parity holds.
-void test_slow_rate() {
-    const auto s = pal();
-    for (const auto event : {VideoEvent::Field1, VideoEvent::Field2}) TEST_ASSERT_EQUAL(3, run(s, event, 1, 3, 1000000).hits.size());
-    // Below 1 MS/s the field is not told: Field 1 and 2 stay silent rather than firing on the wrong one.
-    for (const auto event : {VideoEvent::Field1, VideoEvent::Field2}) TEST_ASSERT_EQUAL(0, run(s, event, 1, 3, 500000).hits.size());
-    TEST_ASSERT_EQUAL(6, run(s, VideoEvent::AnyField, 1, 3, 500000).hits.size());
+// A record that starts inside the broad pulses of a vertical interval: its second or later broad pulse
+// is no field start. Cut inside a pulse and inside a serration, for both standards; the next whole
+// vertical interval still triggers.
+void test_cut_vertical_interval() {
+    for (const auto &s : {pal(), ntsc()}) {
+        const bool isPal = s.lines == 625;
+        const double first = isPal ? 1.0 : 4.0, next = isPal ? 313.5 : 266.5;
+        for (const double into : {0.2, 0.45, 0.7, 1.2, 1.45, 1.7, 2.2}) { // Lines after the first broad pulse's start.
+            const uint32_t skip = point(12 * s.lineNs + (first - 1 + into) * s.lineNs);
+            const auto r = run(s, VideoEvent::AnyField, 1, 1, {Rate, 1}, skip);
+            TEST_ASSERT_EQUAL_MESSAGE(1, r.hits.size(), isPal ? "PAL cut interval" : "NTSC cut interval");
+            near(at(s, 0, next, Broad), r.hits[0]);
+        }
+    }
 }
+// Every event works from MinimumVideoRate (1 MS/s, also as a rational rate), where an equalizing pulse
+// spans 2 or 3 points and is never a line sync; below it none triggers, rather than on a misread pulse.
+void test_minimum_rate() {
+    const auto s = pal(), n = ntsc();
+    static_assert(TriggerSettings::MinimumVideoRate == 1000000, "The documented minimum");
+    for (const Rational rate : {Rational{1000000, 1}, Rational{3000000, 3}}) {
+        TEST_ASSERT_EQUAL(6, run(s, VideoEvent::AnyField, 1, 3, rate).hits.size());
+        TEST_ASSERT_EQUAL(3, run(s, VideoEvent::Field1, 1, 3, rate).hits.size());
+        TEST_ASSERT_EQUAL(3, run(s, VideoEvent::Field2, 1, 3, rate).hits.size());
+        TEST_ASSERT_EQUAL(3 * (305 + 305) + 9, run(s, VideoEvent::AnyLine, 1, 3, rate).hits.size());
+        TEST_ASSERT_EQUAL(3, run(s, VideoEvent::Line, 400, 3, rate).hits.size());
+        TEST_ASSERT_EQUAL(3, run(n, VideoEvent::Field1, 1, 3, rate).hits.size());
+        TEST_ASSERT_EQUAL(3, run(n, VideoEvent::Field2, 1, 3, rate).hits.size());
+    }
+    // 500 kS/s once took equalizing pulses for line syncs, 80 kS/s any one-point sync for a broad pulse.
+    for (const Rational rate : {Rational{999999, 1}, Rational{500000, 1}, Rational{80000, 1}})
+        for (const auto event : {VideoEvent::AnyField, VideoEvent::Field1, VideoEvent::Field2, VideoEvent::AnyLine, VideoEvent::Line}) {
+            TEST_ASSERT_EQUAL(0, run(s, event, 100, 3, rate).hits.size());
+            TEST_ASSERT_EQUAL(0, run(n, event, 100, 3, rate).hits.size());
+        }
+}
+void test_late_line_from_timed_capture() {
+    constexpr uint32_t Capacity = FrameMetadata::MaximumRing / 2; // Both channels on.
+    constexpr uint32_t Depth = RecordBudget::Default / 2;
+    constexpr uint32_t TimerRate = MaximumSampleRate;
+    TriggerSettings settings;
+    settings.type = TriggerType::Video;
+    settings.mode = TriggerMode::Normal;
+    settings.edge = Edge::Falling;
+    settings.level = -30;
+    settings.videoEvent = VideoEvent::Line;
+    settings.videoLine = 200;
+    SamplePlan plan;
+    TEST_ASSERT_TRUE(SamplePlan::calculate(20000, Depth, TimerRate, Capacity, plan,
+                                         SamplePlan::FullSpeedHeadroom, 1, Depth, settings.videoSearchMs(), Depth));
+    TEST_ASSERT_EQUAL(Depth, plan.count);
+    TEST_ASSERT_TRUE(plan.rate.value() >= TriggerSettings::MinimumVideoRate && plan.rate.value() < 50000000);
+
+    const uint32_t history = SamplePlan::durationPoints(plan.rate, settings.videoSearchMs());
+    const uint32_t captured = plan.count + history;
+    TEST_ASSERT_TRUE(captured + SamplePlan::FullSpeedHeadroom <= Capacity);
+    FrameMetadata metadata;
+    metadata.samples = metadata.ring = captured;
+    metadata.layout = Layout::Linear;
+    metadata.channels[1].enabled = false;
+    metadata.samplesPerSecond = plan.rate;
+    std::vector<uint16_t> samples(captured, 0);
+    const uint16_t *banks[4]{samples.data()};
+    const FrameView ring(metadata, banks, captured);
+    TEST_ASSERT_TRUE(ring.valid());
+
+    // Begin after the first field start. The first line 200 is in the ring but cannot be qualified.
+    // The next frame includes both its field start and line 200, well before the timer's event.
+    const auto standard = pal();
+    const double offsetNs = 7000000, frameNs = standard.lineNs * standard.lines;
+    const auto index = [&](double ns) {
+        return int32_t(std::ceil((ns - offsetNs) * plan.rate.value() / 1e9));
+    };
+    for (unsigned f = 0; f < 2; ++f) {
+        for (const auto &pulse : standard.pulses) {
+            const double start = f * frameNs + pulse.half * standard.lineNs / 2;
+            const int32_t first = std::max<int32_t>(0, index(start));
+            const int32_t end = std::min<int32_t>(captured, index(start + widthNs(pulse.kind)));
+            if (first < end) std::fill(samples.begin() + first, samples.begin() + end, uint8_t(-60));
+        }
+    }
+    const uint32_t expected = index(frameNs + (settings.videoLine - 1) * standard.lineNs + widthNs(Line));
+    for (const uint16_t position : {uint16_t(0), uint16_t(250), uint16_t(1000)}) {
+        settings.position = position;
+        const uint32_t pre = (plan.count - 1) * settings.position / 1000;
+        const uint32_t target = history + pre;
+        TEST_ASSERT_TRUE(target - expected > plan.count / TriggerRecord::SlackDivisor);
+        const auto frame = TriggerRecord::select(ring, settings, plan.count, target);
+        TEST_ASSERT_TRUE(frame.valid() && frame.metadata().triggered);
+        TEST_ASSERT_EQUAL(plan.count, frame.metadata().samples);
+        TEST_ASSERT_EQUAL(pre, frame.metadata().triggerIndex);
+        near(expected, frame.metadata().origin + frame.metadata().triggerIndex);
+    }
+
+    // A timed window with no video is retried until Auto's wait expires. A force still returns data.
+    std::fill(samples.begin(), samples.end(), 0);
+    TEST_ASSERT_FALSE(TriggerRecord::select(ring, settings, plan.count, history).valid());
+    settings.mode = TriggerMode::Auto;
+    TEST_ASSERT_FALSE(TriggerRecord::select(ring, settings, plan.count, history, false, false, false).valid());
+    const auto automatic = TriggerRecord::select(ring, settings, plan.count, history);
+    TEST_ASSERT_TRUE(automatic.valid() && !automatic.metadata().triggered);
+    const auto forced = TriggerRecord::select(ring, settings, plan.count, history, true);
+    TEST_ASSERT_TRUE(forced.valid() && !forced.metadata().triggered);
+
+    // The ordinary gate can time out before the video wait expires, even without comparator edges.
+    settings.videoEvent = VideoEvent::AnyLine;
+    TEST_ASSERT_FALSE(TriggerRecord::select(ring, settings, plan.count, history, false, false, false).valid());
+    TEST_ASSERT_TRUE(TriggerRecord::select(ring, settings, plan.count, history).valid());
+}
+
+void test_video_reserves_memory_at_full_depth() {
+    constexpr uint32_t Capacity = FrameMetadata::MaximumRing / 2;
+    constexpr uint32_t Depth = RecordBudget::Default / 2, HistoryMs = 64;
+    SamplePlan small, large;
+    TEST_ASSERT_TRUE(SamplePlan::calculate(20000, Depth, MaximumSampleRate, Capacity, small,
+                                         SamplePlan::FullSpeedHeadroom, 1, Depth, HistoryMs, Depth));
+    TEST_ASSERT_TRUE(SamplePlan::calculate(20000, Capacity, MaximumSampleRate, Capacity, large,
+                                         SamplePlan::FullSpeedHeadroom, 1, Depth, HistoryMs, Depth));
+    TEST_ASSERT_EQUAL(small.rate.value(), large.rate.value());
+    TEST_ASSERT_TRUE(large.count >= Depth);
+    TEST_ASSERT_TRUE(large.count + SamplePlan::durationPoints(large.rate, HistoryMs) + SamplePlan::FullSpeedHeadroom <= Capacity);
+    TEST_ASSERT_TRUE(SamplePlan::calculate(10000000, Capacity, MaximumSampleRate, Capacity, large,
+                                         SamplePlan::FullSpeedHeadroom, 1, 0, HistoryMs, Depth));
+    TEST_ASSERT_TRUE(large.count >= large.rate.value() * .1);
+}
+
 int main(int, char **) {
     UNITY_BEGIN();
     RUN_TEST(test_pal_fields);
     RUN_TEST(test_pal_lines);
     RUN_TEST(test_line_rate_off_nominal);
     RUN_TEST(test_ntsc);
-    RUN_TEST(test_slow_rate);
+    RUN_TEST(test_cut_vertical_interval);
+    RUN_TEST(test_minimum_rate);
+    RUN_TEST(test_late_line_from_timed_capture);
+    RUN_TEST(test_video_reserves_memory_at_full_depth);
     return UNITY_END();
 }

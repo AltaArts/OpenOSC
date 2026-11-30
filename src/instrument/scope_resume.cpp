@@ -19,6 +19,7 @@ bool DataAccess::resumeScope(const ScopeRequest &request) {
     scope::SamplePlan plan;
     const bool planned = samplePlan(plan);
     const auto geometry = recordGeometry(); // Slots differ between the geometries.
+    const uint32_t budget = recordBufferBudget();
     request_ = previous;
     if (!planned) return false;
 
@@ -40,7 +41,7 @@ bool DataAccess::resumeScope(const ScopeRequest &request) {
         return false;
     };
     unsigned slot=0;
-    const bool sharesMemory = request.rolling() || !arena_.freeSlot(request.recordPoints, slot, geometry);
+    const bool sharesMemory = request.rolling() || !arena_.freeSlot(budget, slot, geometry);
     scope::FrameView held;
     uint8_t heldRegion = 0;
     if (sharesMemory) {

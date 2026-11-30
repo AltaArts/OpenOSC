@@ -1,6 +1,7 @@
 #include "openosc/acquisition/capture.hpp"
 #include "openosc/acquisition/capture_faults.hpp"
 #include "openosc/acquisition/trigger_record.hpp"
+#include "openosc/acquisition/sample_plan.hpp"
 #include "openosc/acquisition/dma_lane_progress.hpp"
 #include "openosc/acquisition/history_schedule.hpp"
 #include "openosc/platform/board.hpp"
@@ -66,11 +67,16 @@ uint32_t CaptureDma::autoWaitMs(uint32_t samples, Rational rate) {
 }
 bool CaptureDma::force() {
     if (!gated_ || stopFailed_ || mailbox_.state()!=FrameMailbox::State::Capturing) return false;
-    if (frozen_) return true; // Past its event: published on the next service().
+    const bool timedVideo=trigger_.videoSearchMs()!=0;
+    if (frozen_) {
+        if (timedVideo) forced_=true; // The timer's event is a candidate, which could still be rejected.
+        return true;
+    }
     const bool before=forced_;
     forced_=true; // First: in Armed the event runs inside force().
     const auto result=gate_.force();
-    if (result!=TriggerGate::Force::Forced) forced_=before; // An edge or an earlier force came first.
+    if (result==TriggerGate::Force::Refused || (result==TriggerGate::Force::Triggered && !timedVideo))
+        forced_=before; // An edge or an earlier force came first.
     return result!=TriggerGate::Force::Refused;
 }
 void CaptureDma::publishTriggered() {
@@ -82,7 +88,14 @@ void CaptureDma::publishTriggered() {
     // The DMA cursors count transfers (the first missing one ends a window); the record counts
     // points, pointsPerTransfer() of them per transfer: transfer t holds points k*t .. k*t+k-1.
     const uint64_t k=buffer_.pointsPerTransfer();
-    const uint64_t first=stopped_.first*k, end=stopped_.end*k, event=eventCursor_*k;
+    uint64_t first=stopped_.first*k;
+    const uint64_t end=stopped_.end*k, event=eventCursor_*k;
+    const uint32_t pre=uint32_t(uint64_t(requestedSamples_-1)*trigger_.position/1000);
+    if (const uint32_t ms=trigger_.videoSearchMs()) {
+        // Use only the requested history after the analog settle interval.
+        const uint32_t history=pre+SamplePlan::durationPoints(metadata_.samplesPerSecond,ms);
+        if (event>history) first=std::max(first,event-history);
+    }
     auto metadata=metadata_;
     metadata.samples=uint32_t(end-first); metadata.origin=uint32_t(first%metadata.ring);
     metadata.clearTrigger(); metadata.forced=forced_;
@@ -105,7 +118,6 @@ void CaptureDma::publishTriggered() {
     }
     // Trace: how late the freeze landed after the record the trigger asked for (bits 0-15, bit 31 when
     // early) and the ring points left before the record (bits 16-30): the stop headroom in use.
-    const uint32_t pre=uint32_t(uint64_t(requestedSamples_-1)*trigger_.position/1000);
     const uint64_t due=event+(requestedSamples_-1-pre)+slack_;
     const uint64_t late=end>=due ? end-due : due-end;
     const uint32_t spare=(frame.metadata().origin+metadata.ring-metadata.origin)%metadata.ring;

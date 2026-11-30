@@ -47,6 +47,22 @@ struct TriggerSettings {
     uint32_t minimumNs = 1000, maximumNs = 10000;
     static unsigned videoLines(VideoStandard s) { return s == VideoStandard::Ntsc ? 525 : 625; }
     static constexpr uint32_t MinimumNs = 1, MaximumNs = 1000000000;
+    // The lowest rate at which the Video trigger tells its pulses apart: a width measured in whole points
+    // is within one period of the true one, and with the standards' tolerances (equalizing up to 2.45 us,
+    // line sync 4.5-4.9 us, broad from 26.9 us) the classes then stay inside their bounds. Below it no
+    // video event triggers.
+    static constexpr uint32_t MinimumVideoRate = 1000000;
+    // Timed searches cover a complete recurrence, plus the sync history needed to qualify it.
+    constexpr uint32_t videoSearchMs() const {
+        if (type != TriggerType::Video) return 0;
+        switch (videoEvent) {
+        case VideoEvent::AnyField: return 22; // PAL fields recur every 20 ms.
+        case VideoEvent::Field1: case VideoEvent::Field2: return 42; // A PAL frame plus parity context.
+        case VideoEvent::Line: return 64; // A PAL frame plus up to a field of line-number history.
+        case VideoEvent::AnyLine: return 0; // A single line pulse can qualify around a comparator event.
+        }
+        return 0;
+    }
     bool valid() const;
     bool qualified() const { return type != TriggerType::Edge; }
     bool twoLevels() const { return type == TriggerType::Runt || type == TriggerType::Transition; }

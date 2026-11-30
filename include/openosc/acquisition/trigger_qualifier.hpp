@@ -75,6 +75,8 @@ private:
     uint32_t lastLine_ = 0, anchor_ = 0, remaining_ = 0; // The Line event's last counted pulse and half lines still to count.
     uint8_t lineField_ = 1;   // The field that the Line event counts from,
     uint32_t lineHalves_ = 0; // in half lines after that field's first broad pulse.
-    bool lastValid_ = false, lastBroad_ = false, lineArmed_ = false;
+    // lastBroad_ starts true: a broad pulse counts as a field start only after a narrower pulse, so a
+    // vertical interval whose first broad pulse the record cut never starts a field at its second one.
+    bool resolved_ = false, lastValid_ = false, lastBroad_ = true, lineArmed_ = false;
 };
 } // namespace openosc::scope

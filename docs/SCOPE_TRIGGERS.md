@@ -37,13 +37,15 @@ the blanking level. **Standard** is PAL/SECAM (625 lines) or NTSC (525 lines). *
 - **Line**: the start of one numbered line (PAL line 1 begins at field 1's first broad pulse, NTSC line 4
   does).
 
-Pulses are told apart by width (equalizing under 3.5 µs, line sync up to 8 µs, broad from 12 µs), so
-the sample rate must resolve them: use 1 MS/s or more. Below 1 MS/s, Field 1, Field 2 and Line do not
-trigger. In Auto, a video trigger waits at least 120 ms for its event before showing an untriggered
-record, at any rate. Field and line events need the vertical interval in the buffered record: at fast
-timebases the capture can wait many records for one, and a line far from its field's start needs a
-record reaching back to that field. Lines in the vertical interval before the broad pulses count from
-the previous field's (for NTSC lines 1 to 3, the previous frame's).
+Pulses are told apart by width. All video events require a sample rate of at least 1 MS/s.
+For **Any field**, **Field 1**, **Field 2** and **Line**, the scope searches a timed window that includes
+the vertical sync and enough history to identify the requested event. At fast timebases the scope
+reduces the sample rate to fit this window in capture memory. At maximum memory depth it may also
+reserve part of the record for the search. The actual sample rate and record length are shown on
+the instrument and available through `ACQ:SRAT?` and `ACQ:MDEP?`. **Any line** uses the usual
+comparator-based capture. Auto waits at least 120 ms for a video event before showing an untriggered
+record. Lines in the vertical interval before the broad pulses count from the previous field
+(for NTSC lines 1 to 3, the previous frame).
 
 ## Capture behavior
 
@@ -52,7 +54,7 @@ explicitly forced capture. Auto can still display an untriggered record after it
 follows the record duration with a 20 ms minimum and a 1 s maximum. At slow timebases, the qualified
 types use finite records. Roll is available with Edge.
 
-OpenOSC qualifies these events in the ADC samples around a comparator crossing. The entire pulse or
+OpenOSC qualifies these events in the ADC samples around a comparator crossing or in a timed video window. The entire pulse or
 transition and the samples needed for noise rejection must fit in the buffered record. A longer
 timebase, more pretrigger history or a deeper record can help with longer events. Short or isolated
 events can fall between samples or during the re-arm interval. A qualified event away from the

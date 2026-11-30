@@ -33,25 +33,28 @@ FrameView TriggerRecord::select(const FrameView &ring, const TriggerSettings &se
     target=std::min(target,samples-1);
     const uint32_t pre=uint64_t(count-1)*settings.position/1000;
     const bool automatic = settings.mode == TriggerMode::Auto && !forced;
+    const bool videoSearch = settings.videoSearchMs()!=0;
     // The edges the record fits around at its pretrigger point (pre .. samples-count+pre), from no
     // earlier than the gate's slack before the event: not an older burst out of a long wait.
     const uint32_t reach=count/SlackDivisor;
-    const uint32_t lowest=std::max<uint32_t>({pre,1U,target>reach ? target-reach : 0U});
+    const uint32_t lowest=std::max<uint32_t>({pre,1U,!videoSearch && target>reach ? target-reach : 0U});
     const uint32_t fitEnd = samples - count + pre;
     const uint32_t highest = automatic && comparatorEvent ? std::min(fitEnd, target + reach) : fitEnd;
     uint32_t index=0;
     if (settings.qualified()) { // One pass for both windows: the record's fit and, for a fallback, the whole ring.
         TriggerQualifier::Window windows[2] = {{lowest, highest}, {1, samples - 1}};
-        TriggerQualifier::nearest(ring, settings, target, windows, automatic ? 1 : 2);
+        TriggerQualifier::nearest(ring, settings, target, windows, automatic || (videoSearch && !forced) ? 1 : 2);
         if (windows[0].found) {
             index = windows[0].index;
             return ring.slice(index - pre, count).withTrigger(true, pre, settings.tag()).withPretrigger(pre);
         }
-        // Auto: a comparator event no candidate qualified at is not the trigger. The capture rearms
-        // (nothing returned) until `untriggered` says Auto's wait is over; its timeout always shows.
-        if (automatic) return comparatorEvent && !untriggered ? FrameView{}
-                                                              : ring.slice(samples - count, count).withTrigger(false, 0).withPretrigger(pre);
-        if (!windows[1].found && !forced) return {};
+        // Auto rearms after a rejected comparator event. Video also waits its full budget when a
+        // window has no sync at all, since the usual comparator timeout can be shorter than a field.
+        if (automatic) {
+            if (!untriggered && (comparatorEvent || settings.type == TriggerType::Video)) return {};
+            return ring.slice(samples - count, count).withTrigger(false, 0).withPretrigger(pre);
+        }
+        if (!forced && (videoSearch || !windows[1].found)) return {};
         const uint32_t at = windows[1].found ? windows[1].index : target;
         const uint32_t first = std::min(at > pre ? at - pre : 0, samples - count);
         if (!windows[1].found) return ring.slice(first, count).withTrigger(false, 0).withPretrigger(pre);
