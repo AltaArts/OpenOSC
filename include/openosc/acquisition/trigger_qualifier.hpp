@@ -2,7 +2,7 @@
 #include "openosc/acquisition/analysis.hpp"
 
 namespace openosc::scope {
-// The qualified triggers (TriggerType Width, Runt and Transition, GitHub #133) over one channel's codes:
+// The qualified triggers (TriggerType Width, Runt, Transition and Video, GitHub #133 and #82) over one channel's codes:
 // one forward pass with a few integers of state, no copy of the record and no history of its samples.
 //
 // Codes are oriented so that every polarity reads as the positive one: a negative polarity takes
@@ -15,6 +15,8 @@ namespace openosc::scope {
 //   width j - i as above; trigger point j.
 // - Transition: from the first point above the low level (i) to the first point above the high level
 //   (k) with no return to the low level between; time k - i points; trigger point k.
+// - Video: each sync pulse is measured as Width measures a pulse and classified by its width; the
+//   event's pulse triggers at its first point back j. Fields and lines also depend on earlier pulses.
 // Times are counted in whole points at the record's own rate (FrameMetadata::samplesPerSecond, the
 // rational rate the capture realized), and a limit T is compared exactly with T x rate (Limit), so a
 // condition holds for the measured time, which is within one sample period of the true one.
@@ -56,6 +58,9 @@ public:
 
 private:
     enum class Phase : uint8_t { Idle, Inside, Ending, Done };
+    // Classifies the finished sync pulse from start_ to end_ and returns true when it is the event.
+    bool videoPulse();
+    uint32_t points(uint64_t ns) const { return uint32_t(limit(uint32_t(ns), rate_).whole); }
     bool past(int o) const { return o > high_ || o >= rail_; }
     TriggerType type_;
     TriggerCondition condition_;
@@ -64,5 +69,12 @@ private:
     uint32_t at_ = 0, start_ = 0, end_ = 0;
     Phase phase_ = Phase::Idle;
     bool armed_ = false, reached_ = false;
+    Rational rate_;
+    VideoEvent event_ = VideoEvent::AnyField;
+    uint32_t halfLineNs_ = 32000, lineNs_ = 64000;
+    uint32_t lastLine_ = 0, anchor_ = 0, remaining_ = 0; // The Line event's last counted pulse and half lines still to count.
+    uint8_t lineField_ = 1;   // The field that the Line event counts from,
+    uint32_t lineHalves_ = 0; // in half lines after that field's first broad pulse.
+    bool lastValid_ = false, lastBroad_ = false, lineArmed_ = false;
 };
 } // namespace openosc::scope

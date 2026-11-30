@@ -18,7 +18,8 @@ constexpr const char *SettingFields[] = {
     "TRIG:EDGE:NREJ", "TRIG:POS", "ACQ:MDEP", "ACQ:ROLL", "ACQ:INT",
     "CHAN1:DISP", "CHAN1:COUP", "CHAN1:PROB", "CHAN1:SCAL", "CHAN1:OFFS",
     "CHAN2:DISP", "CHAN2:COUP", "CHAN2:PROB", "CHAN2:SCAL", "CHAN2:OFFS",
-    "TRIG:MODE", "TRIG:WHEN", "TRIG:TIME:LOW", "TRIG:TIME:UPP", "TRIG:LEV:LOW", "TRIG:LEV:HIGH"
+    "TRIG:MODE", "TRIG:WHEN", "TRIG:TIME:LOW", "TRIG:TIME:UPP", "TRIG:LEV:LOW", "TRIG:LEV:HIGH",
+    "TRIG:VID:STAN", "TRIG:VID:SYNC", "TRIG:VID:LINE"
 };
 }
 
@@ -144,11 +145,30 @@ bool Engine::scopeCommand(const Command &c) {
     } else if (match("ACQuire:SRATe")) {
         if (!c.query) error(-108);
         else { const auto *m = backend_.configuration(); if (m) number(m->samplesPerSecond.value()); else error(-230, true); }
-    } else if (match("TRIGger:MODE")) { // The trigger type (GitHub #133): EDGE, PULSe width, RUNT, SLOPe (rise/fall time).
-        static constexpr const char *Words[] = {"EDGE", "PULSe", "RUNT", "SLOPe"}, *Replies[] = {"EDGE", "PULS", "RUNT", "SLOP"};
+    } else if (match("TRIGger:MODE")) { // The trigger type (GitHub #133, #82): EDGE, PULSe width, RUNT, SLOPe, VIDeo.
+        static constexpr const char *Words[] = {"EDGE", "PULSe", "RUNT", "SLOPe", "VIDeo"}, *Replies[] = {"EDGE", "PULS", "RUNT", "SLOP", "VID"};
         if (c.query) reply("%s", Replies[unsigned(request.trigger.type)]);
-        else { unsigned t = 0; while (t < 4 && !Header::word(c.argument, Words[t])) ++t;
-            if (t == 4) error(-224); else { request.trigger.type = scope::TriggerType(t); apply(request); } }
+        else { unsigned t = 0; while (t < 5 && !Header::word(c.argument, Words[t])) ++t;
+            if (t == 5) error(-224); else { request.trigger.type = scope::TriggerType(t); apply(request); } }
+    } else if (match("TRIGger:VIDeo:STANdard")) { // PAL (also SECAM) or NTSC.
+        if (c.query) reply("%s", request.trigger.videoStandard == scope::VideoStandard::Ntsc ? "NTSC" : "PAL");
+        else { const bool ntsc = Header::word(c.argument, "NTSC");
+            if (!ntsc && !Header::word(c.argument, "PAL") && !Header::word(c.argument, "SECam")) { error(-224); return true; }
+            request.trigger.videoStandard = ntsc ? scope::VideoStandard::Ntsc : scope::VideoStandard::Pal;
+            request.trigger.videoLine = uint16_t(std::min<unsigned>(request.trigger.videoLine,
+                                                                   scope::TriggerSettings::videoLines(request.trigger.videoStandard)));
+            apply(request); }
+    } else if (match("TRIGger:VIDeo:SYNC")) { // FIELd (any), ODD (field 1), EVEN (field 2), ALINes (any line), LINE (TRIG:VID:LINE).
+        static constexpr const char *Words[] = {"FIELd", "ODD", "EVEN", "ALINes", "LINE"}, *Replies[] = {"FIEL", "ODD", "EVEN", "ALIN", "LINE"};
+        if (c.query) reply("%s", Replies[unsigned(request.trigger.videoEvent)]);
+        else { unsigned e = 0; while (e < 5 && !Header::word(c.argument, Words[e])) ++e;
+            if (e == 5) error(-224); else { request.trigger.videoEvent = scope::VideoEvent(e); apply(request); } }
+    } else if (match("TRIGger:VIDeo:LINE")) {
+        if (c.query) reply("%u", unsigned(request.trigger.videoLine));
+        else { double value; if (argument(c, value, Header::Unit::Scalar)) {
+            const unsigned lines = scope::TriggerSettings::videoLines(request.trigger.videoStandard);
+            if (!(value >= 1 && value <= lines) || value != std::floor(value)) error(-222);
+            else { request.trigger.videoLine = uint16_t(value); apply(request); } } }
     } else if (match("TRIGger:POLarity")) { // The qualified trigger's polarity: the edge slope's field.
         if (c.query) reply("%s", request.trigger.edge == scope::Edge::Rising ? "POS" : "NEG");
         else { if (Header::word(c.argument, "POSitive")) request.trigger.edge = scope::Edge::Rising;

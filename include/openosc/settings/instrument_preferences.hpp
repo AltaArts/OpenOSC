@@ -27,6 +27,7 @@ struct ScopePreferences {
     uint8_t triggerSource = 0, triggerEdge = 0, triggerMode = 0;
     uint8_t triggerReject = 1; // TriggerSettings::reject; files without it: on.
     uint8_t triggerType = 0, triggerCondition = uint8_t(scope::TriggerCondition::Greater);
+    uint16_t triggerVideoLine = 1; // The Video trigger's line (GitHub #82), in the padding before `measurements`.
     scope::ReadoutSelection measurements;
     uint32_t runMode = 0; // Index into RunModes.
     uint32_t rollAuto=1;
@@ -45,6 +46,12 @@ struct ScopePreferences {
     // an unreadable "decoder" object: the defaults, the rest of the file as it is.
     decoding::Settings decoder;
     ScopeKeys keys; // AUTO and the F2/F4 holds on the waveform screen (Settings > Display > Scope shortcuts).
+    // The video trigger's event (bits 0-2) and standard (bit 3), packed into the tail padding so that
+    // Preferences does not grow.
+    uint8_t triggerVideo = 0;
+    uint8_t triggerVideoEvent() const { return triggerVideo & 7; }
+    uint8_t triggerVideoStandard() const { return triggerVideo >> 3 & 1; }
+    void triggerVideoMode(uint8_t standard, uint8_t event) { triggerVideo = uint8_t((standard & 1) << 3 | (event & 7)); }
     bool valid() const;
 };
 struct MeterPreferences {

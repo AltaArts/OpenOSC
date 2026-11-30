@@ -10,6 +10,7 @@ and pretrigger position. After selecting the Trigger card, a short press of F3 c
 | Pulse width | A complete positive or negative pulse whose width meets the time condition | The trailing crossing |
 | Runt | A positive pulse that returns below the low level before crossing the high level, or a negative pulse that returns above the high level before crossing the low level | The return crossing |
 | Rise/fall time | A rise through both levels or a fall through both levels whose transition time meets the time condition | The crossing of the second level |
+| Video | A composite video sync event: a field, field 1 or 2, any line or one numbered line (PAL/SECAM or NTSC) | The sync pulse's trailing edge |
 
 Pulse width and Rise/fall time can compare against a lower or upper time limit, or test whether the
 time falls between or outside two limits. The comparisons are strict. Runt also offers **Any** to
@@ -22,6 +23,27 @@ at which the trigger is decided. Up and Down on the Trigger card adjust this lev
 level for a negative pulse. For Rise/fall time it is the high level for a rise and the low level for a
 fall. Both levels remain editable in the menu. Arrow direction follows the displayed trace if it is
 inverted.
+
+## Video
+
+Feed composite video (or its sync) into a channel, choose **Video**, set **Polarity** to the sync
+pulses' direction (negative for standard video), and put the level halfway between the sync tips and
+the blanking level. **Standard** is PAL/SECAM (625 lines) or NTSC (525 lines). **Sync on** picks:
+
+- **Any field**: the first broad pulse of each vertical interval.
+- **Field 1** or **Field 2**: the same, for one field only. Field 1's broad pulses start a whole number
+  of lines after the last line sync, field 2's half a line later.
+- **Any line**: every line sync pulse.
+- **Line**: the start of one numbered line (PAL line 1 begins at field 1's first broad pulse, NTSC line 4
+  does).
+
+Pulses are told apart by width (equalizing under 3.5 µs, line sync up to 8 µs, broad from 12 µs), so
+the sample rate must resolve them: use 1 MS/s or more. Below 1 MS/s, Field 1, Field 2 and Line do not
+trigger. In Auto, a video trigger waits at least 120 ms for its event before showing an untriggered
+record, at any rate. Field and line events need the vertical interval in the buffered record: at fast
+timebases the capture can wait many records for one, and a line far from its field's start needs a
+record reaching back to that field. Lines in the vertical interval before the broad pulses count from
+the previous field's (for NTSC lines 1 to 3, the previous frame's).
 
 ## Capture behavior
 
@@ -58,7 +80,7 @@ Each setting below also accepts a query. Voltage and time settings take SI value
 
 | Command | Values |
 | --- | --- |
-| `TRIG:MODE` | `EDGE`, `PULS`, `RUNT`, `SLOP` |
+| `TRIG:MODE` | `EDGE`, `PULS`, `RUNT`, `SLOP`, `VID` |
 | `TRIG:SWE` | `AUTO`, `NORM`, `SING` |
 | `TRIG:EDGE:SOUR` | `CHAN1`, `CHAN2` |
 | `TRIG:POL` | `POS`, `NEG` |
@@ -67,6 +89,9 @@ Each setting below also accepts a query. Voltage and time settings take SI value
 | `TRIG:EDGE:LEV` | Single-level threshold for Edge and Pulse width |
 | `TRIG:LEV:LOW`, `TRIG:LEV:HIGH` | Band endpoints for Runt and Rise/fall time |
 | `TRIG:EDGE:NREJ` | Noise reject `ON`, `OFF` |
+| `TRIG:VID:STAN` | `PAL` (also `SECAM`), `NTSC` |
+| `TRIG:VID:SYNC` | `FIEL` (any field), `ODD` (field 1), `EVEN` (field 2), `ALIN` (any line), `LINE` |
+| `TRIG:VID:LINE` | The line for `LINE`: 1 to 625 (PAL), 1 to 525 (NTSC) |
 
 To catch positive pulses shorter than 50 µs on CH1, for example:
 

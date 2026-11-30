@@ -94,8 +94,10 @@ void CaptureDma::publishTriggered() {
     const uint16_t *banks[4]={buffer_.lanes[0],buffer_.lanes[1],buffer_.lanes[2],buffer_.lanes[3]};
     const FrameView ring(metadata,banks,buffer_.wordsPerLane(),buffer_.split() ? &split_ : nullptr);
     const uint32_t target=event<=first ? 0 : uint32_t(std::min<uint64_t>(metadata.samples-1,event-first));
-    const bool waited=!autoWaiting_ ||
-        Board::milliseconds()-autoSince_>=autoWaitMs(requestedSamples_,metadata.samplesPerSecond);
+    // A video field or line recurs only every 20-40 ms, so Auto waits at least three frames for one.
+    const uint32_t wait=std::max<uint32_t>(autoWaitMs(requestedSamples_,metadata.samplesPerSecond),
+                                           trigger_.type==TriggerType::Video ? 120 : 0);
+    const bool waited=!autoWaiting_ || Board::milliseconds()-autoSince_>=wait;
     auto frame=TriggerRecord::select(ring,trigger_,requestedSamples_,target,forced_,comparatorEvent_,waited);
     if (!frame.valid()) {
         if (trigger_.qualified()) ++misses_;
