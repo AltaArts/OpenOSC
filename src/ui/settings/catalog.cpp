@@ -30,6 +30,7 @@ constexpr SettingsEntry display[] = {
     {TextId::SettingsMenuContrast, Action::MenuContrast}, // Menus black with white text (GitHub #44), next to the theme.
     {TextId::SettingsAppearance, Action::None, Page::Appearance},
     {TextId::SettingsReadingDigitsSize, Action::MeterReadingSize},
+    {TextId::SettingsDmmRememberFunction, Action::MeterRememberFunction},
     {TextId::Back, Action::Back},
 };
 // AUTO and the F2/F4 holds on the Scope waveform screen (ScopeKeys, issue #96).

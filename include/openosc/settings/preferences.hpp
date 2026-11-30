@@ -50,6 +50,9 @@ struct Preferences {
     // Settings > Language: the i18n language index (i18n::find of settings.json display.language;
     // absent in older files, or unknown: English). The same padding.
     uint8_t language = 0;
+    // Settings > Display > DMM: remember function (GitHub #228). F1-F4 from another key's group return to
+    // that group's last function instead of its first. Uses the last byte of padding before generatorMillihertz.
+    bool meterRememberFunction = false;
     uint64_t generatorMillihertz = 1000000; // uint64: the ZT706S module reaches 10 MHz = 1e10 mHz.
     uint32_t generatorLevel = 0, generatorMinimumCode = 1000, generatorMaximumCode = 3000;
     uint32_t generatorSquareDrive = 0; // generator::SquareDrive (ZT703S Dedicated square): 0 factory, 1 PWM.

@@ -277,6 +277,10 @@ Captured on a ZT703S running OpenOSC. The Bode screens replay a recorded twin-T 
   unit to the right on the same line. **Large** (default) puts it above the digits at the right edge,
   which leaves the full width for the reading. MIN, MAX and AVG omit the unit when all three use
   the main reading's unit. OL appears centred without a unit.
+- **Settings → Display → DMM: remember function** (default Off) makes F1–F4 return to the function last
+  used in that key's group. For example, after Diode on F2 and then V on F1, F2 selects Diode again
+  instead of Resistance. Pressing the same key again still steps through its group. The functions are
+  remembered from power-on; on the ZT706S, AC V.F.C. comes back as V AC.
 - Session logging without a PC (**MENU → Measurement → Session log**): interval rows (count, min, max
   and average of the readings in each interval) or event records (a new record whenever the reading
   leaves a percentage band), stopped manually, at a set duration or when you leave the multimeter.

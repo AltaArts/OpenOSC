@@ -196,6 +196,7 @@
             "full": "Tamaño de dígitos de lectura",
             "short": "Tamaño de dígitos"
         },
+        "settings_dmm_remember_function": "DMM: recordar función",
         "settings_auto_key": "Tecla AUTO",
         "settings_f2_hold": "F2 mantenida",
         "settings_f4_hold": "F4 mantenida",

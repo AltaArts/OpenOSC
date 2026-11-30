@@ -59,8 +59,11 @@ void ApplicationController::serviceInstruments(uint32_t now) {
             }
         }
         // A native temperature packet can be displayed, but cannot be selected at the next boot.
-        if (function != dmm::Function::Unknown && (function != dmm::Function::Temperature || meter.typeK()) &&
-            prefs_.meterFunction != unsigned(function)) {
+        const bool selectable = function != dmm::Function::Unknown && (function != dmm::Function::Temperature || meter.typeK());
+        // Remember function (GitHub #228) records each confirmed function, whether chosen by a key, over SCPI
+        // or restored at startup.
+        if (selectable) meterGroupLast_[unsigned(dmm::Functions::group(function))] = function;
+        if (selectable && prefs_.meterFunction != unsigned(function)) {
             prefs_.meterFunction = state_.meter.function = unsigned(function); changed(now); dataRefresh_ = true;
             if (visible) refreshMeterPanel();
         }
