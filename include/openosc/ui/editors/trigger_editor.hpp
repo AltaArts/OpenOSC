@@ -7,12 +7,13 @@
 namespace openosc::ui {
 // The Trigger menu. Its rows depend on the trigger type (GitHub #133): an edge trigger shows Type and
 // the edge rows, each at its Field's position; a qualified one adds its levels, condition and time
-// limits after the polarity. Callers name rows by field (field(row), row(field)).
+// limits after the polarity, and Video its standard, event and line instead. Callers name rows by
+// field (field(row), row(field)).
 class TriggerEditor final : public PropertyList {
 public:
     enum Field : unsigned {
         Type, Source, Slope, Level, Mode, Pretrigger, Center, Reject, Midpoint,
-        Level2, Condition, Lower, Upper, Fields
+        Level2, Condition, Lower, Upper, Standard, Event, VideoLine, Fields
     };
     void begin(const scope::TriggerSettings &settings) { settings_ = settings; }
     void channelView(plot::ChannelView view) { view_ = view; }
@@ -52,7 +53,7 @@ public:
     int levelEnd() const { return end(settings_.level); }
     int coarseStep(unsigned row) const override {
         const auto f = field(row);
-        return f == Level || f == Level2 ? levelStep_ : f == Lower || f == Upper ? TimeSteps / 3 : 1;
+        return f == Level || f == Level2 ? levelStep_ : f == Lower || f == Upper ? TimeSteps / 3 : f == VideoLine ? 25 : 1;
     }
     unsigned count() const override;
     PropertyKind kind(unsigned row) const override;

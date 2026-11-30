@@ -207,7 +207,7 @@ bool CaptureDma::start(FrameMetadata metadata, const FrontendSettings &settings,
     // record, its pre-trigger part included, is then taken at the settings its metadata describes.
     // Slack on both sides of the event: the edge the record is cut at (TriggerRecord::select) need not
     // be the crossing the comparator fired on.
-    slack_=gated_ ? TriggerRecord::slack(requestedSamples_,buffer.capacityPoints(),
+    slack_=gated_ && !trigger_.videoSearchMs() ? TriggerRecord::slack(requestedSamples_,buffer.capacityPoints(),
                                          SamplePlan::headroom(buffer,pointRate.numerator/pointRate.denominator)) : 0;
     if (gated_ && !gate_.prepare(trigger_,metadata.samplesPerSecond,requestedSamples_,frontend_.unsettledMs(Board::milliseconds()),slack_)) {
         captureFault(1U << 18);

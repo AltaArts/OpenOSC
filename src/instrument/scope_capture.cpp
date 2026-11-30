@@ -53,7 +53,7 @@ bool DataAccess::retainsShown(const ScopeRequest &next) const {
     auto trigger = next; trigger.trigger = request_.trigger; // Everything but the trigger stays.
     return next.trigger.mode != scope::TriggerMode::Auto && request_.trigger.mode != scope::TriggerMode::Single &&
            trigger.same(request_) && !request_.rolling() && !internalCapture() && store_.hasFrame() &&
-           !store_.busy() && (store_.region() & Arena::Slots) && Arena::slots(request_.recordPoints, recordGeometry()) == 2;
+           !store_.busy() && (store_.region() & Arena::Slots) && Arena::slots(recordBufferBudget(), recordGeometry()) == 2;
 }
 bool DataAccess::configureScopeCore(const ScopeRequest &r,bool force,bool preserveRecord) {
     // The same request under other offsets (a hardware zero, a calibration trial) is a change too.
@@ -159,7 +159,9 @@ bool DataAccess::samplePlan(scope::SamplePlan &plan, const scope::CaptureBuffer 
     return scope::SamplePlan::calculate(request_.timebaseNs,depth,maximumRate,capacity,plan,
                                         rolling ? scope::SamplePlan::FullSpeedHeadroom
                                                 : scope::SamplePlan::headroom(buffer,maximumRate*perTransfer),
-                                        perTransfer, rolling || internalCapture() ? 0 : request_.windowPoints());
+                                        perTransfer, rolling || internalCapture() ? 0 : request_.windowPoints(),
+                                        rolling || internalCapture() ? 0 : request_.trigger.videoSearchMs(),
+                                        scope::RecordBudget::perChannel(scope::RecordBudget::Default, request_.channels()));
 }
 // What keeps a request from interleaving on this build and clock (InterleaveRule): the ZT706S's
 // factory rule, or the ZT703S's selectable one with the user's choice (in a probe build, the probe's
@@ -330,7 +332,9 @@ void DataAccess::observeInterleave(const scope::FrameView &frame) {
 // channels stay balanced.
 scope::AcquisitionArena::Geometry DataAccess::recordGeometry() const {
     using Arena=scope::AcquisitionArena;
-    if (interleaving(request_)) return Arena::interleavedGeometry(request_.recordPoints);
+    const uint32_t budget = recordBufferBudget();
+    if (interleaving(request_)) return Arena::interleavedGeometry(budget);
+    if (request_.trigger.videoSearchMs()) return Arena::Geometry::Standard;
     const bool ch1=request_.frontend.enabled[0], ch2=request_.frontend.enabled[1];
     scope::CaptureBuffer standard;
     scope::SamplePlan plan;
@@ -368,7 +372,7 @@ bool DataAccess::planCapture(scope::SamplePlan &plan, scope::CaptureBuffer &buff
     const bool ch1=request_.frontend.enabled[0], ch2=request_.frontend.enabled[1];
     const bool laid = internalCapture() ? scope::AcquisitionArena::trial(ch1,ch2,buffer)
         : rolling ? scope::AcquisitionArena::roll(buffer,interleaving(request_))
-        : scope::AcquisitionArena::record(request_.recordPoints,ch1,ch2,0,buffer,recordGeometry(),interleaving(request_));
+        : scope::AcquisitionArena::record(recordBufferBudget(),ch1,ch2,0,buffer,recordGeometry(),interleaving(request_));
     return laid && samplePlan(plan,buffer,rolling);
 }
 bool DataAccess::samplePlan(scope::SamplePlan &plan) const {
@@ -479,11 +483,12 @@ bool DataAccess::reserveCapture(bool rolling, scope::CaptureBuffer &buffer) {
     } else {
         unsigned slot=0;
         const auto geometry=recordGeometry(); // The same layout the plan was made for.
-        if (!arena_.freeSlot(request_.recordPoints,slot,geometry) &&
-            (!giveUpShown(Arena::Slots | Arena::Roll) || !arena_.freeSlot(request_.recordPoints,slot,geometry))) {
+        const uint32_t budget=recordBufferBudget();
+        if (!arena_.freeSlot(budget,slot,geometry) &&
+            (!giveUpShown(Arena::Slots | Arena::Roll) || !arena_.freeSlot(budget,slot,geometry))) {
             captureWaiting_=true; return false;
         }
-        if (!Arena::record(request_.recordPoints,ch1,ch2,slot,buffer,geometry,interleaving(request_))) return false;
+        if (!Arena::record(budget,ch1,ch2,slot,buffer,geometry,interleaving(request_))) return false;
         if (!arena_.claim(buffer.region)) { captureWaiting_=true; return false; }
     }
     captureRegion_=buffer.region;

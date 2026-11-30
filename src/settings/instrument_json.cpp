@@ -29,7 +29,9 @@ template<class T, size_t N> bool choice(JsonObjectConst object, const char *name
 }
 constexpr const char *couplings[] = {"dc", "ac"}, *edges[] = {"rising", "falling"};
 constexpr const char *triggerModes[] = {"auto", "normal", "single"};
-constexpr const char *triggerTypes[] = {"edge", "width", "runt", "transition"};
+constexpr const char *triggerTypes[] = {"edge", "width", "runt", "transition", "video"};
+constexpr const char *videoStandards[] = {"pal", "ntsc"};
+constexpr const char *videoEvents[] = {"any_field", "field_1", "field_2", "any_line", "line"};
 constexpr const char *triggerConditions[] = {"any", "less", "greater", "inside", "outside"};
 constexpr const char *junctionSources[] = {"manual", "startup", "live"};
 constexpr const char *factoryRecordFormats[] = {"auto", "long", "compact", "mkr"}; // FactoryRecordPolicy.
@@ -413,12 +415,17 @@ bool InstrumentJson::parse(JsonObjectConst scope, JsonObjectConst meter, Prefere
     if (scope.containsKey("trigger")) {
         if (!scope["trigger"].is<JsonObjectConst>()) return false;
         const auto trigger = scope["trigger"].as<JsonObjectConst>();
+        uint8_t videoStandard = s.triggerVideoStandard(), videoEvent = s.triggerVideoEvent();
         if (!number(trigger, "source", s.triggerSource) || !number(trigger, "level_codes", s.triggerLevel) ||
             !number(trigger,"position_permille",s.triggerPosition) || !boolean(trigger,"noise_reject",s.triggerReject) ||
             !choice(trigger, "edge", s.triggerEdge, edges) || !choice(trigger, "mode", s.triggerMode, triggerModes) ||
             !choice(trigger, "type", s.triggerType, triggerTypes) || !choice(trigger, "condition", s.triggerCondition, triggerConditions) ||
             !number(trigger, "level_2_codes", s.triggerLevel2) || !number(trigger, "minimum_ns", s.triggerMinimumNs) ||
-            !number(trigger, "maximum_ns", s.triggerMaximumNs)) return false;
+            !number(trigger, "maximum_ns", s.triggerMaximumNs) ||
+            !choice(trigger, "video_standard", videoStandard, videoStandards) ||
+            !choice(trigger, "video_event", videoEvent, videoEvents) || !number(trigger, "video_line", s.triggerVideoLine))
+            return false;
+        s.triggerVideoMode(videoStandard, videoEvent);
     }
     if (scope.containsKey("measurements")) {
         const auto measurements = scope["measurements"].as<JsonArrayConst>();
@@ -475,6 +482,10 @@ void InstrumentJson::encode(JsonObject scope, JsonObject meter, const Preference
     trigger["type"] = triggerTypes[s.triggerType]; trigger["condition"] = triggerConditions[s.triggerCondition];
     trigger["level_2_codes"] = s.triggerLevel2;
     trigger["minimum_ns"] = s.triggerMinimumNs; trigger["maximum_ns"] = s.triggerMaximumNs;
+    if (s.triggerVideo || s.triggerVideoLine != 1) { // Written only when changed from the defaults.
+        trigger["video_standard"] = videoStandards[s.triggerVideoStandard()]; trigger["video_event"] = videoEvents[s.triggerVideoEvent() % 5];
+        trigger["video_line"] = s.triggerVideoLine;
+    }
     auto measurements = scope.createNestedArray("measurements");
     for (const auto &channel : s.measurements.values) {
         auto row=measurements.createNestedArray();

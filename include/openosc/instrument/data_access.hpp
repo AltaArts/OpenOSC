@@ -407,6 +407,10 @@ class DataAccess : private calibration::ZeroInstrument, private generator::BusCl
     bool samplePlan(scope::SamplePlan &plan) const;
     bool samplePlan(scope::SamplePlan &plan, const scope::CaptureBuffer &buffer, bool rolling) const;
     bool planCapture(scope::SamplePlan &plan, scope::CaptureBuffer &buffer, bool &rolling) const;
+    // A timed video search uses the whole arena, while the requested budget still controls the record.
+    uint32_t recordBufferBudget() const {
+        return request_.trigger.videoSearchMs() ? scope::RecordBudget::Maximum : request_.recordPoints;
+    }
     scope::AcquisitionArena::Geometry recordGeometry() const;
     // ZT706S interleave (InterleavePolicy): whether a request gets it, the front end it then sets and
     // the frequency tracking for the range correction and gain (the HIGH ADC's correction:

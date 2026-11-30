@@ -165,7 +165,7 @@ Captured on a ZT703S running OpenOSC. The Bode screens replay a recorded twin-T 
 - Two channels, 20 mV/div to 10 V/div, timebase from 10 ns/div to 20 s/div
 - Trigger modes Auto, Normal and Single, with adjustable pre/post-trigger position and Center trigger.
   Tap **F3** to select Trigger and use Left/Right to adjust pretrigger. Tap **F3** again to cycle modes.
-  The Trigger menu supports Edge, Pulse width, Runt and Rise/fall time. [Trigger setup](docs/SCOPE_TRIGGERS.md)
+  The Trigger menu supports Edge, Pulse width, Runt, Rise/fall time and Video (PAL/SECAM and NTSC sync). [Trigger setup](docs/SCOPE_TRIGGERS.md)
   Hold **F3** to set the trigger level to the signal midpoint and pretrigger to 50%. Pan with **F2**
 - Continuous Roll mode for slow timebases (200 ms/div and slower)
 - Enable addition or subtraction under **Analyze → Display → View → MATH**. With both inputs enabled,

@@ -1,5 +1,6 @@
 #include "openosc/acquisition/trigger_qualifier.hpp"
 #include <algorithm>
+#include <cmath>
 
 namespace openosc::scope {
 TriggerQualifier::Limit TriggerQualifier::limit(uint32_t ns, Rational rate) {
@@ -9,7 +10,20 @@ TriggerQualifier::Limit TriggerQualifier::limit(uint32_t ns, Rational rate) {
     return {product / divisor, product % divisor != 0};
 }
 TriggerQualifier::TriggerQualifier(const TriggerSettings &s, Rational rate)
-    : type_(s.type), condition_(s.condition) {
+    : type_(s.type), condition_(s.condition), rate_(rate), event_(s.videoEvent) {
+    if (s.type == TriggerType::Video) {
+        const bool ntsc = s.videoStandard == VideoStandard::Ntsc;
+        resolved_ = rate.valid() && uint64_t(rate.numerator) >= uint64_t(TriggerSettings::MinimumVideoRate) * rate.denominator;
+        lineNs_ = ntsc ? 63556 : 64000; halfLineNs_ = lineNs_ / 2;
+        const unsigned n = s.videoLine;
+        // Count line n in half lines from the closest field start before it. PAL line 1 starts with field 1's
+        // first broad pulse and line 313.5 with field 2's; NTSC uses lines 4 and 266.5. NTSC lines 1-3
+        // therefore count from the previous frame's field 2.
+        if (!ntsc) { lineField_ = n >= 314 ? 2 : 1; lineHalves_ = n >= 314 ? 2 * n - 627 : 2 * (n - 1); }
+        else if (n >= 267) { lineField_ = 2; lineHalves_ = 2 * n - 533; }
+        else if (n >= 4) { lineField_ = 1; lineHalves_ = 2 * (n - 4); }
+        else { lineField_ = 2; lineHalves_ = 2 * (n + 525) - 533; }
+    }
     const bool window = s.condition == TriggerCondition::Inside || s.condition == TriggerCondition::Outside;
     minimum_ = limit(window ? std::min(s.minimumNs, s.maximumNs) : s.minimumNs, rate);
     maximum_ = limit(window ? std::max(s.minimumNs, s.maximumNs) : s.maximumNs, rate);
@@ -33,9 +47,64 @@ bool TriggerQualifier::qualifies(uint64_t points) const {
     }
     return false;
 }
+bool TriggerQualifier::videoPulse() {
+    if (!resolved_) return false; // The sample rate is too low to tell the pulse widths apart.
+    const uint32_t s = start_;
+    // Compare widths in time rather than whole points: at 1 MS/s a 2.35 us equalizing pulse spans 2 or 3 points.
+    const double ns = double(end_ - start_) * 1e9 / rate_.value();
+    const bool broad = ns >= 12000, line = ns > 3500 && ns < 8000; // Equalizing pulses are 2.3 us, line syncs 4.7 us and broad pulses 27 us.
+    bool hit = false;
+    if (lineArmed_) {
+        // Count half lines from the last counted pulse rather than from the field start, so that a source
+        // whose line rate is off by a percent still reaches the right line. Pulses between the counted
+        // positions (noise) are ignored.
+        const double halves = double(s - anchor_) * 1e9 / rate_.value() / halfLineNs_, whole = std::floor(halves + .5);
+        if (whole >= 1 && std::fabs(halves - whole) < .25) {
+            anchor_ = s;
+            if (whole > remaining_) lineArmed_ = false; // The line's own pulse was missed.
+            else if (!(remaining_ -= uint32_t(whole))) { lineArmed_ = false; hit = event_ == VideoEvent::Line; }
+        }
+    }
+    if (broad && !lastBroad_) { // The first broad pulse of a vertical interval starts a field.
+        unsigned field = 0; // Unknown without a line sync shortly before.
+        if (lastValid_ && s - lastLine_ <= points(8 * uint64_t(lineNs_))) {
+            const double halves = double(s - lastLine_) * 1e9 / rate_.value() / halfLineNs_;
+            field = uint64_t(halves + .5) % 2 ? 2 : 1; // A whole number of lines after the last line sync is field 1.
+        }
+        if (event_ == VideoEvent::AnyField || (field && unsigned(event_) == field)) hit = true;
+        if (event_ == VideoEvent::Line && field == lineField_) {
+            anchor_ = s; remaining_ = lineHalves_;
+            lineArmed_ = lineHalves_ != 0;
+            if (!lineHalves_) hit = true;
+        }
+    }
+    if (line) { lastLine_ = s; lastValid_ = true; if (event_ == VideoEvent::AnyLine) hit = true; }
+    lastBroad_ = broad;
+    return hit; // The trigger point is end_, the pulse's trailing edge, where the comparator fires.
+}
 bool TriggerQualifier::feed(int16_t code) {
     const int o = sign_ * code;
     const uint32_t i = at_++;
+    if (type_ == TriggerType::Video) {
+        switch (phase_) {
+        case Phase::Idle:
+            if (o <= arm_) { armed_ = true; return false; }
+            if (o <= low_) return false;
+            if (armed_) { start_ = i; phase_ = Phase::Inside; }
+            armed_ = false;
+            return false;
+        case Phase::Inside:
+            if (o > low_) return false;
+            end_ = i; phase_ = Phase::Ending;
+            break;
+        default:
+            if (o > low_) { phase_ = Phase::Inside; return false; }
+            break;
+        }
+        if (o > arm_) return false;
+        phase_ = Phase::Idle; armed_ = true;
+        return videoPulse();
+    }
     if (type_ == TriggerType::Transition) {
         switch (phase_) {
         case Phase::Idle:

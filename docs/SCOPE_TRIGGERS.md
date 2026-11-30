@@ -10,6 +10,7 @@ and pretrigger position. After selecting the Trigger card, a short press of F3 c
 | Pulse width | A complete positive or negative pulse whose width meets the time condition | The trailing crossing |
 | Runt | A positive pulse that returns below the low level before crossing the high level, or a negative pulse that returns above the high level before crossing the low level | The return crossing |
 | Rise/fall time | A rise through both levels or a fall through both levels whose transition time meets the time condition | The crossing of the second level |
+| Video | A composite video sync event: a field, field 1 or 2, any line or one numbered line (PAL/SECAM or NTSC) | The sync pulse's trailing edge |
 
 Pulse width and Rise/fall time can compare against a lower or upper time limit, or test whether the
 time falls between or outside two limits. The comparisons are strict. Runt also offers **Any** to
@@ -23,6 +24,29 @@ level for a negative pulse. For Rise/fall time it is the high level for a rise a
 fall. Both levels remain editable in the menu. Arrow direction follows the displayed trace if it is
 inverted.
 
+## Video
+
+Feed composite video (or its sync) into a channel, choose **Video**, set **Polarity** to the sync
+pulses' direction (negative for standard video), and put the level halfway between the sync tips and
+the blanking level. **Standard** is PAL/SECAM (625 lines) or NTSC (525 lines). **Sync on** picks:
+
+- **Any field**: the first broad pulse of each vertical interval.
+- **Field 1** or **Field 2**: the same, for one field only. Field 1's broad pulses start a whole number
+  of lines after the last line sync, field 2's half a line later.
+- **Any line**: every line sync pulse.
+- **Line**: the start of one numbered line (PAL line 1 begins at field 1's first broad pulse, NTSC line 4
+  does).
+
+Pulses are told apart by width. All video events require a sample rate of at least 1 MS/s.
+For **Any field**, **Field 1**, **Field 2** and **Line**, the scope searches a timed window that includes
+the vertical sync and enough history to identify the requested event. At fast timebases the scope
+reduces the sample rate to fit this window in capture memory. At maximum memory depth it may also
+reserve part of the record for the search. The actual sample rate and record length are shown on
+the instrument and available through `ACQ:SRAT?` and `ACQ:MDEP?`. **Any line** uses the usual
+comparator-based capture. Auto waits at least 120 ms for a video event before showing an untriggered
+record. Lines in the vertical interval before the broad pulses count from the previous field
+(for NTSC lines 1 to 3, the previous frame).
+
 ## Capture behavior
 
 Normal and Single re-arm after a rejected candidate. Single holds the first qualified record or an
@@ -30,7 +54,7 @@ explicitly forced capture. Auto can still display an untriggered record after it
 follows the record duration with a 20 ms minimum and a 1 s maximum. At slow timebases, the qualified
 types use finite records. Roll is available with Edge.
 
-OpenOSC qualifies these events in the ADC samples around a comparator crossing. The entire pulse or
+OpenOSC qualifies these events in the ADC samples around a comparator crossing or in a timed video window. The entire pulse or
 transition and the samples needed for noise rejection must fit in the buffered record. A longer
 timebase, more pretrigger history or a deeper record can help with longer events. Short or isolated
 events can fall between samples or during the re-arm interval. A qualified event away from the
@@ -58,7 +82,7 @@ Each setting below also accepts a query. Voltage and time settings take SI value
 
 | Command | Values |
 | --- | --- |
-| `TRIG:MODE` | `EDGE`, `PULS`, `RUNT`, `SLOP` |
+| `TRIG:MODE` | `EDGE`, `PULS`, `RUNT`, `SLOP`, `VID` |
 | `TRIG:SWE` | `AUTO`, `NORM`, `SING` |
 | `TRIG:EDGE:SOUR` | `CHAN1`, `CHAN2` |
 | `TRIG:POL` | `POS`, `NEG` |
@@ -67,6 +91,9 @@ Each setting below also accepts a query. Voltage and time settings take SI value
 | `TRIG:EDGE:LEV` | Single-level threshold for Edge and Pulse width |
 | `TRIG:LEV:LOW`, `TRIG:LEV:HIGH` | Band endpoints for Runt and Rise/fall time |
 | `TRIG:EDGE:NREJ` | Noise reject `ON`, `OFF` |
+| `TRIG:VID:STAN` | `PAL` (also `SECAM`), `NTSC` |
+| `TRIG:VID:SYNC` | `FIEL` (any field), `ODD` (field 1), `EVEN` (field 2), `ALIN` (any line), `LINE` |
+| `TRIG:VID:LINE` | The line for `LINE`: 1 to 625 (PAL), 1 to 525 (NTSC) |
 
 To catch positive pulses shorter than 50 µs on CH1, for example:
 
