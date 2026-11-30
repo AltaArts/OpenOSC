@@ -16,6 +16,16 @@ public:
     // The theme's default DMM body began at y 55 under its top cards: its sign row's y there is the
     // origin its element positions are taken relative to inside the reading block.
     static constexpr int ThemeBodyTop = 55;
+    static constexpr int AnalogStatsLift = 4; // MIN/MAX/AVG this far above their block's row (analog).
+    static constexpr int ReadingDrop = 6; // Every digital display: the digits this far below their block's centre.
+    static constexpr int MetaClear = 8; // At least between the jacks' line and the meta group.
+    // The same space each side of the sign row: the sign's own ink to the jacks, the meta group to the
+    // unit's text above the digits.
+    static constexpr int SideGap = 12;
+    static constexpr int SecondaryGap = 11; // The AC frequency's line this far under the digits' baseline.
+    // Digital without statistics or without the bar: the free rows split into equal gaps (above the
+    // reading, between it and the measurements, below them), each at least MinGap for the larger digits.
+    static constexpr int MinGap = 6;
     using InstrumentScreen::InstrumentScreen;
     void activate(const ApplicationState &state) override;
     void update(const dmm::Result &result, bool held, DataStatus status, const MeterContext &context);
@@ -42,6 +52,10 @@ private:
     // The DMM's look (palette, face, overrides): resolved and applied only when it changes.
     void style(unsigned face, unsigned palette, const MeterAppearance &appearance);
     void layout(bool analog);
+    // The DC/AC letters' baseline (screen y) on the digital sign row.
+    int signBaseline() const;
+    void centre(); // Digital: the digits (and the AC frequency) centred under the sign row.
+    void meta(); // Digital: the meta group left of the unit above the digits (or at the edge), the jacks clear of it.
     void cards(dmm::Function function, bool beeper, bool currentInput, unsigned focus, const char *unit);
     unsigned face_ = 0, palette_ = 0;
     MeterAppearance appearance_;
@@ -49,10 +63,14 @@ private:
     bool analog_ = false, held_ = false, styled_ = false;
     bool statistics_ = true; // The measurements block has its statistics' rows (or the trend).
     bool recording_ = false;
-    bool bar_ = true, largeReading_ = true;
+    bool bar_ = true, largeReading_ = true, trend_ = false;
     dmm::TemperatureAxis temperatureAxis_;
     DataStatus shownState_ = DataStatus::NoData; // Of the reading shown (its row is placed again on a layout).
     lv_area_t readingBox_{}; // The reading row's box (MeterReading::showRow): the theme's, in its block.
+    int detailsWidth_ = 0, detailsX_ = 0; // The jacks' line as meta() left it.
+    int readingBottom_ = 0, readingY_ = 0, unitY_ = 0, readingBaseline_ = 0; // centre(): the block's end, showRow's places.
+    bool unitMoves_ = false; // The unit beside the digits (or none), not in the sign row.
+    int signY_ = 0, holdY_ = 0; // holdY_: analog, HOLD's label's top (screen y). // Digital: the sign row's top (screen y): the sign, the jacks, the meta group, the large unit.
     int digits_ = ScreenLayout::Digits; // Digital: the size the reading block holds (ScreenLayout::digitsFor).
     DigitalArrangement digital_;
     AnalogArrangement analogOrder_;

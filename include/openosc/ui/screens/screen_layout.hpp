@@ -42,12 +42,15 @@ public:
     // its marker margin above the 156-row plot (PlotFrame::Top), nothing below it.
     static constexpr int Readouts = ScopeFooterLayout::Height, PlotHeight = 156, Waveform = plot::PlotFrame::Top + PlotHeight;
     // The DMM's blocks. Digital: the reading block is the function sign row (sign, jacks, unit
-    // badge) over the 64 px digits; the measurements block is the meta row, MIN/MAX/AVG and the bar
-    // (without the statistics only the meta row and the bar). Analog: the dial block is the sign
+    // badge, the meta group) over the 64 px digits; the measurements block is MIN/MAX/AVG and the bar
+    // (without the statistics only the bar). Analog: the dial block is the sign
     // and meta row over the 92 px dial; measurements is MIN/MAX/AVG on one row; reading is the 64 px
     // digits with their unit.
     static constexpr int SignRow = 27, Digits = 64, DigitalReading = SignRow + Digits;
-    static constexpr int DigitalMeasurements = 89, DigitalMeterNoStatistics = 50, DigitalMeterMetaOnly = 24;
+    // The digital reading block also holds SecondaryRow rows under the digits: the AC frequency's (or
+    // the charge's) line, never over the measurements block (a trend's plot), in any order.
+    static constexpr int SecondaryRow = 10;
+    static constexpr int DigitalMeasurements = 79, DigitalMeterNoStatistics = 50, DigitalMeterMetaOnly = 24;
     // Primary without bar graph and statistics: the reading takes the freed rows, in up to 80 px digits.
     static constexpr int LargeDigits = 80, DigitalReadingLarge = SignRow + LargeDigits;
     static constexpr int MetaRow = 14, DialOffset = 9, DialHeight = 92, AnalogDial = DialOffset + DialHeight;
@@ -104,7 +107,7 @@ public:
         digital(order, statistics, true, spans);
     }
     // The digit size a reading block of this height holds: 80, 72 or 64 px.
-    static constexpr int digitsFor(int reading) {
+    static constexpr int digitsFor(int reading) { // `reading`: without SecondaryRow.
         return reading >= SignRow + LargeDigits ? LargeDigits : reading >= SignRow + 72 ? 72 : Digits;
     }
     static void generator(const GeneratorArrangement &order, BlockSpan (&spans)[GeneratorArrangement::Size]) {

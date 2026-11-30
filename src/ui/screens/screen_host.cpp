@@ -90,11 +90,15 @@ void ScreenHost::build(lv_obj_t *parent, const Theme &theme) {
     lv_obj_set_style_bg_opa(pill, LV_OPA_COVER, 0);
     tone_ = StatusTone(255);
     statusFace_ = nullptr; // A new pill: fitted again.
-    meterSummary_.create(elements_.get(ElementId::Measurements));
+    // Its meta group on the panel (the sign row); the AC frequency on the screen, after the elements:
+    // over the trend's plot, which may reach under it.
+    meterSummary_.create(elements_.get(ElementId::Measurements), meterPanel_, root_);
     scopeFooter_.create(elements_.get(ElementId::Measurements), theme);
     meterTrend_.create(elements_.get(ElementId::Measurements), theme);
-    dial_.create(root_);         // The dial first: the function sign is drawn over its empty corner.
+    auto *dial = dial_.create(root_); // The dial first: the function sign is drawn over its empty corner.
     functionIcon_.create(root_);
+    // The DMM's jacks line over the dial too (analog: at its top right, the frequency drawn under it).
+    lv_obj_move_to_index(elements_.get(ElementId::Details), int32_t(lv_obj_get_index(dial)));
     meterCards_.create(parameters_);
     decodeTable_.create(root_); // Two objects for the decoder, hidden until it shows.
     decodeStrip_.create(root_);
@@ -123,6 +127,9 @@ void ScreenHost::activate(MeasurementMode mode) {
     lv_obj_set_style_bg_color(root_, lv_color_hex(theme.background), 0);
     lv_obj_set_style_bg_opa(root_, LV_OPA_COVER, 0);
     elements_.apply(theme.elements[unsigned(mode)]);
+    // apply() raises every element (its z order): the DMM's AC frequency goes back over them, over the
+    // trend's plot in the measurements block.
+    lv_obj_move_foreground(meterSummary_.secondary());
     auto *reading = elements_.get(ElementId::Reading);
     MeterReading::release(reading);
     lv_obj_remove_local_style_prop(reading, LV_STYLE_TEXT_ALIGN, 0);
@@ -264,6 +271,7 @@ void ScreenHost::placeGenerator() {
 void ScreenHost::overlay(bool parameters) {
     overlay_ = true;
     lv_obj_set_hidden(meterPanel_, true); // A menu over the DMM: no dial work underneath it.
+    meterSummary_.visible(false); // Its frequency is not on the panel (MeterScreen shows it again).
     functionIcon_.visible(false);
     dial_.visible(false);
     for (unsigned i = 0; i < ElementCount; ++i) {

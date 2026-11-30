@@ -51,6 +51,12 @@ struct MeterPreferences {
     // display: 0 primary, 1 statistics (MIN/MAX/AVG always shown), 2 trend, 3 analog dial (appended: 0..2 keep their meaning).
     static constexpr uint32_t Displays = 4, Faces = 3, Palettes = 3, AnalogDisplay = 3;
     uint32_t display = 0, statistics = 1, automatic = 1, range = 0, bar = 1; // bar: the 0-25 bar graph.
+    // The Statistics display is offered only with the `statistics` setting off: with it on, Primary
+    // already shows MIN/MAX/AVG.
+    static constexpr uint32_t StatisticsDisplay = 1;
+    static constexpr bool displayOffered(uint32_t display, bool statistics) {
+        return display < Displays && !(statistics && display == StatisticsDisplay);
+    }
     uint32_t face = 0, palette = 0; // ui::MeterStyles: IBM/Mono/Segment, Dark/Amber/Paper.
     // The function (MeterFunctions index) the manual `range` was confirmed in; MeterFunctionCount:
     // unknown (files before it) - such a manual range is not restored, Auto still is.
@@ -73,6 +79,9 @@ struct MeterPreferences {
     AnalogArrangement analogArrangement;
     bool barUnit = true; // The engineering unit after the bar scale's last number.
     bool largeReading = true; // Digital digits use the full width, with the unit above.
+    // The live trend's window (dmm::History::SpanSeconds index: 10 s .. 1 h; Up/Down on the trend).
+    static constexpr uint8_t TrendSpans = 8, DefaultTrendSpan = 2;
+    uint8_t trendSpan = DefaultTrendSpan;
     // How HOLD takes its reading (Measurement > Hold): Manual by default and in files before it. Only
     // the mode and its parameters are kept: a cycle or a snapshot never outlives a restart.
     dmm::HoldSettings hold;
@@ -83,6 +92,11 @@ struct MeterPreferences {
     unsigned shownPalette() const { return hybrid() ? MeterAppearanceCatalog::HybridPalette : palette; }
     unsigned shownFace() const { return hybrid() ? MeterAppearanceCatalog::HybridFace : face; }
     const MeterAppearance &shownAppearance() const { return hybrid() ? MeterAppearanceCatalog::hybrid() : appearance; }
+    // The digits' face as drawn: the Reading font override when set (Hybrid's IBM), else the base face.
+    unsigned readingFace() const {
+        const auto font = shownAppearance()[MeterRole::Reading].font;
+        return font == MeterRoleStyle::Inherit ? shownFace() : font;
+    }
     // Before a manual edit: Hybrid becomes the Custom look it shows (the previous Custom is replaced),
     // and the preset Custom. Custom: nothing changes.
     void custom() {
@@ -92,7 +106,7 @@ struct MeterPreferences {
     }
     bool valid() const {
         return display < Displays && statistics <= 1 && bar <= 1 && automatic <= 1 && range < 8 && face < Faces && palette < Palettes && preset < Presets &&
-               rangeFunction <= MeterFunctionCount && appearance.valid() && digitalArrangement.valid() && analogArrangement.valid() &&
+               rangeFunction <= MeterFunctionCount && trendSpan < TrendSpans && appearance.valid() && digitalArrangement.valid() && analogArrangement.valid() &&
                hold.valid() && temperature.valid() && log.valid();
     }
 };

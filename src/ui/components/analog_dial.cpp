@@ -18,9 +18,15 @@ lv_obj_t *AnalogDial::create(lv_obj_t *parent) {
     lv_obj_set_scrollable(object_, false);
     lv_obj_add_event_cb(object_, draw, LV_EVENT_DRAW_MAIN, this);
     lv_obj_add_event_cb(object_, [](lv_event_t *event) {
-        static_cast<AnalogDial *>(lv_event_get_user_data(event))->object_ = nullptr;
+        auto &self = *static_cast<AnalogDial *>(lv_event_get_user_data(event));
+        self.object_ = self.hold_ = nullptr; // HOLD's label goes with the screen's root, as the dial.
     }, LV_EVENT_DELETE, this);
     lv_obj_set_hidden(object_, true);
+    // After the dial: drawn over its top edge, where the function sign's row is.
+    hold_ = Elements::label(parent, "HOLD", 0, 0);
+    lv_obj_set_size(hold_, LV_SIZE_CONTENT, Elements::font(HoldFont)->line_height);
+    lv_obj_set_style_text_font(hold_, Elements::font(HoldFont), 0);
+    lv_obj_set_hidden(hold_, true);
     decimals_ = 256;
     marking_[0] = 0;
     scale(255, "");
@@ -33,17 +39,30 @@ void AnalogDial::place(int x, int y, int width, int height) {
     lv_obj_set_size(object_, width, height);
 }
 void AnalogDial::visible(bool value) {
-    if (!object_ || value == shown()) return;
-    lv_obj_set_hidden(object_, !value);
-    // Shown again, the needle rises from rest as on switching a meter on; hidden, it stops.
-    motion_.reset();
-    drawn_ = 0;
+    if (!object_) return;
+    if (value != shown()) {
+        lv_obj_set_hidden(object_, !value);
+        // Shown again, the needle rises from rest as on switching a meter on; hidden, it stops.
+        motion_.reset();
+        drawn_ = 0;
+    }
+    showHold();
+}
+void AnalogDial::holdPlace(int x, int y) {
+    if (hold_ && (lv_obj_get_style_x(hold_, LV_PART_MAIN) != x || lv_obj_get_style_y(hold_, LV_PART_MAIN) != y)) lv_obj_set_pos(hold_, x, y);
+}
+void AnalogDial::showHold() {
+    if (!hold_) return;
+    Elements::textColor(hold_, look_.palette.alert);
+    const bool hidden = !(shown() && held_);
+    if (lv_obj_is_hidden(hold_) != hidden) lv_obj_set_hidden(hold_, hidden);
 }
 void AnalogDial::palette(const MeterLook &look) {
     if (look == look_) return;
     look_ = look;
     measure(); // The numbers' font may have changed.
     if (object_) lv_obj_invalidate(object_);
+    showHold(); // Its alert colour.
 }
 void AnalogDial::reading(const dmm::BarReading &value, bool held, bool reposition) {
     const auto state = value.status == DataStatus::Ok ? State::Live
@@ -64,6 +83,7 @@ void AnalogDial::reading(const dmm::BarReading &value, bool held, bool repositio
     if (state != state_ || negative != negative_ || held != held_ || caption != caption_ || alert != alert_) {
         state_ = state; negative_ = negative; held_ = held; caption_ = caption; alert_ = alert;
         if (shown()) lv_obj_invalidate(object_); // Colours and captions change.
+        showHold();
     }
 }
 bool AnalogDial::scale(unsigned decimals, const char *unit, dmm::CountScale counts) {
@@ -83,17 +103,28 @@ bool AnalogDial::scale(unsigned decimals, const char *unit, dmm::CountScale coun
     if (shown()) lv_obj_invalidate(object_);
     return true;
 }
-void AnalogDial::marking(const char *text) {
-    if (!std::strcmp(text, marking_)) return;
+void AnalogDial::marking(const char *text, uint32_t color) {
+    if (!std::strcmp(text, marking_) && color == markingColor_) return;
     std::snprintf(marking_, sizeof marking_, "%s", text);
+    markingColor_ = color;
+    if (shown()) lv_obj_invalidate(object_);
+}
+void AnalogDial::range(const char *mode, uint32_t modeColor, const char *range, uint32_t rangeColor, const char *relative) {
+    if (!relative) relative = "";
+    if (!std::strcmp(mode, mode_) && !std::strcmp(range, range_) && !std::strcmp(relative, relative_) &&
+        modeColor == modeColor_ && rangeColor == rangeColor_) return;
+    std::snprintf(mode_, sizeof mode_, "%s", mode);
+    std::snprintf(range_, sizeof range_, "%s", range);
+    std::snprintf(relative_, sizeof relative_, "%s", relative);
+    modeColor_ = modeColor; rangeColor_ = rangeColor;
     if (shown()) lv_obj_invalidate(object_);
 }
 lv_area_t AnalogDial::markingArea() const {
     lv_area_t area;
     lv_obj_get_coords(object_, &area);
     lv_point_t size;
-    lv_text_get_size(&size, marking_, look_.text(MeterRole::Details, MarkingFont), 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
-    return {area.x2 - size.x + 1, area.y1 + MarkingY, area.x2, area.y1 + MarkingY + MarkingHeight - 1};
+    lv_text_get_size(&size, marking_, look_.text(MeterRole::Secondary, MarkingFont), 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+    return {area.x2 - size.x + 1, area.y1 + markingY_, area.x2, area.y1 + markingY_ + MarkingHeight - 1};
 }
 void AnalogDial::measure() {
     const lv_font_t *font = look_.text(MeterRole::ScaleNumbers, 12);
@@ -117,8 +148,8 @@ void AnalogDial::measure() {
     }
 }
 float AnalogDial::clearRadius() const {
-    // The arc's stroke, the overload zone's (4 px) and the needle's round tip at radius + 2.
-    const float reach = std::max({look_.arcWidth / 2.f, 2.f, 2.f + look_.needleWidth / 2.f});
+    // The arc's stroke, the overload zone's (4 px) and the needle's pointed tip at radius + 2.
+    const float reach = std::max({look_.arcWidth / 2.f, 2.f, 2.f + 1.f});
     return geometry().radius + reach + LabelGap;
 }
 // Where it always was (centred LabelOffset past the arc) while that is clear; otherwise outward along
@@ -160,19 +191,28 @@ AnalogDial::Geometry AnalogDial::geometry() const {
     lv_area_t area;
     lv_obj_get_coords(object_, &area);
     const float half = float(lv_area_get_width(&area) - 1) / 2;
-    const float radius = std::max(10.f, (half - SideMargin) / std::sin(HalfAngle * Degree));
-    return {float(area.x1) + half, float(area.y1) + TopMargin + radius, radius};
+    // On whole pixels, as LVGL draws the arc (its centre and radius are integers): the ticks, the
+    // numbers and the needle on the same circle, not up to a pixel off it.
+    const float radius = std::floor(std::max(10.f, (half - SideMargin) / std::sin(HalfAngle * Degree)));
+    return {std::round(float(area.x1) + half), std::round(float(area.y1) + TopMargin + radius), radius};
+}
+float AnalogDial::needleTip(float fraction) const {
+    const float stroke = fraction > 1 ? std::max(float(look_.arcWidth), 4.f) : float(look_.arcWidth); // The overload zone: 4 px.
+    return geometry().radius - stroke - NeedleClear; // LVGL's arc: `radius` its outer edge, the width inside.
 }
 lv_area_t AnalogDial::needleArea(float fraction) const {
     const auto g = geometry();
     const float a = angle(fraction) * Degree, s = std::sin(a), c = std::cos(a);
     lv_area_t object;
     lv_obj_get_coords(object_, &object);
-    // From the face's bottom edge (where the needle enters) to the tip.
-    const float tipX = g.px + s * (g.radius + 2), tipY = g.py - c * (g.radius + 2);
-    const float baseY = float(object.y2), baseX = g.px + s * (g.py - baseY) / std::max(c, .05f);
-    return {int32_t(std::floor(std::min(tipX, baseX))) - 3, int32_t(std::floor(tipY)) - 3,
-            int32_t(std::ceil(std::max(tipX, baseX))) + 3, object.y2};
+    // From its tail (the body's start, or the face's bottom edge where it enters) to the tip.
+    const float tip = needleTip(fraction), along = (g.py - float(object.y2 + 1)) / std::max(c, .05f);
+    const float tail = std::max(tip - NeedleTip - NeedleLength, along);
+    const float tipX = g.px + s * tip, tipY = g.py - c * tip;
+    const float baseX = g.px + s * tail, baseY = std::min(float(object.y2), g.py - c * tail);
+    const int margin = look_.needleWidth / 2 + 2;
+    return {int32_t(std::floor(std::min(tipX, baseX))) - margin, int32_t(std::floor(std::min(tipY, baseY))) - margin,
+            int32_t(std::ceil(std::max(tipX, baseX))) + margin, std::min<int32_t>(object.y2, int32_t(std::ceil(baseY)) + margin)};
 }
 bool AnalogDial::service(uint32_t now) {
     if (!shown()) return false;
@@ -211,6 +251,21 @@ void AnalogDial::paint(lv_layer_t *layer) const {
     arc.width = look_.arcWidth; arc.color = part(MeterRole::Arc);
     arc.start_angle = 270 - HalfAngle; arc.end_angle = 270 + HalfAngle;
     lv_draw_arc(layer, &arc);
+    // Its left end ArcLead degrees past the zero tick, so it meets the thick tick's whole width: LVGL's
+    // arc takes whole degrees, so a stroke along the arc's middle from there to the zero tick.
+    {
+        const float middle = g.radius - look_.arcWidth / 2.f;
+        const auto on = [&](float degrees) {
+            const float a = degrees * Degree;
+            return lv_point_precise_t{lv_value_precise_t(std::lround(g.px + std::sin(a) * middle)),
+                                      lv_value_precise_t(std::lround(g.py - std::cos(a) * middle))};
+        };
+        lv_draw_line_dsc_t lead;
+        lv_draw_line_dsc_init(&lead);
+        lead.color = arc.color; lead.width = look_.arcWidth;
+        lead.p1 = on(angle(0) - ArcLead); lead.p2 = on(angle(0) + ArcLead); // Into the arc: no seam.
+        lv_draw_line(layer, &lead);
+    }
     arc.width = 4; arc.color = lv_color_hex(look_.palette.alert);
     arc.start_angle = 270 + HalfAngle; arc.end_angle = 270 + angle(NeedleMotion::High);
     lv_draw_arc(layer, &arc);
@@ -230,10 +285,12 @@ void AnalogDial::paint(lv_layer_t *layer) const {
     for (int i = 0; i <= ticks; ++i) {
         const bool major = i % step == 0;
         const float a = angle(float(i) / ticks) * Degree, s = std::sin(a), c = std::cos(a);
-        const float inner = g.radius - (major ? 9 : 5);
+        // From inside the arc's outer edge (LVGL's arc: `radius` its outer edge), rounded (integer
+        // coordinates: a cast would floor them, up to a pixel past the arc), never out of the stroke.
+        const float outer = g.radius - 1, inner = g.radius - (major ? 9 : 5);
         tick.width = look_.tickWidth + (major ? 1 : 0);
-        tick.p1 = {lv_value_precise_t(g.px + s * g.radius), lv_value_precise_t(g.py - c * g.radius)};
-        tick.p2 = {lv_value_precise_t(g.px + s * inner), lv_value_precise_t(g.py - c * inner)};
+        tick.p1 = {lv_value_precise_t(std::lround(g.px + s * outer)), lv_value_precise_t(std::lround(g.py - c * outer))};
+        tick.p2 = {lv_value_precise_t(std::lround(g.px + s * inner)), lv_value_precise_t(std::lround(g.py - c * inner))};
         if (hits(tick.p1.x, tick.p1.y, tick.p2.x, tick.p2.y, tick.width + 1)) lv_draw_line(layer, &tick);
         if (!major) continue;
         const lv_area_t box = numberArea(i / step, area);
@@ -249,13 +306,47 @@ void AnalogDial::paint(lv_layer_t *layer) const {
     const int centre = int(std::lround(g.px)), below = int(std::lround(g.py - g.radius)) + 14;
     const lv_area_t legendBox = {centre - 60, below, centre + 60, below + 16};
     lv_draw_label(layer, &unit, &legendBox);
+    // Under the unit: the range mode, then the range, centred as one row; the REL reference under them.
+    if (*mode_ || *range_ || *relative_) {
+        const lv_font_t *modeFont = look_.text(MeterRole::Mode, RangeFont), *rangeFont = look_.text(MeterRole::Range, RangeFont);
+        const auto width = [](const char *text, const lv_font_t *font) {
+            if (!*text) return 0;
+            lv_point_t size;
+            lv_text_get_size(&size, text, font, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+            return int(size.x);
+        };
+        const int modeWidth = width(mode_, modeFont), rangeWidth = width(range_, rangeFont);
+        const int total = modeWidth + rangeWidth + (modeWidth && rangeWidth ? RangeGap : 0);
+        const int top = below + 17;
+        int x = centre - total / 2;
+        lv_draw_label_dsc_t text;
+        lv_draw_label_dsc_init(&text);
+        text.text_local = 1;
+        if (modeWidth) {
+            text.font = modeFont; text.color = live ? lv_color_hex(modeColor_) : lv_color_hex(look_.palette.muted); text.text = mode_;
+            const lv_area_t box = {x, top, x + modeWidth - 1, top + RangeHeight - 1};
+            lv_draw_label(layer, &text, &box);
+            x += modeWidth + RangeGap;
+        }
+        if (rangeWidth) {
+            text.font = rangeFont; text.color = live ? lv_color_hex(rangeColor_) : lv_color_hex(look_.palette.muted); text.text = range_;
+            const lv_area_t box = {x, top, x + rangeWidth - 1, top + RangeHeight - 1};
+            lv_draw_label(layer, &text, &box);
+        }
+        if (const int relativeWidth = width(relative_, rangeFont)) {
+            const int y = modeWidth || rangeWidth ? top + RangeHeight : top, left = centre - relativeWidth / 2;
+            text.font = rangeFont; text.color = live ? lv_color_hex(rangeColor_) : lv_color_hex(look_.palette.muted); text.text = relative_;
+            const lv_area_t box = {left, y, left + relativeWidth - 1, y + RangeHeight - 1};
+            lv_draw_label(layer, &text, &box);
+        }
+    }
     // The marking (jacks, RMS) in the top right corner.
     if (*marking_) {
         lv_draw_label_dsc_t mark;
         lv_draw_label_dsc_init(&mark);
-        mark.font = look_.text(MeterRole::Details, MarkingFont); mark.color = lv_color_hex(look_.color(MeterRole::Details));
+        mark.font = look_.text(MeterRole::Secondary, MarkingFont); mark.color = lv_color_hex(markingColor_);
         mark.align = LV_TEXT_ALIGN_RIGHT; mark.text = marking_; mark.text_local = 1;
-        const lv_area_t box = {area.x1 + lv_area_get_width(&area) / 2, area.y1 + MarkingY, area.x2, area.y1 + MarkingY + MarkingHeight - 1};
+        const lv_area_t box = {area.x1 + lv_area_get_width(&area) / 2, area.y1 + markingY_, area.x2, area.y1 + markingY_ + MarkingHeight - 1};
         lv_draw_label(layer, &mark, &box);
     }
     // Bottom left, in reading order: the polarity, then the state (OL, HOLD...) after it.
@@ -274,15 +365,35 @@ void AnalogDial::paint(lv_layer_t *layer) const {
     const int captionLeft = negative_ ? signLeft + SignWidth + 2 : signLeft;
     const lv_area_t left = {captionLeft, area.y2 - 17, captionLeft + 80, area.y2};
     if (*caption) lv_draw_label(layer, &text, &left);
-    // The needle, from the bottom edge to just past the arc.
+    // The needle: its body needleWidth wide and NeedleLength long (from the bottom edge where it enters
+    // later, at a steep angle), then a NeedleTip point ending NeedleClear before the arc's inner edge.
     const float a = angle(drawn_) * Degree, s = std::sin(a), c = std::cos(a);
-    lv_draw_line_dsc_t needle;
-    lv_draw_line_dsc_init(&needle);
-    needle.color = lv_color_hex(state_ == State::Overload ? look_.palette.alert : look_.color(MeterRole::Needle));
-    needle.width = look_.needleWidth; needle.round_end = 1;
-    const float along = (g.py - float(area.y2 + 1)) / std::max(c, .05f); // Pivot to the bottom edge.
-    needle.p1 = {lv_value_precise_t(g.px + s * along), lv_value_precise_t(area.y2 + 1)};
-    needle.p2 = {lv_value_precise_t(g.px + s * (g.radius + 2)), lv_value_precise_t(g.py - c * (g.radius + 2))};
-    lv_draw_line(layer, &needle);
+    const auto color = lv_color_hex(state_ == State::Overload ? look_.palette.alert : look_.color(MeterRole::Needle));
+    const float tip = needleTip(drawn_), along = (g.py - float(area.y2 + 1)) / std::max(c, .05f); // Pivot to the bottom edge.
+    const float shoulder = tip - NeedleTip, tail = std::max(shoulder - NeedleLength, along);
+    // Integer coordinates (LV_USE_FLOAT 0): every point rounded here, the point's corners from the same
+    // rounded axis as the body, so the two never drift apart by a pixel from one angle to the next.
+    const auto round = [](float x, float y) { return lv_point_precise_t{lv_value_precise_t(std::lround(x)), lv_value_precise_t(std::lround(y))}; };
+    const auto at = [&](float r) { return round(g.px + s * r, g.py - c * r); };
+    const lv_point_precise_t from = at(tail), joint = at(shoulder), end = at(tip);
+    if (shoulder > tail) {
+        lv_draw_line_dsc_t body;
+        lv_draw_line_dsc_init(&body);
+        body.color = color; body.width = look_.needleWidth;
+        body.p1 = from; body.p2 = joint;
+        lv_draw_line(layer, &body);
+    }
+    // The point: from the joint (and 1 px back into the body: no seam), as wide as the body there, to
+    // the end. Its sides across the rounded axis joint -> end.
+    const float ax = float(end.x - joint.x), ay = float(end.y - joint.y), length = std::sqrt(ax * ax + ay * ay);
+    const float ux = length > 0 ? ax / length : s, uy = length > 0 ? ay / length : -c; // Along the needle.
+    const float half = look_.needleWidth / 2.f * (NeedleTip + 1) / NeedleTip;
+    const float bx = float(joint.x) - ux, by = float(joint.y) - uy; // 1 px back.
+    lv_draw_triangle_dsc_t point;
+    lv_draw_triangle_dsc_init(&point);
+    point.color = color; point.opa = LV_OPA_COVER;
+    point.p[0] = round(bx - uy * half, by + ux * half); point.p[1] = round(bx + uy * half, by - ux * half); point.p[2] = end;
+    lv_draw_triangle(layer, &point);
+
 }
 } // namespace openosc::ui

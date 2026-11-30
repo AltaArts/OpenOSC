@@ -75,9 +75,10 @@ void MeterReading::showRow(lv_obj_t *reading, lv_obj_t *unit, const char *text, 
     const int x = std::clamp<int>(left, box.x1, std::max<int>(box.x1, box.x2 + 1 - whole));
     place(reading, font, x, digits);
     if (above) {
-        align(unit, LV_TEXT_ALIGN_RIGHT);
-        lv_obj_set_pos(unit, unitBadge.x1, unitBadge.y1);
-        lv_obj_set_size(unit, lv_area_get_width(&unitBadge), lv_area_get_height(&unitBadge));
+        align(unit, LV_TEXT_ALIGN_RIGHT); // Its line centred in the badge (on the function sign's row).
+        const int lines = unitFont->line_height, badge = lv_area_get_height(&unitBadge);
+        lv_obj_set_pos(unit, unitBadge.x1, unitBadge.y1 + (badge - lines) / 2);
+        lv_obj_set_size(unit, lv_area_get_width(&unitBadge), std::max(lines, 1));
     } else {
         align(unit, LV_TEXT_ALIGN_LEFT);
         place(unit, unitFont, std::min<int>(x + digits + space, box.x2), area);

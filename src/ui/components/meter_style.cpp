@@ -63,7 +63,7 @@ MeterLook MeterStyles::look(unsigned scheme, unsigned face, const MeterAppearanc
     const auto bold = [&](R role) { return appearance[role].style == C::Bold; };
     look.arcWidth = bold(R::Arc) ? 4 : 2;
     look.tickWidth = bold(R::Ticks) ? 2 : 1;
-    look.needleWidth = bold(R::Needle) ? 3 : 2;
+    look.needleWidth = bold(R::Needle) ? 6 : 5; // The needle's body; its tip is a point.
     return look;
 }
 ReadingFonts MeterStyles::reading(unsigned face, unsigned size) {

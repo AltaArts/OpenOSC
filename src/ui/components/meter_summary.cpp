@@ -11,26 +11,26 @@
 #include <cstdio>
 
 namespace openosc::ui {
-void MeterSummary::create(lv_obj_t *parent) {
+void MeterSummary::create(lv_obj_t *parent, lv_obj_t *metaParent, lv_obj_t *overParent) {
+    lv_obj_set_overflow_visible(parent, true); // The bar's minus, left of the block (MeterBar).
     root_ = lv_obj_create(parent);
     lv_obj_remove_style_all(root_);
     lv_obj_set_size(root_, lv_pct(100), lv_pct(100));
     lv_obj_set_scrollable(root_, false);
-    auto label = [&](const char *text, int x, int y, int width) {
-        auto *object = Elements::label(root_, text, x, y);
+    auto label = [&](lv_obj_t *owner, const char *text, int width) {
+        auto *object = Elements::label(owner, text, 0, 0);
         lv_obj_set_size(object, width, 16);
         return object;
     };
-    reference_ = label(tr(TextId::MeterRangeUnavailable), 0, 0, 150);
-    secondary_ = label("", 0, 0, 80);
-    range_ = label("", 0, 0, 58);
-    separator_ = lv_obj_create(root_);
-    lv_obj_remove_style_all(separator_);
-    lv_obj_set_style_bg_opa(separator_, LV_OPA_COVER, 0);
+    auto *meta = metaParent ? metaParent : root_;
+    range_ = label(meta, "", 58);
+    reference_ = label(meta, "", 150);
+    secondary_ = label(overParent ? overParent : meta, "", 80);
+    relative_ = label(meta, "", 150);
     static constexpr TextId names[Columns] = {TextId::StatisticMinimum, TextId::StatisticMaximum, TextId::StatisticAverage};
     for (unsigned c = 0; c < Columns; ++c) {
-        names_[c] = label(tr(names[c]), 0, 0, ColumnWidth);
-        values_[c] = label("", 0, 0, ColumnWidth);
+        names_[c] = label(root_, tr(names[c]), ColumnWidth);
+        values_[c] = label(root_, "", ColumnWidth);
     }
     compact_ = false; statisticsRows_ = true; metaY_ = statsY_ = 0;
     bar_.create(root_); // Before arrange(): it places the bar too.
@@ -52,44 +52,57 @@ void MeterSummary::statisticsRows(bool rows) {
     arrange();
 }
 void MeterSummary::arrange() {
-    const auto place = [](lv_obj_t *object, int x, int y, int w, int h) { lv_obj_set_pos(object, x, y); lv_obj_set_size(object, w, h); };
-    if (compact_) {
-        flowMeta();
-        lv_obj_set_style_text_align(range_, LV_TEXT_ALIGN_LEFT, 0);
-        lv_obj_set_style_text_align(secondary_, LV_TEXT_ALIGN_RIGHT, 0);
-        for (unsigned c = 0; c < Columns; ++c) centre(c); // Placed again as the values change.
-    } else {
-        flowMeta();
-        lv_obj_set_style_text_align(range_, LV_TEXT_ALIGN_RIGHT, 0);
-        lv_obj_set_style_text_align(secondary_, LV_TEXT_ALIGN_LEFT, 0);
-        place(separator_, 0, 24, Width, 1);
-        for (unsigned c = 0; c < Columns; ++c) {
-            place(names_[c], columnX(c), NameY, ColumnWidth, 16);
-            place(values_[c], columnX(c), ValueY, ColumnWidth, ValueHeight);
-        }
-        bar_.top(statisticsRows_ ? MeterBar::Top : 24); // Without the statistics' rows: right under the meta row.
-    }
-    lv_obj_set_hidden(separator_, compact_ || !statisticsRows_);
+    lv_obj_set_style_text_align(secondary_, LV_TEXT_ALIGN_RIGHT, 0);
+    flowMeta();
+    for (unsigned c = 0; c < Columns; ++c) centre(c); // Placed again as the values change.
+    if (!compact_) bar_.top(statisticsRows_ ? BarTop : BarTopAlone);
+    lv_obj_set_style_text_align(range_, LV_TEXT_ALIGN_LEFT, 0);
+    // Compact: the dial draws them all (AnalogDial::range, its marking).
+    for (auto *label : {range_, reference_, relative_, secondary_}) lv_obj_set_hidden(label, compact_ || lv_obj_is_hidden(root_));
 }
-// The meta row at the texts' own widths, so no state is clipped by a box sized for another (UNKNOWN
-// is wider than MANUAL). Compact: a long REL reference moves the range mode right instead of running
-// into it, and the secondary reading (AC frequency) is right-aligned in what is left. Digital: the
-// range mode ends at the right edge, the secondary reading takes the room left of it.
+void MeterSummary::metaRow(int y, int height, int baseline, int right) {
+    if (y == rowY_ && height == rowHeight_ && baseline == rowBaseline_ && right == rowRight_) return;
+    rowY_ = y; rowHeight_ = height; rowBaseline_ = baseline; rowRight_ = right;
+    if (!compact_) flowMeta();
+}
+void MeterSummary::secondaryRow(int left, int right, int y, bool centred) {
+    if (left == secondaryLeft_ && right == secondaryRight_ && y == secondaryY_ && centred == secondaryCentred_) return;
+    secondaryLeft_ = left; secondaryRight_ = right; secondaryY_ = y; secondaryCentred_ = centred;
+    if (!compact_) flowMeta();
+}
+// The meta group at the texts' own widths, so no state is clipped by a box sized for another (UNKNOWN
+// is wider than MANUAL): the range mode, then the range; an empty text takes no room. Digital: the
+// group ends at metaRow's right, its text on the sign's baseline; with REL, at the row's top and the
+// REL reference right-aligned at its bottom. The secondary reading (AC frequency, charge) under the
+// digits (secondaryRow). Compact: the dial draws them all.
 void MeterSummary::flowMeta() {
-    if (!compact_) {
-        const int mode = textWidth(range_), modeX = Width - mode;
-        const auto place = [](lv_obj_t *object, int x, int width) { lv_obj_set_pos(object, x, 0); lv_obj_set_size(object, std::max(1, width), MetaHeight); };
-        place(reference_, 0, ReferenceWidth);
-        place(secondary_, SecondaryX, std::min(SecondaryWidth, modeX - MetaGap - SecondaryX));
-        place(range_, modeX, mode);
-        return;
+    if (compact_) { metaLeft_ = originX_ + CompactMetaX; return; }
+    const int relative = *lv_label_get_text(relative_) ? textWidth(relative_) : 0;
+    lv_obj_t *const texts[] = {range_, reference_};
+    int widths[2], total = 0, shown = 0;
+    for (unsigned i = 0; i < 2; ++i) {
+        widths[i] = *lv_label_get_text(texts[i]) ? textWidth(texts[i]) : 0;
+        if (widths[i]) { total += widths[i]; ++shown; }
     }
-    const auto place = [&](lv_obj_t *object, int x, int width) { lv_obj_set_pos(object, x, metaY_); lv_obj_set_size(object, std::max(1, width), CompactRow); };
-    const int reference = textWidth(reference_), mode = CompactMetaX + reference + CompactMetaGap;
-    place(reference_, CompactMetaX, reference);
-    const int secondary = mode + textWidth(range_) + CompactMetaGap;
-    place(range_, mode, textWidth(range_));
-    place(secondary_, secondary, Width - secondary);
+    total += shown > 1 ? (shown - 1) * MetaGap : 0;
+    int x = rowRight_ - total;
+    const auto first = [&](lv_obj_t *label) { // Each on the same baseline, in its own font.
+        const auto *font = lv_obj_get_style_text_font(label, LV_PART_MAIN);
+        return (relative ? rowY_ + font->line_height - font->base_line + 1 : rowBaseline_) - (font->line_height - font->base_line);
+    };
+    const int second = rowY_ + rowHeight_ - MetaLine + 1;
+    metaLeft_ = std::min(shown ? x : rowRight_, relative ? rowRight_ - relative : rowRight_);
+    for (unsigned i = 0; i < 2; ++i) {
+        lv_obj_set_pos(texts[i], widths[i] ? x : rowRight_, first(texts[i]));
+        lv_obj_set_size(texts[i], std::max(1, widths[i]), MetaLine);
+        if (widths[i]) x += widths[i] + MetaGap;
+    }
+    lv_obj_set_pos(relative_, rowRight_ - relative, second);
+    lv_obj_set_size(relative_, std::max(1, relative), MetaLine);
+    const int secondary = *lv_label_get_text(secondary_) ? textWidth(secondary_) : 0;
+    const int secondaryX = secondaryCentred_ ? secondaryLeft_ + (secondaryRight_ - secondaryLeft_ - secondary) / 2 : secondaryRight_ - secondary;
+    lv_obj_set_pos(secondary_, secondaryX, secondaryY_);
+    lv_obj_set_size(secondary_, std::max(1, secondary), MetaLine);
 }
 namespace {
 // "250 Ω", "2.5 kΩ", "60 µF": the reading's unit signs, spaced from the number.
@@ -141,14 +154,16 @@ int MeterSummary::textWidth(lv_obj_t *label) {
     lv_text_get_size(&size, lv_label_get_text(label), lv_obj_get_style_text_font(label, LV_PART_MAIN), 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
     return size.x;
 }
-// A compact column: the name and the value side by side, the pair centred in the column's third.
+// A column of MIN/MAX/AVG's row (both faces, as on the dial): the name and the value side by side,
+// the pair centred in the column's third.
 void MeterSummary::centre(unsigned c) {
+    const int y = compact_ ? statsY_ : NameY;
     const int name = textWidth(names_[c]);
     const int value = MeterReading::contentWidth(values_[c]);
     const int x = columnX(c) + std::max(0, (ColumnWidth - name - CompactNameGap - value) / 2);
-    lv_obj_set_pos(names_[c], x, statsY_);
+    lv_obj_set_pos(names_[c], x, y);
     lv_obj_set_size(names_[c], name, CompactRow);
-    lv_obj_set_pos(values_[c], x + name + CompactNameGap, statsY_);
+    lv_obj_set_pos(values_[c], x + name + CompactNameGap, y);
     lv_obj_set_size(values_[c], std::max(1, std::min(value, ColumnWidth - name - CompactNameGap)), CompactRow);
 }
 namespace {
@@ -165,17 +180,20 @@ void MeterSummary::palette(const MeterLook &look) {
         Elements::textColor(values_[c], look.color(valueRoles[c]));
     }
     Elements::textColor(reference_, look.color(MeterRole::Range));
+    Elements::textColor(relative_, look.color(MeterRole::Range));
+    font(relative_, look.text(MeterRole::Range, CompactFont));
     Elements::textColor(secondary_, look.color(MeterRole::Secondary));
     font(reference_, look.text(MeterRole::Range, CompactFont));
     font(secondary_, look.text(MeterRole::Secondary, CompactFont));
     font(range_, look.text(MeterRole::Mode, CompactFont));
     flowMeta(); // The texts' widths follow their fonts.
-    if (compact_) for (unsigned c = 0; c < Columns; ++c) centre(c);
-    const auto line = lv_color_hex(look.palette.line);
-    if (!lv_color_eq(lv_obj_get_style_bg_color(separator_, LV_PART_MAIN), line)) lv_obj_set_style_bg_color(separator_, line, 0);
+    for (unsigned c = 0; c < Columns; ++c) centre(c);
     bar_.palette(look.palette);
 }
-void MeterSummary::visible(bool value) { lv_obj_set_hidden(root_, !value); }
+void MeterSummary::visible(bool value) {
+    lv_obj_set_hidden(root_, !value);
+    for (auto *label : {range_, reference_, relative_, secondary_}) lv_obj_set_hidden(label, !value || compact_); // Compact: on the dial.
+}
 void MeterSummary::update(const dmm::Result &result, const dmm::Statistics *statistics, uint32_t accent,
                           double reference, bool relative, bool peerRelative, const char *charge, const char *primaryUnit) {
     const double offset = relative ? reference : 0;
@@ -192,14 +210,15 @@ void MeterSummary::update(const dmm::Result &result, const dmm::Statistics *stat
             statisticText(reference, result.primary.quantity, shown);
             std::snprintf(value, sizeof value, "%s%s", shown.number, shown.unit);
         } else spaced(reference, result.primary.quantity, value, sizeof value);
-        i18n::format<TextId::MeterRelativeReference>(text, sizeof text, value); changed |= Elements::setText(reference_, text);
-    } else if (peerRelative) changed |= Elements::setText(reference_, tr(TextId::MeterRelativeController));
-    else if (temperature) changed |= Elements::setText(reference_, tr(TextId::Temperature));
+        i18n::format<TextId::MeterRelativeReference>(text, sizeof text, value); changed |= Elements::setText(relative_, text);
+    } else changed |= Elements::setText(relative_, peerRelative ? tr(TextId::MeterRelativeController) : "");
+    // The range stays under REL: the reference has its own line.
+    if (temperature) changed |= Elements::setText(reference_, tr(TextId::Temperature));
     else if (const auto *range = dmm::Ranges::current(result)) {
-        char value[32], text[64];
+        char value[32];
         spaced(range->maximumSi, result.primary.quantity, value, sizeof value);
-        i18n::format<TextId::MeterRange>(text, sizeof text, value); changed |= Elements::setText(reference_, text);
-    } else changed |= Elements::setText(reference_, tr(TextId::MeterRangeUnavailable));
+        changed |= Elements::setText(reference_, value); // "6.6 V" after AUTO / MANUAL.
+    } else changed |= Elements::setText(reference_, "");
     changed |= Elements::setText(range_, temperature ? "" : tr(result.range == dmm::RangeMode::Auto ? TextId::RangeAuto
                                          : result.range == dmm::RangeMode::Manual ? TextId::RangeManual : TextId::RangeUnknown));
     if (changed) flowMeta();
@@ -222,21 +241,10 @@ void MeterSummary::update(const dmm::Result &result, const dmm::Statistics *stat
         for (unsigned c = 0; c < Columns; ++c)
             std::snprintf(texts[c], sizeof texts[c], "%.23s%.11s", values[c].number, shared ? "" : values[c].unit);
     }
-    // One size for the three, each in its own typeface: the largest (ValueFont, then 12; compact:
-    // 12 beside the names) in which all three fit their columns, so they share a baseline.
-    unsigned size = compact_ ? CompactFont : ValueFont;
-    const auto fits = [&](unsigned c, unsigned candidate) {
-        const int room = compact_ ? ColumnWidth - textWidth(names_[c]) - CompactNameGap : ColumnWidth;
-        return MeterReading::fits(texts[c], room, look_.text(valueRoles[c], candidate));
-    };
-    for (; size > CompactFont; size = CompactFont) {
-        bool all = true;
-        for (unsigned c = 0; c < Columns; ++c) all = all && fits(c, size);
-        if (all) break;
-    }
+    // The three in CompactFont beside their names, each in its own typeface (both faces, as on the dial).
     for (unsigned c = 0; c < Columns; ++c) {
-        MeterReading::show(values_[c], texts[c], look_.text(valueRoles[c], size));
-        if (compact_) centre(c);
+        MeterReading::show(values_[c], texts[c], look_.text(valueRoles[c], CompactFont));
+        centre(c);
         // Statistics Off or Trend: neither names nor values.
         lv_obj_set_hidden(names_[c], !shown);
         lv_obj_set_hidden(values_[c], !shown);

@@ -42,8 +42,9 @@ void MeterBar::draw(lv_event_t *event) {
 }
 void MeterBar::create(lv_obj_t *parent) {
     initialized_ = false; lit_ = 0;
-    sign_ = Elements::label(parent, "", 0, 63);
-    lv_obj_set_size(sign_, BarX, 14);
+    sign_ = Elements::label(parent, "", BarX - SignWidth, 63);
+    lv_obj_set_size(sign_, SignWidth, 14);
+    lv_obj_set_overflow_visible(parent, true); // The minus left of the block.
     bar_ = lv_obj_create(parent);
     lv_obj_remove_style_all(bar_);
     lv_obj_set_pos(bar_, BarX, 65);
