@@ -25,6 +25,7 @@ public:
         const char *mark = "";
         unsigned limit = 0; // Significant digits of a bounded value (ReadoutText::form); 0: unbounded.
         int prefer = -1;    // The prefix to keep near its range's edge (Format::quantity).
+        uint8_t counterDecimals = 0; // Explicit decimal places for a settled hardware counter.
     };
     struct Placed {
         ReadoutParts parts;
@@ -38,7 +39,8 @@ public:
     struct Held { unsigned kind = ~0U, form = 0; int prefix = -1; }; // A cell's last (the caller keeps them).
     enum class Fit : uint8_t { Aligned, Packed, Narrow, Elided };
     // width: the panel's text; cell: one cell's width (the last takes what remains). Each value is
-    // stepped down to its own cell first, so values keep their places; packed only past that.
+    // stepped down to its own cell first, so values keep their places. An explicit counter precision
+    // may use the space left across the row.
     static Fit fit(const Item (&items)[Items], int width, int cell, Placed (&out)[Items], Held (*held)[Items] = nullptr);
 
 private:

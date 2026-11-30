@@ -1416,6 +1416,7 @@
         },
         "controls_counter_source": "Счётчик",
         "controls_counter_average": "Усреднение показаний",
+        "controls_counter_decimals": "Десятичные знаки",
         "controls_clock_correction": "Поправка такта",
         "controls_no_edges": "Фронты не сосчитаны",
         "controls_below5khz": "CH{channel} ниже 5 kHz",

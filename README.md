@@ -189,7 +189,10 @@ Captured on a ZT703S running OpenOSC. The Bode screens replay a recorded twin-T 
   measurement columns. It defaults to Off. The Channel and Trigger menus show both numbers when swapped.
   Capture, SCPI, calibration and decoder wiring use the physical input numbers.
 - Hardware frequency counter with an averaged on-screen overlay. Under **Analyze → Display →
-  Frequency counter**, **Timed edges** improves the resolution of slow CH1 signals and
+  Frequency counter**, **Decimals** selects Auto (default) or 2–6 decimal places for settled counts in the overlay
+  and FC measurement. The footer shows the latest count and uses fewer places if space is tight. The counting
+  mode determines the measurement resolution.
+  **Timed edges** improves the resolution of slow CH1 signals and
   **Trace f (~)** can show an estimate from the waveform when the comparator counts zero edges.
   Under **Analyze → Measurements**, **Short window f/T** can use a recent hardware count when the
   measurement window is too short to resolve frequency and period. These options are off by default.

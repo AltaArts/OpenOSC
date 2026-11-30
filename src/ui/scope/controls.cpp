@@ -44,7 +44,7 @@ void Controls::adjust(unsigned row, int direction, bool fine) {
     auto &c = options.channels[channel];
     auto &cursor = options.cursors;
     static constexpr uint16_t persist[] = {0,250,500,1000,5000,10000,InfinitePersistence}, zooms[] = {1, 2, 4, 8, 16, 32, 64, 128, 256};
-    static constexpr uint8_t averages[] = {1, 4, 16, 64}, counterAverages[] = {1, 3, 10};
+    static constexpr uint8_t averages[] = {1, 4, 16, 64}, counterAverages[] = {1, 3, 10}, counterDecimals[] = {0, 2, 3, 4, 5, 6}; // Auto first.
     switch (row) {
     case Section:
         group = Group((unsigned(group)+unsigned(Group::Count)+direction)%unsigned(Group::Count));
@@ -66,6 +66,7 @@ void Controls::adjust(unsigned row, int direction, bool fine) {
     case FftFullRate: options.spectrum.fullRate=!options.spectrum.fullRate; break;
     case CounterSource: options.counter.source=uint8_t((options.counter.source+3+direction)%3); break;
     case CounterAverage: cycle(options.counter.average, direction, counterAverages); break;
+    case CounterDecimals: cycle(options.counter.decimals, direction, counterDecimals); break;
     case CounterPpm: step(options.counter.ppm, direction, fine ? 1 : 10, -1000, 1000); break;
     case CounterEstimate: options.counter.estimate ^= 1; break;
     case CounterTimed: options.counter.timed ^= 1; break;

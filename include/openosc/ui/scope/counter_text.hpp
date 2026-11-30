@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <limits>
 
 namespace openosc::plot {
 // Counter overlay: mean of N settled readings; last digit at the decade of max(2 Hz, 1.4 ppm)/sqrt(N) for
@@ -58,6 +59,7 @@ public:
         for (unsigned i = 0; i < count_; ++i) mean += values_[i];
         const double f = mean / count_ * correction;
         if (!(f > 0) || !std::isfinite(f)) { i18n::copy(out, size, TextId::CounterNoSignal); return; }
+        if (o.decimals && fixed(f, o.decimals, out, size)) { stepKnown_ = false; return; }
         const double scatter = (r.timed ? ScatterPpm * 1e-6 * f : std::max(FloorHz, ScatterPpm * 1e-6 * f)) / std::sqrt(double(count_));
         // The step's decade, kept until the scatter is 10% past either edge of (10^(e-1), 10^e].
         const int step = int(std::ceil(std::log10(scatter) - 1e-9));
@@ -76,17 +78,35 @@ public:
         if (steps >= power(unsigned(digits))) steps = uint64_t(std::llround(f / std::pow(10.0, ++step)));
         // f >= 10^(3 unit) in whole steps: steps >= 10^(3 unit - step), always when that is below 1.
         const auto reaches = [&](int unit) { const int e = 3 * unit - step; return e <= 0 || steps >= power(unsigned(e)); };
-        static constexpr const char *units[] = {"Hz", "kHz", "MHz"};
-        const int unit = reaches(2) ? 2 : reaches(1) ? 1 : 0;
-        const int decimals = std::max(0, unit * 3 - step);
-        const uint64_t value = step > unit * 3 ? steps * power(unsigned(step - unit * 3)) : steps; // The unit's 10^-decimals.
-        const uint64_t scale = power(unsigned(decimals));
-        const unsigned long integer = (unsigned long)(value / scale), fraction = (unsigned long)(value % scale);
-        if (decimals) std::snprintf(out, size, "%lu.%0*lu%s%s", integer, decimals, fraction, units[unit], mark);
-        else std::snprintf(out, size, "%lu%s%s", integer, units[unit], mark);
+        const unsigned unit = reaches(2) ? 2 : reaches(1) ? 1 : 0;
+        const int exponent = int(unit) * 3;
+        const int decimals = std::max(0, exponent - step);
+        const uint64_t value = step > exponent ? steps * power(unsigned(step - exponent)) : steps; // The unit's 10^-decimals.
+        print(value, unit, unsigned(decimals), mark, out, size);
+    }
+    // Explicit decimal places in the displayed unit. Promote a rounded 1000 Hz or kHz to the next unit.
+    // The compact footer may ask for fewer places to fit its cell.
+    static bool fixed(double f, unsigned decimals, char *out, size_t size) {
+        constexpr double factors[] = {1, 1000, 1000000};
+        if (!size || !(f >= 0) || f / factors[2] >= std::numeric_limits<uint32_t>::max() || decimals > CounterOptions::MaximumDecimals)
+            return false;
+        unsigned unit = f >= factors[2] ? 2 : f >= factors[1] ? 1 : 0;
+        const uint64_t scale = power(decimals);
+        uint64_t value = uint64_t(std::llround(f / factors[unit] * scale));
+        if (unit < 2 && value >= 1000 * scale)
+            value = uint64_t(std::llround(f / factors[++unit] * scale));
+        return print(value, unit, decimals, "", out, size);
     }
     void reset() { count_ = next_ = 0; stepKnown_ = sequenceKnown_ = false; }
 private:
+    static bool print(uint64_t value, unsigned unit, unsigned decimals, const char *mark, char *out, size_t size) {
+        static constexpr const char *units[] = {"Hz", "kHz", "MHz"};
+        const uint64_t scale = power(unsigned(decimals));
+        const unsigned long integer = (unsigned long)(value / scale), fraction = (unsigned long)(value % scale);
+        const int n = decimals ? std::snprintf(out, size, "%lu.%0*lu%s%s", integer, int(decimals), fraction, units[unit], mark)
+                               : std::snprintf(out, size, "%lu%s%s", integer, units[unit], mark);
+        return n > 0 && size_t(n) < size;
+    }
     static uint64_t power(unsigned e) { uint64_t p = 1; while (e--) p *= 10; return p; }
     double values_[10]{};
     uint32_t sequence_ = 0;

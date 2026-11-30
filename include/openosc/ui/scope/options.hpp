@@ -67,8 +67,14 @@ struct CounterOptions {
     uint8_t source = 0, average = 1;
     int16_t ppm = 0;
     uint8_t estimate = 0, timed = 0;
+    // GitHub #229: digits after the decimal point of the counter's frequency: Auto (0, the default and
+    // every older theme: the digits its scatter supports) or 2 to 6. In the struct's padding after
+    // `timed`: Options keeps its size.
+    static constexpr uint8_t AutoDecimals = 0, MinimumDecimals = 2, MaximumDecimals = 6;
+    uint8_t decimals = AutoDecimals;
     bool valid() const {
-        return source <= 2 && (average == 1 || average == 3 || average == 10) && ppm >= -1000 && ppm <= 1000 && estimate <= 1 && timed <= 1;
+        return source <= 2 && (average == 1 || average == 3 || average == 10) && ppm >= -1000 && ppm <= 1000 && estimate <= 1 && timed <= 1 &&
+               (decimals == AutoDecimals || (decimals >= MinimumDecimals && decimals <= MaximumDecimals));
     }
 };
 struct MathView {

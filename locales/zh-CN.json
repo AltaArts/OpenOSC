@@ -1224,6 +1224,7 @@
         "controls_fft_full_rate": "FFT 全速率",
         "controls_counter_source": "计数器",
         "controls_counter_average": "读数平均",
+        "controls_counter_decimals": "小数位数",
         "controls_clock_correction": "时钟校正",
         "controls_no_edges": "未计到边沿",
         "controls_below5khz": "CH{channel} 低于 5 kHz",

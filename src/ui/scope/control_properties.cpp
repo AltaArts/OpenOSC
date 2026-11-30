@@ -58,6 +58,7 @@ TextId Controls::nameId(unsigned row) const {
     case FftFullRate: return T::ControlsFftFullRate;
     case CounterSource: return T::ControlsCounterSource;
     case CounterAverage: return T::ControlsCounterAverage;
+    case CounterDecimals: return T::ControlsCounterDecimals;
     case CounterPpm: return T::ControlsClockCorrection;
     case CounterEstimate: return T::ControlsNoEdges;
     default: return T::Count; // MATH and the channel's rows: name().
@@ -82,6 +83,7 @@ unsigned Controls::choices(unsigned row) const {
     case Channel: case FftSource: case FftScale: case CounterEstimate: case CounterTimed: case MathCoupling: return 2;
     case View: case GridStyle: case Average: case FftWindow: return 4;
     case TraceStyle: case MathTrace: case TraceInterpolation: case SampleReduction: case CounterSource: case CounterAverage: return 3;
+    case CounterDecimals: return 1 + CounterOptions::MaximumDecimals - CounterOptions::MinimumDecimals + 1; // Auto, 2..6.
     case Persistence: return sizeof Persistences / sizeof *Persistences;
     case GridBrightness: return Brightness::choices(Brightness::LowestGrid);
     case Zoom: return sizeof Zooms / sizeof *Zooms;
@@ -121,6 +123,7 @@ unsigned Controls::choice(unsigned row) const {
     case CounterAverage: return o.counter.average == 1 ? 0 : o.counter.average == 3 ? 1 : 2;
     case CounterEstimate: return o.counter.estimate;
     case CounterTimed: return o.counter.timed;
+    case CounterDecimals: return o.counter.decimals ? 1 + o.counter.decimals - CounterOptions::MinimumDecimals : 0;
     default: return 0;
     }
 }
@@ -156,6 +159,10 @@ void Controls::choiceName(unsigned row, unsigned i, char *text, size_t capacity)
     case FftWindow: pick(windows, 4); break;
     case FftScale: take(scales, 2); break;
     case CounterAverage: pick(averaged, 3); break;
+    case CounterDecimals: // Auto, then the digit counts.
+        if (i) std::snprintf(text, capacity, "%u", i - 1 + CounterOptions::MinimumDecimals);
+        else i18n::copy(text, capacity, T::Auto);
+        break;
     case CounterEstimate: take(estimates, 2); break;
     case CounterTimed: take(timings, 2); break;
     case Persistence:

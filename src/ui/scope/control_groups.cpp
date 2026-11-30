@@ -12,9 +12,10 @@ constexpr unsigned rows[][14] = {
      Controls::CursorBX, Controls::CursorAY, Controls::CursorBY},
     {Controls::Persistence, Controls::Reference, Controls::Clear},
     {Controls::FftSource, Controls::FftWindow, Controls::FftScale, Controls::FftDc, Controls::FftFullRate},
-    {Controls::CounterSource, Controls::CounterAverage, Controls::CounterPpm, Controls::CounterEstimate, Controls::CounterTimed}
+    {Controls::CounterSource, Controls::CounterAverage, Controls::CounterDecimals, Controls::CounterPpm, Controls::CounterEstimate,
+     Controls::CounterTimed}
 };
-constexpr unsigned counts[] = {14, 6, 7, 3, 5, 5};
+constexpr unsigned counts[] = {14, 6, 7, 3, 5, 6};
 constexpr TextId names[] = {TextId::ControlsView, TextId::ControlsRendering, TextId::AnalyzeCursors, TextId::ControlsHistory,
                             TextId::ControlsFft, TextId::ControlsCounter};
 }

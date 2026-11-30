@@ -1549,6 +1549,7 @@
         "controls_fft_full_rate": "FFT full rate",
         "controls_counter_source": "Counter",
         "controls_counter_average": "Readings averaged",
+        "controls_counter_decimals": "Decimals",
         "controls_clock_correction": "Clock correction",
         "controls_no_edges": "No edges counted",
         "controls_below5khz": "CH{channel} below 5 kHz",

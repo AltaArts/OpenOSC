@@ -161,6 +161,7 @@ void ScopeFooter::readoutPanel(unsigned p) {
                 const bool doubtful = reading.quality != scope::CounterQuality::Clean && reading.quality != scope::CounterQuality::Filtered;
                 const bool suspect = doubtful || (computed && scope::CounterCheck::suspect(reading, result_.values[c], result_.timestampUs));
                 if (item.valid) item.mark = reading.quality == scope::CounterQuality::Filtered ? (suspect ? "f?" : "f") : suspect ? "?" : "";
+                if (item.valid && !suspect && model_ && reading.hertz > 0) item.counterDecimals = model_->options().counter.decimals;
                 if (reading.timed && !suspect) item.limit = 6;
             }
         } else {

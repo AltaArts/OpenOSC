@@ -9,7 +9,8 @@ namespace {
 // the item's digit limit.
 bool narrower(const ReadoutRow::Item &item, unsigned from, int than, unsigned size, bool gap, unsigned &index, ReadoutParts &parts) {
     for (unsigned i = from; i < ReadoutText::Forms; ++i)
-        if (ReadoutText::form(item.kind, item.valid, item.value, item.mark, i, parts, size, item.limit, ReadoutText::Prefer{item.prefer}, gap) &&
+        if (ReadoutText::form(item.kind, item.valid, item.value, item.mark, i, parts, size, item.limit,
+                              ReadoutText::Prefer{item.prefer}, gap, item.counterDecimals) &&
             (than < 0 || parts.width() < than)) {
             index = i;
             return true;
@@ -48,8 +49,13 @@ ReadoutRow::Fit ReadoutRow::best(const Item (&items)[Items], int width, int cell
 ReadoutRow::Fit ReadoutRow::fit(const Item (&items)[Items], int width, int cell, Placed (&out)[Items], Held (*held)[Items]) {
     const auto fit = best(items, width, cell, Size, out, held);
     // held: the regular size's forms only; the narrow pass starts fresh.
-    if (held)
-        for (unsigned i = 0; i < Items; ++i) (*held)[i] = {items[i].kind, out[i].form, out[i].parts.prefix};
+    if (held) {
+        for (unsigned i = 0; i < Items; ++i) {
+            auto &last = (*held)[i];
+            if (!items[i].counterDecimals) last = {items[i].kind, out[i].form, out[i].parts.prefix};
+            else if (last.kind != items[i].kind) last = {};
+        }
+    }
     const Kept regular(out);
     if (!regular.elided && regular.digits >= 2) return fit; // Two digits or more each in IBM Plex Sans 12.
     Placed narrow[Items];
@@ -65,7 +71,7 @@ ReadoutRow::Fit ReadoutRow::in(const Item (&items)[Items], int width, int cell, 
     for (unsigned i = 0; i < Items; ++i) {
         out[i] = {};
         unsigned start = 0;
-        if (held && (*held)[i].kind == items[i].kind) { // The last form, one more precise only with room to spare.
+        if (held && !items[i].counterDecimals && (*held)[i].kind == items[i].kind) {
             start = (*held)[i].form;
             unsigned index; ReadoutParts parts;
             if (start && narrower(items[i], start - 1, -1, size, gap, index, parts) && index < start && parts.width() <= room(i) - Spare)
@@ -78,6 +84,7 @@ ReadoutRow::Fit ReadoutRow::in(const Item (&items)[Items], int width, int cell, 
     }
     // Each down to its own cell where it can be: values keep their places.
     for (unsigned i = 0; i < Items; ++i) {
+        if (items[i].counterDecimals) continue; // Give a requested precision the room of a packed row first.
         unsigned index; ReadoutParts parts;
         while (out[i].shown && out[i].parts.width() > room(i) &&
                narrower(items[i], forms[i] + 1, out[i].parts.width(), size, gap, index, parts)) {

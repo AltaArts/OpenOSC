@@ -58,6 +58,7 @@ bool PlotJson::parse(JsonObjectConst object, plot::Options &output) {
     auto o = output;
     o.spectrum.fullRate = false; // An older plot without fft.full_rate uses whole-record decimation.
     o.squareGrid = false;        // GitHub #223: written only when on; a plot without it has the 10 x 8 grid.
+    o.counter.decimals = plot::CounterOptions::AutoDecimals; // GitHub #229: written only when not Auto.
     static constexpr const char *modes[] = {"yt", "xy","fft","yt_fft"}, *styles[] = {"vectors", "points", "envelope"};
     static constexpr const char *grids[] = {"full", "major", "axes", "none"},
                                 *math[] = {"off", "add", "subtract"};
@@ -97,7 +98,8 @@ bool PlotJson::parse(JsonObjectConst object, plot::Options &output) {
         if (!object["counter"].is<JsonObjectConst>()) return false;
         const auto input=object["counter"].as<JsonObjectConst>();
         if (!integer(input,"source",o.counter.source) || !integer(input,"average",o.counter.average) || !integer(input,"ppm",o.counter.ppm) ||
-            !integer(input,"estimate",o.counter.estimate) || !integer(input,"timed",o.counter.timed)) return false; // #172, #173: absent reads 0.
+            !integer(input,"estimate",o.counter.estimate) || !integer(input,"timed",o.counter.timed) ||
+            !integer(input,"decimals",o.counter.decimals)) return false; // #172, #173: absent reads 0; #229: 0 (Auto) or 2..6 (valid()).
     }
     if (object.containsKey("channels")) {
         auto channels = object["channels"].as<JsonArrayConst>();

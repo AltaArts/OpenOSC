@@ -2039,6 +2039,7 @@
             "full": "Lecturas promediadas",
             "short": "Lect. promediadas"
         },
+        "controls_counter_decimals": "Decimales",
         "controls_clock_correction": {
             "full": "Corrección de reloj",
             "short": "Corr. reloj"

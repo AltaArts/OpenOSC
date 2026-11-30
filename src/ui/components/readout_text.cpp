@@ -1,5 +1,6 @@
 #include "openosc/ui/components/readout_text.hpp"
 #include "openosc/ui/components/elements.hpp"
+#include "openosc/ui/scope/counter_text.hpp"
 #include "openosc/ui/scope/format.hpp"
 #include <algorithm>
 #include <cmath>
@@ -12,6 +13,7 @@ namespace {
 struct Step { unsigned precision; bool coarse; };
 constexpr Step Steps[] = {{3, false}, {2, false}, {1, false}, {2, true}, {1, true}};
 constexpr unsigned TimedDigits[] = {6, 5, 3, 4, 1}; // Timed FC falls back to fewer digits as the cell fills.
+constexpr unsigned CounterDecimalDrops[] = {0, 1, 3, 2, 4}; // Fixed FC steps down at the same forms.
 // The short tags, where a channel's three readouts need the room (Measurements::Tags order).
 constexpr const char *ShortTags[] = {"f", "pp", "R", "T", "Av", "Mn", "Mx", "AC", "D", "n", "", "F", "Am", "Tp", "Bt"}; // FC: F, its mark kept ("Ff?").
 static_assert(sizeof ShortTags / sizeof *ShortTags == scope::Measurements::Count);
@@ -68,17 +70,21 @@ bool ReadoutText::fit(const char *tag, bool valid, double value, const char *uni
 }
 unsigned ReadoutText::digits(unsigned index) { return index < Overflow ? Steps[Shapes[index].step].precision : 0; }
 bool ReadoutText::form(unsigned kind, bool valid, double value, const char *mark, unsigned index, ReadoutParts &output, unsigned size,
-                       unsigned limit, Prefer prefer, bool gap) {
+                       unsigned limit, Prefer prefer, bool gap, unsigned counterDecimals) {
     output = {};
     output.size = size;
     if (index >= Forms || kind >= scope::Measurements::Count || kind == unsigned(scope::Measurement::Off)) return false;
     const bool overflow = index == Overflow;
     const auto shape = overflow ? Shape{0, false} : Shapes[index];
     if (overflow) { // Only for a value no other form can write (far outside the instrument's range).
-        for (unsigned i = 0; i < Overflow; ++i) if (form(kind, valid, value, mark, i, output, size, limit, prefer, gap)) return false;
+        for (unsigned i = 0; i < Overflow; ++i)
+            if (form(kind, valid, value, mark, i, output, size, limit, prefer, gap, counterDecimals)) return false;
         output = {};
         output.size = size;
         std::snprintf(output.value, sizeof output.value, "OVR");
+    } else if (valid && counterDecimals && kind == unsigned(scope::Measurement::CounterFrequency)) {
+        const unsigned decimals = counterDecimals - std::min(counterDecimals, CounterDecimalDrops[shape.step]);
+        if (!plot::CounterText::fixed(value, decimals, output.value, sizeof output.value)) return false;
     } else if (valid) {
         const auto step = Steps[shape.step];
         // Bounded: significant digits at most `limit` (a coarse form's fixed decimals are checked below).
