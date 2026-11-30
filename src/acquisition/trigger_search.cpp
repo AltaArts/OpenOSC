@@ -10,12 +10,12 @@ struct Sides {
     bool rising;
     int level, arm;
     explicit Sides(const TriggerSettings &s) : rising(s.edge == Edge::Rising), level(s.level), arm(s.armLevel()) {}
-    bool starting(int v) const { return rising ? v <= level : v >= level; }
-    bool arming(int v) const { return rising ? v <= arm : v >= arm; }
+    __attribute__((always_inline)) bool starting(int v) const { return rising ? v <= level : v >= level; }
+    __attribute__((always_inline)) bool arming(int v) const { return rising ? v <= arm : v >= arm; }
 };
 // Whether the starting-side run that ends at `last` holds an arming code, from `last` back to the
 // run's start or the record's first point (a run before a window: needed once per window at most).
-bool armedBefore(const FrameView &frame, Channel channel, const Sides &sides, uint32_t last) {
+__attribute__((noinline)) bool armedBefore(const FrameView &frame, Channel channel, const Sides &sides, uint32_t last) {
     for (uint32_t i = last + 1; i-- > 0;) {
         int16_t v;
         if (!frame.signedCode(channel, i, v) || !sides.starting(v)) return false;
@@ -23,37 +23,61 @@ bool armedBefore(const FrameView &frame, Channel channel, const Sides &sides, ui
     }
     return false;
 }
+// Recheck the distance between runs. A block resolves the frame layout once for its samples.
+constexpr uint32_t ScanRun = 512;
 // Edges in [first, last] (index i means samples i-1 -> i), the one nearest target, ties to the
 // lower index: exactly what a single forward pass over the same indices keeps, the arming of a run
 // begun before the window included. `earliest`: the first edge, returned at once (find()).
-template<bool StablePair = false>
+// The codes come in runs (Cursor::run: the layout resolved once per run); a falling edge is a
+// rising one of the negated codes, so each point makes one comparison with the level.
+template<bool StablePair = false, bool Earliest = false>
 bool scan(const FrameView &frame, const TriggerSettings &s, uint32_t first, uint32_t last, uint32_t target,
-          uint32_t &index, uint32_t &distance, bool earliest = false) {
+          uint32_t &index, uint32_t &distance) {
     const Sides sides(s);
     auto reader = frame.cursor(s.channel, first - 1);
-    int16_t previous;
-    if (!reader.next(previous)) return false;
+    int16_t code;
+    if (!reader.next(code)) return false;
+    const int sign = sides.rising ? 1 : -1, level = sign * sides.level, arm = sign * sides.arm;
+    int previous = sign * code;
     // armed: an arming code in the current starting-side run; known: that run began in the window.
-    bool armed = sides.starting(previous) && sides.arming(previous), known = !sides.starting(previous);
+    bool armed = previous <= level && previous <= arm, known = previous > level;
     bool found = false;
-    for (uint32_t i = first; i <= last; ++i) {
-        int16_t value;
-        if (!reader.next(value)) return false;
-        if (sides.starting(previous) && !sides.starting(value)) {
+    uint32_t i = first;
+    const auto point = [&](int16_t c) __attribute__((always_inline)) {
+        const int value = sign * c;
+        if (__builtin_expect(previous <= level && value > level, 0)) {
             if (!armed && !known) armed = armedBefore(frame, s.channel, sides, first - 1);
-            if (armed && earliest) { index = i; return true; }
-            const uint32_t delta = i > target ? i - target : target - i;
-            if (armed && delta < distance) {
-                int16_t before, after;
-                if (!StablePair || (frame.signedCode(s.channel, i - 2, before) && sides.starting(before) &&
-                                    frame.signedCode(s.channel, i + 1, after) && !sides.starting(after))) {
-                    index = i; distance = delta; found = true;
+            if (armed) {
+                if constexpr (Earliest) {
+                    index = i; found = true;
+                } else {
+                    const uint32_t delta = i > target ? i - target : target - i;
+                    int16_t before, after;
+                    if (delta < distance && (!StablePair || (frame.signedCode(s.channel, i - 2, before) && sides.starting(before) &&
+                                            frame.signedCode(s.channel, i + 1, after) && !sides.starting(after)))) {
+                        index = i; distance = delta; found = true;
+                    }
                 }
             }
         }
-        if (!sides.starting(value)) { armed = false; known = true; }
-        else armed = armed || sides.arming(value);
-        previous = value;
+        if (value > level) { armed = false; known = true; }
+        else armed = armed || value <= arm;
+        previous = value; ++i;
+    };
+    if constexpr (Earliest || StablePair) {
+        // Small stability windows and the first edge need no lookahead past their answer.
+        while (i <= last) {
+            if (!reader.next(code)) return false;
+            point(code);
+            if (Earliest && found) break;
+        }
+    } else {
+        while (i <= last) {
+            const uint32_t n = std::min(last - i + 1, ScanRun);
+            if (reader.run(n, point) != n) return false;
+            // Later indices are at least i - target away. A tie keeps the earlier edge.
+            if (found && i > target && i - target >= distance) break;
+        }
     }
     return found;
 }
@@ -71,7 +95,7 @@ bool TriggerSearch::find(const FrameView &frame, const TriggerSettings &settings
     if (!settings.valid() || !frame.valid() || frame.metadata().samples < 2) return false;
     if (settings.qualified()) return TriggerQualifier::find(frame, settings, index);
     uint32_t distance = UINT32_MAX;
-    return scan(frame, settings, 1, frame.metadata().samples - 1, 1, index, distance, true); // Stops at the first edge.
+    return scan<false, true>(frame, settings, 1, frame.metadata().samples - 1, 1, index, distance);
 }
 // The nearest edge to target among the edges at indices first..last (the whole record by default),
 // found from the target outwards: windows of radius 1024, 4096, ... clipped to first..last, until
