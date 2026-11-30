@@ -331,6 +331,8 @@ void ApplicationController::serviceFonts(uint32_t now) {
 void ApplicationController::powerOff(uint32_t now) {
     if (powerFired_) return; // Once a hold: a refusal is not repeated every pass.
     powerFired_ = true;
+    shutdownBacklightOff_ = true;
+    applyBrightness();
     if (panel_==Panel::Zero) data_.cancelZero(now);
     if (panel_ == Panel::GainMatch) finishGainMatch(now, Tooltip::Done, nullptr, false);
 #if OPENOSC_BOARD == 703

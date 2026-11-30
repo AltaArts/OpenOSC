@@ -5,9 +5,11 @@
 
 namespace openosc {
 // The one place the backlight follows the settings: the working brightness, or while idle the
-// chosen idle level (never brighter than it). Headless: no backlight to drive.
+// chosen idle level (never brighter than it). A confirmed power hold blanks it through shutdown.
 void ApplicationController::applyBrightness() {
-    if (uiReady_) PowerControl::brightness(dimmed_ ? prefs_.idle.dimmedBrightness(prefs_.brightness) : prefs_.brightness);
+    if (!uiReady_) return;
+    const unsigned level = dimmed_ ? prefs_.idle.dimmedBrightness(prefs_.brightness) : prefs_.brightness;
+    PowerControl::brightness(shutdownBacklightOff_ ? 0 : level);
 }
 // The DMM's packet is usable while current, confirmed (no selection under way) and not held (the
 // manual HOLD, the meter's own, a hold mode's capture); a thermocouple reads millivolts, never a range.

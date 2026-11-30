@@ -143,6 +143,11 @@ void ApplicationController::serviceShutdown(uint32_t now) {
     ShutdownSteps steps(*this);
     shutdownSequence_.service(now, steps);
     shutdown_ = shutdownSequence_.action();
+    if (shutdownBacklightOff_ && shutdownSequence_.phase() == ShutdownSequence::Phase::Holding) {
+        // Keep the shutdown failure warning visible for its existing pause.
+        shutdownBacklightOff_ = false;
+        applyBrightness();
+    }
     // Shown over the refusal's own line: the clock the instrument now runs matters more.
     if (guardNotice_ && !shutdownSequence_.active()) { shutdownNotice(guardNotice_, now); guardNotice_ = nullptr; }
 }

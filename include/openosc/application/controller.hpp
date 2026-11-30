@@ -225,6 +225,7 @@ private:
     McuTemperature &mcuTemperature_;
     power::LowBatteryPolicy lowBattery_;
     bool dimmed_=false;
+    bool shutdownBacklightOff_ = false; // A confirmed REL/Power hold, until a shutdown warning needs the display.
     using Shutdown = ShutdownAction;
     // The running shutdown (docs/POWER.md). shutdown_ mirrors shutdownSequence_.action() for the
     // places that only ask whether one runs.
