@@ -3,6 +3,9 @@
 #include "openosc/i18n/utf8.hpp"
 #include "openosc/ui/components/elements.hpp"
 #include "openosc/ui/format/meter.hpp"
+#include "src/draw/lv_draw_private.h"
+#include "src/draw/sw/blend/lv_draw_sw_blend_private.h"
+#include "src/misc/lv_area_private.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -11,6 +14,103 @@
 namespace openosc::ui {
 namespace {
 constexpr float Degree = 3.14159265f / 180;
+
+struct Needle {
+    struct Point { float x, y; };
+    static constexpr unsigned Corners = 5;
+    Point points[Corners];
+
+    lv_area_t bounds() const {
+        float left = points[0].x, right = left, top = points[0].y, bottom = top;
+        for (const auto &p : points) {
+            left = std::min(left, p.x);
+            right = std::max(right, p.x);
+            top = std::min(top, p.y);
+            bottom = std::max(bottom, p.y);
+        }
+        return {int32_t(std::floor(left)), int32_t(std::floor(top)),
+                int32_t(std::ceil(right)), int32_t(std::ceil(bottom))};
+    }
+};
+
+Needle needleOutline(float x, float y, int bottom, float fraction, float tip, float width) {
+    const float a = AnalogDial::angle(fraction) * Degree, s = std::sin(a), c = std::cos(a);
+    const float shoulder = tip - AnalogDial::NeedleTip;
+    const float along = (y - float(bottom + 1)) / std::max(c, .05f);
+    const float tail = std::min(shoulder, std::max(shoulder - AnalogDial::NeedleLength, along));
+    const float half = width / 2;
+    const auto at = [&](float r, float offset) -> Needle::Point {
+        return {x + s * r + c * offset, y - c * r + s * offset};
+    };
+    return {{at(tail, -half), at(shoulder, -half), at(tip, 0), at(shoulder, half), at(tail, half)}};
+}
+
+// LVGL copies the outline into one software task. This callback blends its own scanline mask
+// synchronously, like the Scope's Glow. Each pixel gets the mean horizontal coverage at four
+// heights, so tip and body use the same fractional outline at every position.
+struct NeedleDraw {
+    lv_draw_sw_callback_dsc_t descriptor{};
+    Needle outline;
+    lv_color_t color;
+
+    static void render(lv_draw_task_t *task, const lv_draw_sw_callback_dsc_t *descriptor) {
+        const auto &self = *reinterpret_cast<const NeedleDraw *>(descriptor);
+        lv_area_t clip;
+        if (!lv_area_intersect(&clip, &task->area, &task->clip_area)) return;
+
+        struct Edge { float x, top, bottom, slope; };
+        Edge edges[Needle::Corners];
+        for (unsigned i = 0; i < Needle::Corners; ++i) {
+            auto a = self.outline.points[i], b = self.outline.points[(i + 1) % Needle::Corners];
+            if (a.y > b.y) std::swap(a, b);
+            edges[i] = {a.x, a.y, b.y, a.y == b.y ? 0.f : (b.x - a.x) / (b.y - a.y)};
+        }
+
+        constexpr unsigned Samples = 4;
+        constexpr int MaskWidth = 16;
+        struct Span { float left, right; };
+        lv_opa_t mask[MaskWidth];
+        lv_draw_sw_blend_dsc_t blend{};
+        blend.mask_buf = mask;
+        blend.mask_res = LV_DRAW_SW_MASK_RES_CHANGED;
+        blend.opa = LV_OPA_COVER;
+        blend.color = self.color;
+        for (int y = clip.y1; y <= clip.y2; ++y) {
+            Span spans[Samples];
+            float left = float(clip.x2 + 1), right = float(clip.x1 - 1);
+            for (unsigned i = 0; i < Samples; ++i) {
+                const float sample = float(y) - .5f + (float(i) + .5f) / Samples;
+                auto &span = spans[i];
+                span = {float(clip.x2 + 1), float(clip.x1 - 1)};
+                for (const auto &edge : edges) {
+                    if (sample < edge.top || sample >= edge.bottom) continue;
+                    const float x = edge.x + (sample - edge.top) * edge.slope;
+                    span.left = std::min(span.left, x);
+                    span.right = std::max(span.right, x);
+                }
+                left = std::min(left, span.left);
+                right = std::max(right, span.right);
+            }
+            const int first = std::max(clip.x1, int32_t(std::floor(left + .5f)));
+            const int last = std::min(clip.x2, int32_t(std::ceil(right - .5f)));
+            for (int start = first; start <= last; start += MaskWidth) {
+                const int end = std::min(last, start + MaskWidth - 1);
+                for (int x = start; x <= end; ++x) {
+                    float coverage = 0;
+                    for (const auto &span : spans)
+                        coverage += std::max(0.f, std::min(span.right, float(x) + .5f) -
+                                                   std::max(span.left, float(x) - .5f));
+                    mask[x - start] = lv_opa_t(coverage * (LV_OPA_COVER / float(Samples)) + .5f);
+                }
+                const lv_area_t row{start, y, end, y};
+                blend.blend_area = &row;
+                blend.mask_area = &row;
+                blend.mask_stride = end - start + 1;
+                lv_draw_sw_blend(task, &blend);
+            }
+        }
+    }
+};
 }
 lv_obj_t *AnalogDial::create(lv_obj_t *parent) {
     object_ = lv_obj_create(parent);
@@ -202,17 +302,9 @@ float AnalogDial::needleTip(float fraction) const {
 }
 lv_area_t AnalogDial::needleArea(float fraction) const {
     const auto g = geometry();
-    const float a = angle(fraction) * Degree, s = std::sin(a), c = std::cos(a);
     lv_area_t object;
     lv_obj_get_coords(object_, &object);
-    // From its tail (the body's start, or the face's bottom edge where it enters) to the tip.
-    const float tip = needleTip(fraction), along = (g.py - float(object.y2 + 1)) / std::max(c, .05f);
-    const float tail = std::max(tip - NeedleTip - NeedleLength, along);
-    const float tipX = g.px + s * tip, tipY = g.py - c * tip;
-    const float baseX = g.px + s * tail, baseY = std::min(float(object.y2), g.py - c * tail);
-    const int margin = look_.needleWidth / 2 + 2;
-    return {int32_t(std::floor(std::min(tipX, baseX))) - margin, int32_t(std::floor(std::min(tipY, baseY))) - margin,
-            int32_t(std::ceil(std::max(tipX, baseX))) + margin, std::min<int32_t>(object.y2, int32_t(std::ceil(baseY)) + margin)};
+    return needleOutline(g.px, g.py, object.y2, fraction, needleTip(fraction), look_.needleWidth).bounds();
 }
 bool AnalogDial::service(uint32_t now) {
     if (!shown()) return false;
@@ -365,35 +457,14 @@ void AnalogDial::paint(lv_layer_t *layer) const {
     const int captionLeft = negative_ ? signLeft + SignWidth + 2 : signLeft;
     const lv_area_t left = {captionLeft, area.y2 - 17, captionLeft + 80, area.y2};
     if (*caption) lv_draw_label(layer, &text, &left);
-    // The needle: its body needleWidth wide and NeedleLength long (from the bottom edge where it enters
-    // later, at a steep angle), then a NeedleTip point ending NeedleClear before the arc's inner edge.
-    const float a = angle(drawn_) * Degree, s = std::sin(a), c = std::cos(a);
     const auto color = lv_color_hex(state_ == State::Overload ? look_.palette.alert : look_.color(MeterRole::Needle));
-    const float tip = needleTip(drawn_), along = (g.py - float(area.y2 + 1)) / std::max(c, .05f); // Pivot to the bottom edge.
-    const float shoulder = tip - NeedleTip, tail = std::max(shoulder - NeedleLength, along);
-    // Integer coordinates (LV_USE_FLOAT 0): every point rounded here, the point's corners from the same
-    // rounded axis as the body, so the two never drift apart by a pixel from one angle to the next.
-    const auto round = [](float x, float y) { return lv_point_precise_t{lv_value_precise_t(std::lround(x)), lv_value_precise_t(std::lround(y))}; };
-    const auto at = [&](float r) { return round(g.px + s * r, g.py - c * r); };
-    const lv_point_precise_t from = at(tail), joint = at(shoulder), end = at(tip);
-    if (shoulder > tail) {
-        lv_draw_line_dsc_t body;
-        lv_draw_line_dsc_init(&body);
-        body.color = color; body.width = look_.needleWidth;
-        body.p1 = from; body.p2 = joint;
-        lv_draw_line(layer, &body);
+    NeedleDraw needle{{}, needleOutline(g.px, g.py, area.y2, drawn_, needleTip(drawn_), look_.needleWidth), color};
+    const auto bounds = needle.outline.bounds();
+    lv_area_t clipped, visible;
+    if (lv_area_intersect(&clipped, &bounds, &area) && lv_area_intersect(&visible, &clipped, &clip)) {
+        needle.descriptor.base.dsc_size = sizeof(needle);
+        needle.descriptor.render = NeedleDraw::render;
+        lv_draw_sw_callback(layer, &visible, &needle.descriptor);
     }
-    // The point: from the joint (and 1 px back into the body: no seam), as wide as the body there, to
-    // the end. Its sides across the rounded axis joint -> end.
-    const float ax = float(end.x - joint.x), ay = float(end.y - joint.y), length = std::sqrt(ax * ax + ay * ay);
-    const float ux = length > 0 ? ax / length : s, uy = length > 0 ? ay / length : -c; // Along the needle.
-    const float half = look_.needleWidth / 2.f * (NeedleTip + 1) / NeedleTip;
-    const float bx = float(joint.x) - ux, by = float(joint.y) - uy; // 1 px back.
-    lv_draw_triangle_dsc_t point;
-    lv_draw_triangle_dsc_init(&point);
-    point.color = color; point.opa = LV_OPA_COVER;
-    point.p[0] = round(bx - uy * half, by + ux * half); point.p[1] = round(bx + uy * half, by - ux * half); point.p[2] = end;
-    lv_draw_triangle(layer, &point);
-
 }
 } // namespace openosc::ui
