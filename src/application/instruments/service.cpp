@@ -50,7 +50,7 @@ void ApplicationController::serviceInstruments(uint32_t now) {
     if (data_.meterEnabled() && data_.dmmSelectionStatus() == DataStatus::Ok && !data_.dmmBusy()) {
         const auto &result = data_.meter().latest();
         const auto &meter = data_.meter();
-        const auto function = meter.typeK() ? dmm::Function::Temperature : dmm::Functions::identify(result);
+        const auto function = meter.thermocouple() ? dmm::Function::Temperature : dmm::Functions::identify(result);
         if (restoreDue) { // Another or an unknown function: restores() is false, nothing is sent, prefs stay.
             if (MeterRangeMemory::restores(prefs_.meter, prefs_.meterFunction, function, result.range)) {
                 const bool accepted = prefs_.meter.automatic ? data_.setDmmAuto(true) : data_.setDmmRange(prefs_.meter.range);
@@ -59,7 +59,7 @@ void ApplicationController::serviceInstruments(uint32_t now) {
             }
         }
         // A native temperature packet can be displayed, but cannot be selected at the next boot.
-        const bool selectable = function != dmm::Function::Unknown && (function != dmm::Function::Temperature || meter.typeK());
+        const bool selectable = function != dmm::Function::Unknown && (function != dmm::Function::Temperature || meter.thermocouple());
         // Remember function (GitHub #228) records each confirmed function, whether chosen by a key, over SCPI
         // or restored at startup.
         if (selectable && !data_.dmmFunctionPending())

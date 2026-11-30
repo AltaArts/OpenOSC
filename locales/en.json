@@ -39,7 +39,7 @@
         "function_millivolts_ac": "AC millivolts",
         "function_milliamps_dc": "DC milliamps",
         "function_milliamps_ac": "AC milliamps",
-        "function_temperature_k": "Temperature (Type K)",
+        "function_thermocouple": "Thermocouple",
         "dial_thousand_counts": "x1000 counts",
         "face_ibm": {
             "full": "IBM",
@@ -469,7 +469,15 @@
         "msg_trend_longest_window": "Longest trend window",
         "msg_trend_shortest_window": "Shortest trend window",
         "msg_measurement_command_busy": "Measurement command busy",
-        "msg_type_k_set_manual_junction_in_menu": "Type K: set Manual junction in MENU",
+        "msg_thermocouple_set_manual_junction_in_menu": "Thermocouple: set Manual junction in MENU",
+        "msg_type_junction": {
+            "full": "Type {type}: junction {from}..{to} °C",
+            "args": [
+                "type",
+                "from",
+                "to"
+            ]
+        },
         "msg_center_trigger_needs_y_t": "Center trigger needs Y-T",
         "msg_trigger_centered": "Trigger centered",
         "msg_no_record_to_move": "No record to move",
@@ -1030,6 +1038,7 @@
         "meter_reset_statistics": "Reset statistics",
         "meter_csv_logging": "CSV logging",
         "meter_session_log": "Session log",
+        "meter_thermocouple_type": "Thermocouple type",
         "meter_junction_source": "Junction source",
         "meter_manual_junction": "Manual junction",
         "meter_temperature_units": "Temp units",

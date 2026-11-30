@@ -204,6 +204,36 @@ void test_scope_keep_zoom_setting_round_trip() {
     }
 }
 
+void test_thermocouple_settings_keep_the_selected_curve() {
+    using dmm::ThermocoupleType;
+    Preferences settings, decoded;
+    settings.meter.temperature = {-450, true, dmm::JunctionSource::Manual};
+    static char json[PreferencesJson::MaxBytes + 1];
+    for (unsigned type = 0; type < unsigned(ThermocoupleType::Count); ++type) {
+        settings.meter.temperature.type = ThermocoupleType(type);
+        const size_t bytes = PreferencesJson::encode(settings, json, sizeof json);
+        TEST_ASSERT_GREATER_THAN_UINT(0, bytes);
+        const char *temperature = std::strstr(json, "\"temperature\":");
+        TEST_ASSERT_NOT_NULL(temperature);
+        TEST_ASSERT_EQUAL(type != unsigned(ThermocoupleType::K), std::strstr(temperature, "\"type\"") != nullptr);
+        TEST_ASSERT_TRUE(PreferencesJson::parse(json, bytes, decoded));
+        TEST_ASSERT_TRUE(decoded.meter.temperature == settings.meter.temperature);
+    }
+    const char upper[] = R"({"schema":1,"multimeter":{"temperature":{"junction_deci_c":250,"type":"B"}}})";
+    TEST_ASSERT_TRUE(PreferencesJson::parse(upper, sizeof upper - 1, decoded));
+    TEST_ASSERT_TRUE(decoded.meter.temperature.configured());
+    TEST_ASSERT_EQUAL_UINT8(unsigned(ThermocoupleType::B), unsigned(decoded.meter.temperature.type));
+    for (const char *type : {"\"unknown\"", "\"b\\u0000x\"", "null", "3"}) {
+        const int bytes = std::snprintf(json, sizeof json,
+            "{\"schema\":1,\"display\":{\"brightness\":41},\"multimeter\":{\"temperature\":"
+            "{\"junction_deci_c\":250,\"fahrenheit\":true,\"source\":\"live\",\"type\":%s}}}", type);
+        TEST_ASSERT_TRUE(PreferencesJson::parse(json, bytes, decoded));
+        TEST_ASSERT_EQUAL_UINT(41, decoded.brightness);
+        TEST_ASSERT_TRUE(decoded.meter.temperature.fahrenheit);
+        TEST_ASSERT_FALSE(decoded.meter.temperature.configured());
+    }
+}
+
 int main() {
     lv_init();
     display = lv_display_create(320, 240);
@@ -224,5 +254,6 @@ int main() {
     RUN_TEST(test_every_settings_page_in_every_language);
     RUN_TEST(test_dmm_function_memory_setting_round_trip);
     RUN_TEST(test_scope_keep_zoom_setting_round_trip);
+    RUN_TEST(test_thermocouple_settings_keep_the_selected_curve);
     return UNITY_END();
 }

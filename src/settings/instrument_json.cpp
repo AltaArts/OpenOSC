@@ -34,6 +34,8 @@ constexpr const char *videoStandards[] = {"pal", "ntsc"};
 constexpr const char *videoEvents[] = {"any_field", "field_1", "field_2", "any_line", "line"};
 constexpr const char *triggerConditions[] = {"any", "less", "greater", "inside", "outside"};
 constexpr const char *junctionSources[] = {"manual", "startup", "live"};
+constexpr const char *thermocoupleTypes[] = {"b", "e", "j", "k", "n", "r", "s", "t"};
+static_assert(sizeof thermocoupleTypes / sizeof *thermocoupleTypes == unsigned(dmm::ThermocoupleType::Count), "a key per thermocouple type");
 constexpr const char *factoryRecordFormats[] = {"auto", "long", "compact", "mkr"}; // FactoryRecordPolicy.
 constexpr const char *displays[] = {"primary", "statistics", "trend", "analog"};
 constexpr const char *faces[] = {"ibm", "mono", "segment"}, *palettes[] = {"dark", "amber", "paper"};
@@ -382,9 +384,24 @@ bool InstrumentJson::parse(JsonObjectConst scope, JsonObjectConst meter, Prefere
             boolean(temperature, "mcu_sensor", mcuSensor);
             // The old MCU option followed the sensor live. A named source takes precedence.
             uint32_t source = unsigned(mcuSensor ? dmm::JunctionSource::McuLive : dmm::JunctionSource::Manual);
+            uint32_t type = unsigned(dmm::ThermocoupleType::K);
             choice(temperature, "source", source, junctionSources);
+            if (temperature.containsKey("type")) {
+                const auto key = temperature["type"].as<JsonString>();
+                char letter = key.size() == 1 ? key.c_str()[0] : '\0';
+                if (letter >= 'A' && letter <= 'Z') letter = char(letter - 'A' + 'a');
+                type = 0;
+                while (type < unsigned(dmm::ThermocoupleType::Count) && thermocoupleTypes[type][0] != letter) ++type;
+                // A damaged type must not make the saved junction active with a different curve.
+                if (type == unsigned(dmm::ThermocoupleType::Count)) {
+                    type = unsigned(dmm::ThermocoupleType::K);
+                    source = unsigned(dmm::JunctionSource::Manual);
+                    settings.junctionDeciC = dmm::TemperatureSettings::Unset;
+                }
+            }
             settings.fahrenheit = fahrenheit != 0;
             settings.source = dmm::JunctionSource(source);
+            settings.type = dmm::ThermocoupleType(type);
             output.meter.temperature = settings;
         }
     }
@@ -523,6 +540,8 @@ void InstrumentJson::encode(JsonObject scope, JsonObject meter, const Preference
         object["fahrenheit"] = temperature.fahrenheit;
         if (temperature.source != dmm::JunctionSource::Manual)
             object["source"] = junctionSources[unsigned(temperature.source)];
+        if (temperature.type != dmm::ThermocoupleType::K)
+            object["type"] = thermocoupleTypes[unsigned(temperature.type)];
     }
 }
 } // namespace openosc
