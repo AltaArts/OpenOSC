@@ -91,6 +91,8 @@ bool Model::projectTime(const scope::FrameView &frame, bool fresh, uint32_t now,
         }
     }
     const bool splitColumns = !sharedColumns && measurement.aggregates();
+    const bool pairedMath = source.enabled(math) && frame.pairs();
+    const bool showFirst = source.enabled(0), showSecond = source.enabled(1);
     // A Roll record keeps its envelope: Adaptive decides from the whole screen's noise, so a change of
     // that decision would redraw all of the history in the other form.
     const bool adaptive = aggregate && options_.averaging <= 1 && options_.reduction == Reduction::Adaptive &&
@@ -107,7 +109,7 @@ bool Model::projectTime(const scope::FrameView &frame, bool fresh, uint32_t now,
         // Plain traces reduce channel pairs together, one visit per word. With MATH, use its
         // sample reader so the combined trace and the two inputs see the same samples.
         if (options_.math == Math::Off) {
-            if (source.enabled(0) && source.enabled(1) && frame.pairs()) {
+            if (showFirst && showSecond && frame.pairs()) {
                 scope::ColumnStats columns[2];
                 if (x < cached) { columns[0] = cache->columns(x)[0]; columns[1] = cache->columns(x)[1]; }
                 else if (!ColumnCache::reduce(frame, first, last, columns)) return false;
@@ -120,6 +122,19 @@ bool Model::projectTime(const scope::FrameView &frame, bool fresh, uint32_t now,
                 bucket[c].take(column);
                 statistics_.sourceReads += last - first;
             }
+        } else if (pairedMath) {
+            // The inputs share a capture word. Keep the same corrected points and ordered extrema
+            // as the point path, without checking each lane's compatibility and layout per point.
+            auto reader = frame.pairCursor(first);
+            for (uint32_t i = first; i < last; ++i) {
+                int16_t firstCode, secondCode;
+                if (!reader.next(firstCode, secondCode)) return false;
+                const int32_t a = firstCode * 256, b = secondCode * 256;
+                if (showFirst) bucket[0].push(a);
+                if (showSecond) bucket[1].push(b);
+                bucket[math].push(source.combine(a, b));
+            }
+            statistics_.sourceReads += 2 * (last - first);
         } else for (uint32_t i = first; i < last; ++i) {
             int32_t values[3];
             if (!source.sample(i, values)) return false;

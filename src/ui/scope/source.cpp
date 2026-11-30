@@ -37,13 +37,10 @@ Source::Source(const scope::FrameView &frame, const Options &options, Statistics
                          uint64_t(c[1].probeNumerator) * c[0].probeDenominator;
     }
     enabled_[2] = options.showsMath() && compatible;
-    if (enabled_[2])
+    if (enabled_[2]) {
         read_[0] = read_[1] = true;
-}
-int32_t Source::combine(int32_t first, int32_t second) const {
-    const int64_t b = int64_t(second - zero2Q8_) * ratioQ24_ / 16777216;
-    const int64_t value = first - zero1Q8_ + (options_.math == Math::Add ? b : -b);
-    return int32_t(std::clamp<int64_t>(value, -MathLimitQ8, MathLimitQ8));
+        if (options.math == Math::Subtract) ratioQ24_ = -ratioQ24_;
+    }
 }
 double Source::mathDivisionQ8(int divisions) const {
     // Bound the sum or difference by the two ADC spans, including their recorded DC zeros.
