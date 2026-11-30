@@ -2,6 +2,7 @@
 #include "openosc/acquisition/spectrum_peak.hpp"
 #include <algorithm>
 #include <cmath>
+#include <type_traits>
 #include "arm_math.h"
 
 namespace openosc::scope {
@@ -24,6 +25,63 @@ public:
 private:
     double factor_, current_, previous_=0;
 };
+template <typename Word>
+__attribute__((noinline)) bool decimate(SpectrumStorage &s,const FrameView &frame,Channel channel,
+                                       unsigned count,unsigned step,float &sum) {
+    // Unsigned integrator and comb wraps cancel in the final signed result.
+    Word integrators[CicOrder]={},delays[CicOrder]={};
+    const auto push=[&](int32_t sample) __attribute__((always_inline)) {
+        integrators[0]+=Word(sample);
+        integrators[1]+=integrators[0];
+        integrators[2]+=integrators[1];
+        integrators[3]+=integrators[2];
+    };
+    const auto pull=[&]() {
+        Word value=integrators[CicOrder-1];
+        for (unsigned n=0;n<CicOrder;++n) { const Word input=value; value-=delays[n]; delays[n]=input; }
+        return std::make_signed_t<Word>(value);
+    };
+    int16_t initialCode;
+    if (!frame.signedCode(channel,0,initialCode)) return false;
+    // Settle on the first sample so the record starts without a filter transient.
+    for (unsigned n=0;n<CicOrder;++n) {
+        for (unsigned j=0;j<step;++j) push(initialCode);
+        pull();
+    }
+    auto reader=frame.cursor(channel);
+    const double gain=fourthPower(step);
+    const uint32_t quadratic=step*(step+1)/2, cubic=quadratic*(step+2)/3;
+    const auto pushBlock=[&]() __attribute__((always_inline)) {
+        if constexpr (sizeof(Word)==sizeof(uint32_t)) return reader.run(step,push)==step;
+        else {
+            // Accumulate from zero for this block. The first three stages fit in signed
+            // 32 bits: the largest magnitude is 128 * C(step+2, 3), with step <= 256.
+            constexpr uint32_t maxStep=FrameMetadata::MaximumRing/SpectrumStorage::Capacity;
+            static_assert(int64_t(128)*maxStep*(maxStep+1)*(maxStep+2)/6 <= INT32_MAX);
+            int32_t first=0, second=0, third=0;
+            int64_t fourth=0;
+            if (reader.run(step,[&](int16_t sample) __attribute__((always_inline)) {
+                    first+=sample;
+                    second+=first;
+                    third+=second;
+                    fourth+=third;
+                })!=step) return false;
+            // Advance the previous block's state with zero input, then add this block's
+            // contribution. Update in descending order so each term sees the old state.
+            integrators[3]+=Word(fourth)+step*integrators[2]+quadratic*integrators[1]+cubic*integrators[0];
+            integrators[2]+=Word(third)+step*integrators[1]+quadratic*integrators[0];
+            integrators[1]+=Word(second)+step*integrators[0];
+            integrators[0]+=Word(first);
+            return true;
+        }
+    };
+    for (unsigned i=0;i<count;++i) {
+        if (!pushBlock()) return false;
+        s.real[i]=float(double(pull())/gain);
+        sum+=s.real[i];
+    }
+    return true;
+}
 }
 void Spectrum::window(SpectrumStorage &s,unsigned count,SpectrumWindow type) {
     if (s.windowCount==count && s.cachedWindow==type) return;
@@ -74,39 +132,17 @@ bool Spectrum::calculate(SpectrumStorage &s,const FrameView &frame,const Spectru
         }
     }
     float sum=0;
-    // Modular CIC: the integrators may wrap, the output may not. It reaches code*step^4: 2^39 at the
-    // deepest decimation (524288/2048=256), so 64-bit registers (32 bits wrapped there before).
-    uint64_t integrators[CicOrder]={},delays[CicOrder]={};
-    const auto push=[&](int32_t sample) __attribute__((always_inline)) {
-        integrators[0]+=uint64_t(int64_t(sample));
-        integrators[1]+=integrators[0];
-        integrators[2]+=integrators[1];
-        integrators[3]+=integrators[2];
-    };
-    const auto pull=[&]() {
-        uint64_t value=integrators[CicOrder-1];
-        for (unsigned n=0;n<CicOrder;++n) { const uint64_t input=value; value-=delays[n]; delays[n]=input; }
-        return int64_t(value);
-    };
-    // The record in order through its sequential reader: the same corrected codes as signedCode.
-    auto reader=frame.cursor(Channel(options.channel),first);
     if (step==1) {
+        auto reader=frame.cursor(Channel(options.channel),first);
         unsigned i=0;
         if (reader.run(count,[&](int16_t sample) { s.real[i++]=sample; sum+=sample; })!=count) return false;
     } else {
-        int16_t initialCode;
-        if (!frame.signedCode(Channel(options.channel),0,initialCode)) return false;
-        // Settle on the first sample so the record starts without a filter transient.
-        for (unsigned n=0;n<CicOrder;++n) {
-            for (unsigned j=0;j<step;++j) push(initialCode);
-            pull();
-        }
-        const double gain=fourthPower(step);
-        for (unsigned i=0;i<count;++i) {
-            if (reader.run(step,push)!=step) return false;
-            s.real[i]=float(double(pull())/gain);
-            sum+=s.real[i];
-        }
+        const auto channel=Channel(options.channel);
+        // Four cascaded boxcars have nonnegative weights summing to step^4. With codes in
+        // [-128, 127], step <= 64 fits the final signed 32-bit result. Deeper records need 64 bits.
+        constexpr unsigned MaxStep32=64;
+        if (!(step<=MaxStep32 ? decimate<uint32_t>(s,frame,channel,count,step,sum)
+                             : decimate<uint64_t>(s,frame,channel,count,step,sum))) return false;
     }
     const auto &channel=metadata.channels[options.channel];
     const float offset=options.removeDc ? sum/count : channel.calibrated ? channel.zeroCode : 0;
