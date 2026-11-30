@@ -52,9 +52,31 @@ void ApplicationController::meterKeys(uint32_t keys, uint32_t now) {
         view_.notify(Tooltip::Unavailable, tr(TextId::MsgReleaseHoldToChangeFunction), now);
         return;
     }
+    // Hold off deciding whether to recall or step until the current group is known. The UART
+    // can finish sending a group key before the DMM sends a reading for its new function.
+    if (prefs_.meterRememberFunction && data_.dmmFunctionPending()) {
+        view_.notify(Tooltip::Unavailable, tr(TextId::MsgMeasurementCommandBusy), now);
+        return;
+    }
+    using F = dmm::Function;
+    const auto current = !meter.latest().sequence ? F::Unknown : meter.typeK() ? F::Temperature : dmm::Functions::identify(meter.latest());
+    dmm::CommandGroup group = dmm::CommandGroup::Voltage;
+    if (keys & Keypad::F2) group = dmm::CommandGroup::ResistanceGroup;
+    if (keys & Keypad::F3) group = dmm::CommandGroup::Current;
+    if (keys & Keypad::F4)
+        group = meter.latest().currentInput ? dmm::CommandGroup::Milliamps : dmm::CommandGroup::Millivolts;
+    // With Remember function on, entering another key's group returns to the function last used there (GitHub #228).
+    if (prefs_.meterRememberFunction && current != F::Unknown && dmm::Functions::group(current) != group) {
+        // Confirm the switch even when returning to the first function. A raw group key only
+        // confirms transmission, and a later packet can still report the previous group.
+        static constexpr F first[] = {F::VoltageDc, F::Resistance, F::CurrentDc, F::MillivoltsDc, F::MilliampsDc};
+        const F last = meterGroupLast_[unsigned(group)];
+        const bool usable = last != F::Unknown && (last != F::Temperature || prefs_.meter.temperature.configured());
+        if (!meterCommand(data_.selectDmmFunction(usable ? last : first[unsigned(group)])))
+            view_.notify(Tooltip::Unavailable, tr(TextId::MsgMeasurementCommandBusy), now);
+        return;
+    }
     if ((keys & Keypad::F4) && meter.latest().sequence && !meter.latest().currentInput) {
-        using F = dmm::Function;
-        const auto current = meter.typeK() ? F::Temperature : dmm::Functions::identify(meter.latest());
         const bool needsJunction = current == F::MillivoltsAc && !prefs_.meter.temperature.configured();
         auto next = F::MillivoltsDc;
         if (current == F::MillivoltsDc) next = F::MillivoltsAc;
@@ -63,11 +85,6 @@ void ApplicationController::meterKeys(uint32_t keys, uint32_t now) {
         else if (needsJunction) view_.notify(Tooltip::Usage, tr(TextId::MsgTypeKSetManualJunctionInMenu), now);
         return;
     }
-    dmm::CommandGroup group = dmm::CommandGroup::Voltage;
-    if (keys & Keypad::F2) group = dmm::CommandGroup::ResistanceGroup;
-    if (keys & Keypad::F3) group = dmm::CommandGroup::Current;
-    if (keys & Keypad::F4)
-        group = meter.latest().currentInput ? dmm::CommandGroup::Milliamps : dmm::CommandGroup::Millivolts;
     if (!meterCommand(data_.sendDmmGroup(group)))
         view_.notify(Tooltip::Unavailable, tr(TextId::MsgMeasurementCommandBusy), now);
 }

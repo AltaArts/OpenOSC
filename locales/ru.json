@@ -145,6 +145,7 @@
             "full": "Размер цифр показаний",
             "short": "Размер цифр"
         },
+        "settings_dmm_remember_function": "DMM: запоминать функцию",
         "settings_auto_key": "Клавиша AUTO",
         "settings_f2_hold": "Удержание F2",
         "settings_f4_hold": "Удержание F4",

@@ -604,6 +604,9 @@ private:
     DataStatus lastScopeStatus_ = DataStatus::NoData;
     bool lastMeterHold_ = false, lastScopeHold_ = false;
     dmm::Function lastMeterSelecting_ = dmm::Function::Unknown;
+    // The last function shown in each key group, indexed by dmm::CommandGroup. Remember function (GitHub #228) uses it.
+    dmm::Function meterGroupLast_[5] = {dmm::Function::Unknown, dmm::Function::Unknown, dmm::Function::Unknown,
+                                        dmm::Function::Unknown, dmm::Function::Unknown};
     double lastMeterCharge_ = 0;
     dmm::Function meterSelecting() const;
     char lastMeterHoldWord_[16] = ""; // The hold mode's state pill word as last shown.
