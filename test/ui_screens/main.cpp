@@ -13,6 +13,7 @@
 #include "openosc/ui/components/text_fit.hpp"
 #include "openosc/ui/editors/decoder_properties.hpp"
 #include "openosc/ui/editors/generator_editor.hpp"
+#include "openosc/ui/editors/meter_properties.hpp"
 #include "openosc/ui/editors/trigger_editor.hpp"
 #include <cmath>
 #include <cstdio>
@@ -317,6 +318,28 @@ int main(int argc, char **argv) {
             std::printf("%s: Ω is missing from the DMM trend font\n", language.c_str());
             ++failed;
         }
+        // Thermocouple type selection and the out-of-range junction on both source paths.
+        const dmm::TemperatureSettings junction{-100, false, dmm::JunctionSource::Manual, dmm::ThermocoupleType::B};
+        ui::MeterProperties meter(result);
+        meter.temperature(junction);
+        begin("dmm-thermocouple");
+        view.properties(meter, ui::MeterProperties::ThermocoupleType);
+        shot(display);
+        begin("dmm-thermocouple-manual");
+        view.properties(meter, ui::MeterProperties::ColdJunction);
+        shot(display);
+        auto automatic = junction;
+        automatic.source = dmm::JunctionSource::McuLive;
+        meter.temperature(automatic).mcuJunction(-100);
+        begin("dmm-thermocouple-mcu");
+        view.properties(meter, ui::MeterProperties::JunctionSource);
+        shot(display);
+        begin("dmm-thermocouple-warning");
+        char warning[96];
+        i18n::format<TextId::MsgTypeJunction>(warning, sizeof warning, "B", i18n::Integer(0), i18n::Integer(100));
+        view.notify(Tooltip::Usage, warning, lv_tick_get());
+        shot(display);
+        view.service(lv_tick_get() + 10000);
         // The generator and its Wave panel.
         fresh();
         begin("generator");

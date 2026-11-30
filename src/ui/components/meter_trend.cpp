@@ -266,7 +266,7 @@ void MeterTrend::update(const dmm::History *history, uint64_t nowUs, Quantity qu
     }
     const bool temperature = quantity == Quantity::Temperature, delta = relative || peerRelative;
     const double offset = relative ? reference : 0;
-    const auto shown = [&](double si) { return temperature ? dmm::TypeK::display(si - offset, temperatureUnit, delta) : si - offset; };
+    const auto shown = [&](double si) { return temperature ? dmm::TemperatureUnits::display(si - offset, temperatureUnit, delta) : si - offset; };
     // The scale: exactly the window's lowest and highest readings (a flat window: its value mid-plot).
     const double bottom = any ? shown(low) : 0, top = any ? shown(high) : 1;
     const double scale = top - bottom;

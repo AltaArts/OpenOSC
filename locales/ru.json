@@ -51,7 +51,7 @@
             "full": "Перем. миллиамперы",
             "short": "Перем. mA"
         },
-        "function_temperature_k": "Температура (тип K)",
+        "function_thermocouple": "Термопара",
         "dial_thousand_counts": "×1000 отсч.",
         "face_ibm": "IBM",
         "face_mono": "Mono",
@@ -497,7 +497,8 @@
         "msg_trend_longest_window": "Окно тренда уже максимальное",
         "msg_trend_shortest_window": "Окно тренда уже минимальное",
         "msg_measurement_command_busy": "Команда измерения занята",
-        "msg_type_k_set_manual_junction_in_menu": "Тип K: задайте холодный спай в MENU",
+        "msg_thermocouple_set_manual_junction_in_menu": "Термопара: задайте холодный спай в MENU",
+        "msg_type_junction": "Тип {type}: холодный спай {from}..{to} °C",
         "msg_center_trigger_needs_y_t": "Центрирование запуска — только в Y-T",
         "msg_trigger_centered": "Запуск по центру",
         "msg_no_record_to_move": "Нет записи для сдвига",
@@ -1024,6 +1025,7 @@
         "meter_reset_statistics": "Сброс статистики",
         "meter_csv_logging": "Запись CSV",
         "meter_session_log": "Журнал сеанса",
+        "meter_thermocouple_type": "Тип термопары",
         "meter_junction_source": {
             "full": "Источник холодного спая",
             "short": "Холодный спай"
