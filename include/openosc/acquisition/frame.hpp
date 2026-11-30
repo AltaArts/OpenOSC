@@ -244,9 +244,13 @@ public:
     template <class F> __attribute__((always_inline)) uint32_t run(uint32_t n, F &&f) {
         if (n > remaining_) n = remaining_;
         const auto &m = frame_.metadata_;
-        if (frame_.split_.historyWords || m.interleaveMatch) {
+        if (m.interleaveMatch) {
             int16_t code = 0;
             for (uint32_t k = 0; k < n; ++k) { next(code); f(code); }
+            return n;
+        }
+        if (frame_.split_.active()) {
+            runSplit(n, f);
             return n;
         }
         const unsigned shift = 8 * channel_;
@@ -275,6 +279,27 @@ private:
     struct AsCaptured {
         __attribute__((always_inline)) uint8_t operator()(uint8_t raw, uint32_t) const { return raw; }
     };
+    // Split history uses the same ordered loop. Resolve the layout and lane ring before reading.
+    template <class F> __attribute__((noinline)) void runSplit(uint32_t n, F &f) {
+        const auto &split = frame_.split_;
+        const uint16_t *const *banks = frame_.banks_;
+        const uint32_t laneRing = frame_.laneRing();
+        if (frame_.metadata_.layout == Layout::InterleavedCh1) {
+            const int shiftEven = frame_.evenShift_;
+            loop(n, f, [&split, banks, laneRing](uint32_t p) __attribute__((always_inline)) {
+                const uint32_t w = p >> 1;
+                const uint16_t word = split.word(banks, w & 3, w >> 2, laneRing);
+                return p & 1 ? uint8_t(word) : uint8_t(word >> 8);
+            }, [shiftEven](uint8_t raw, uint32_t p) __attribute__((always_inline)) {
+                return shiftEven && !(p & 1) ? InterleaveCorrection::apply(raw, shiftEven) : raw;
+            });
+        } else {
+            const unsigned shift = 8 * channel_;
+            loop(n, f, [&split, banks, laneRing, shift](uint32_t p) __attribute__((always_inline)) {
+                return uint8_t(split.word(banks, p & 3, p >> 2, laneRing) >> shift);
+            });
+        }
+    }
     // read(position): the captured byte; fix(raw, position): the record's correction of it.
     template <class F, class Read, class Fix = AsCaptured>
     __attribute__((always_inline)) void loop(uint32_t n, F &f, Read read, Fix fix = {}) {
@@ -317,13 +342,14 @@ public:
     // the codes, bus correction and order of n calls of next(), the layout resolved once for the run.
     template <class F> __attribute__((always_inline)) uint32_t run(uint32_t n, F &&f) {
         if (n > remaining_) n = remaining_;
-        if (frame_.split_.historyWords) { // Each word through the split mapping, as next() reads it.
-            int16_t ch1 = 0, ch2 = 0;
-            for (uint32_t k = 0; k < n; ++k) { next(ch1, ch2); f(ch1, ch2); }
-            return n;
-        }
         const uint16_t *const *banks = frame_.banks_;
-        if (frame_.metadata_.layout == Layout::FourBanks)
+        if (frame_.split_.active()) {
+            const auto &split = frame_.split_;
+            const uint32_t laneRing = frame_.metadata_.ring >> 2;
+            loop(n, f, [&split, banks, laneRing](uint32_t p) __attribute__((always_inline)) {
+                return split.word(banks, p & 3, p >> 2, laneRing);
+            });
+        } else if (frame_.metadata_.layout == Layout::FourBanks)
             loop(n, f, [banks](uint32_t p) __attribute__((always_inline)) { return banks[p & 3][p >> 2]; });
         else
             loop(n, f, [bank = banks[0]](uint32_t p) __attribute__((always_inline)) { return bank[p]; });
