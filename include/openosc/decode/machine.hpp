@@ -5,13 +5,14 @@
 #include "openosc/decode/protocols/lin.hpp"
 #include "openosc/decode/protocols/spi.hpp"
 #include "openosc/decode/protocols/uart.hpp"
+#include "openosc/decode/protocols/ws2812.hpp"
 #include "openosc/decode/settings.hpp"
 #include <new>
 #include <type_traits>
 
 namespace openosc::decoding {
 // The one protocol state machine of a record (docs/SCOPE_PROTOCOL_DECODERS_PROTOCOLS.md §7.1): built in
-// place in one storage as large as the largest of the six (CAN: the one automaton of Classical CAN and
+// place in one storage as large as the largest of them (CAN: the one automaton of Classical CAN and
 // ISO CAN FD, CanFdDecoder), its options from Settings and the record
 // (Fs, the two lines' uncertainty window). Lives in the decoder workspace with the job.
 class ProtocolMachine {
@@ -48,6 +49,7 @@ private:
     union Storage {
         protocols::UartDecoder uart; protocols::I2cDecoder i2c; protocols::SpiDecoder spi;
         protocols::LinDecoder lin; protocols::CanFdDecoder can; protocols::DmxDecoder dmx;
+        protocols::Ws2812Decoder ws2812;
         Storage() {}
     };
     alignas(Storage) unsigned char storage_[sizeof(Storage)];

@@ -5,7 +5,7 @@
 // kinds, flags and the payload format byte, the bit clock, the event writer and the two-line coincidence
 // queue. None of it changes the base contract of decoder.hpp / result.hpp.
 namespace openosc::decoding::protocols {
-// DecodeEvent::kind: protocol in the high nibble (1 UART .. 6 DMX512), the type in the low one. The base
+// DecodeEvent::kind: protocol in the high nibble (1 UART .. 7 WS2812), the type in the low one. The base
 // kinds (EdgeRise 1, EdgeFall 2) stay below 16.
 enum Kind : uint8_t {
     UartData = 0x10,     // Characters (a group of them, see UartOptions::groupIdleBits).
@@ -23,13 +23,16 @@ enum Kind : uint8_t {
     DmxPacket = 0x60,    // BREAK .. last slot: START code (field), data slots 1..512, BREAK and MAB (DmxDecoder).
     DmxBreak = 0x61,     // A BREAK without a START code after it (another BREAK, the record's end).
     DmxFragment = 0x62,  // Activity before the record's first BREAK (Cut).
+    Ws2812Pixel = 0x70,  // One LED's 24 bits: its number (field), green, red, blue.
+    Ws2812Fragment = 0x71, // Bits before the record's first reset (Cut).
 };
-inline unsigned protocolOf(uint8_t kind) { return kind >> 4; } // 1 UART, 2 I2C, 3 SPI, 4 LIN, 5 CAN, 6 DMX512.
+inline unsigned protocolOf(uint8_t kind) { return kind >> 4; } // 1 UART, 2 I2C, 3 SPI, 4 LIN, 5 CAN, 6 DMX512, 7 WS2812.
 // DecodeEvent::flags above the base ones (Open 0, Cut 1, Continued 2, Glitch 3). One bit may name a
 // protocol's own case of a common meaning; the status code a table shows is in the comment.
 enum Flag : uint16_t {
-    Ambiguous = 1u << 4,     // "?": edges of two lines in one uncertainty window, an unaligned SPI word or
-                             // a UART start whose idle before it is shorter than a frame.
+    Ambiguous = 1u << 4,     // "?": edges of two lines in one uncertainty window, an unaligned SPI word,
+                             // a UART start whose idle before it is shorter than a frame or a WS2812 high time
+                             // between its two codes.
     FsLow = 1u << 5,         // "Fs LOW": fewer than MinPointsPerBit points a bit.
     Truncated = 1u << 6,     // "EVT>": the storage ran out in or after this event (nothing later kept).
     Framing = 1u << 7,       // "FE" UART/LIN stop bit, "FRM" CAN form, I2C START/STOP inside a byte,
@@ -40,7 +43,8 @@ enum Flag : uint16_t {
     NoAck = 1u << 11,        // "NAK" I2C, "ACK" CAN (recessive ACK slot), LIN header without response.
     StuffError = 1u << 12,   // "STF": six equal CAN bits.
     SyncError = 1u << 13,    // "SYN": LIN SYNC not 0x55 at a consistent bit time; "TIM" DMX512 MAB below 8 us
-                             // or BREAK to BREAK below 1196 us (ANSI E1.11 table 7).
+                             // or BREAK to BREAK below 1196 us (ANSI E1.11 table 7), a WS2812 bit outside
+                             // its times.
     LengthUnknown = 1u << 14, // "LEN?": LIN ID without a length: raw bytes to the next break.
     Note = 1u << 15,         // I2C: clock stretched; CAN error/overload: one view of the bus (observation);
                              // CAN frame: DLC above 8 (8 bytes carried, DLC in the format byte); DMX512:

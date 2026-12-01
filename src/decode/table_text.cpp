@@ -1,6 +1,7 @@
 #include "openosc/decode/table_text.hpp"
 #include "openosc/decode/protocols/can_fd_view.hpp"
 #include "openosc/decode/protocols/dmx.hpp"
+#include "openosc/decode/protocols/ws2812.hpp"
 #include <cmath>
 #include <cstdarg>
 #include <cstdio>
@@ -82,7 +83,10 @@ void describe(const ResultSet &set, unsigned index, char *id, unsigned idSize, c
     if (e.flags & DecodeEvent::Continued) w.add("+");
     switch (e.kind) {
     case UartBreak: case DmxBreak: w.add("BREAK"); return;
-    case UartFragment: case I2cFragment: case LinFragment: case CanFragment: case DmxFragment: w.add("fragment"); return;
+    case UartFragment: case I2cFragment: case LinFragment: case CanFragment: case DmxFragment: case Ws2812Fragment:
+        w.add("fragment");
+        return;
+    case Ws2812Pixel: std::snprintf(id, idSize, "%u", Ws2812Decoder::led(e)); break; // The LED number, then green, red, blue.
     case DmxPacket: std::snprintf(id, idSize, "%02X", DmxDecoder::startCode(e)); break; // The START code, then the slots.
     case I2cTransaction:
         std::snprintf(id, idSize, (e.aux & 2) ? "%03X%c" : "%02X%c", unsigned(e.field), (e.aux & 1) ? 'R' : 'W');
@@ -109,7 +113,8 @@ const char *kindName(uint8_t kind) {
     case SpiFrame: return "SPI frame"; case LinFrame: return "LIN frame"; case LinFragment: return "LIN fragment";
     case CanFrame: return "CAN frame"; case CanErrorFlag: return "CAN error flag"; case CanOverload: return "CAN overload";
     case CanFragment: return "CAN fragment"; case DmxPacket: return "DMX512 packet"; case DmxBreak: return "DMX512 break";
-    case DmxFragment: return "DMX512 fragment"; default: return "event";
+    case DmxFragment: return "DMX512 fragment"; case Ws2812Pixel: return "WS2812 LED";
+    case Ws2812Fragment: return "WS2812 fragment"; default: return "event";
     }
 }
 double seconds(const ResultSet &set, int64_t points) { return double(points) / set.samplesPerSecond.value(); }
@@ -235,6 +240,12 @@ void protocolLine(const ResultSet &set, unsigned index, const Settings &s, unsig
             w.add("SC %02X slots %u-%u of %u", startCode, first, first + e.count - 1, DmxDecoder::slots(set, index));
             return;
         }
+        case 7:
+            if (e.kind == Ws2812Fragment) { w.add("before the first reset (50 us low)"); return; }
+            w.add("LED %u", Ws2812Decoder::led(e));
+            if (e.count == 3) w.add("  G %02X R %02X B %02X", element(set, e, 0), element(set, e, 1), element(set, e, 2));
+            else w.add("  %u of 24 bits", Ws2812Decoder::partialBits(e));
+            return;
         default: return;
         }
     }
@@ -254,6 +265,11 @@ void protocolLine(const ResultSet &set, unsigned index, const Settings &s, unsig
         w.add("BREAK %s%s MAB %s 250k 8N2", (e.flags & Note) ? ">=" : "", a, b);
         return;
     }
+    case 7:
+        if (e.kind == Ws2812Pixel && e.count == 3)
+            w.add("RGB #%02X%02X%02X  DIN CH%u", element(set, e, 1), element(set, e, 0), element(set, e, 2), set.channel + 1u);
+        else w.add("DIN CH%u", set.channel + 1u);
+        return;
     case 4:
         w.add("chk rx %02X calc %02X %s%s", unsigned(e.aux & 0xFF), unsigned(e.aux >> 8 & 0xFF),
               (e.aux >> 16 & 1) ? "enhanced" : "classic", (e.aux >> 17 & 1) ? " len table" : " len ?");
@@ -315,7 +331,7 @@ const char *TableText::code(const DecodeEvent &e) {
     if (e.flags & CheckFailed) return protocol == 5 ? "CRC" : protocol == 6 ? "LEN" : "CHK";
     if (e.flags & ParityError) return "PE";
     if (e.flags & Framing) return protocol == 1 || protocol == 4 || protocol == 6 ? "FE" : "FRM";
-    if (e.flags & SyncError) return protocol == 6 ? "TIM" : "SYN";
+    if (e.flags & SyncError) return protocol == 6 || protocol == 7 ? "TIM" : "SYN";
     if (e.flags & NoAck) return protocol == 5 ? "ACK" : "NAK";
     if (e.kind == UartBreak || e.kind == DmxBreak) return "BRK";
     if (e.flags & Truncated) return "EVT>";
@@ -353,7 +369,7 @@ void TableText::label(const ResultSet &set, unsigned index, char *out, unsigned 
     else { // The first element, or the whole data word ("fragment" fits as "fragme~": shown as "..").
         if (char *space = std::strchr(data, ' ')) *space = 0;
         std::snprintf(out, capacity, "%s", e.kind == UartFragment || e.kind == I2cFragment || e.kind == LinFragment ||
-                                               e.kind == CanFragment || e.kind == DmxFragment ? ".." : data);
+                                               e.kind == CanFragment || e.kind == DmxFragment || e.kind == Ws2812Fragment ? ".." : data);
     }
 }
 void TableText::row(const ResultSet &set, unsigned index, const Unit &unit, bool selected, Line &out) {

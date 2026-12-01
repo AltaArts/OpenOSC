@@ -51,6 +51,7 @@ bool ProtocolMachine::configure(const Settings &s, const scope::FrameMetadata &m
         return emplace<CanFdDecoder>().configure(o, fs);
     }
     case Protocol::Dmx512: return emplace<DmxDecoder>().configure(s.uartInverted(), fs);
+    case Protocol::Ws2812: return emplace<Ws2812Decoder>().configure(fs);
     default: decoder_ = nullptr; return false;
     }
 }
@@ -62,6 +63,7 @@ uint32_t ProtocolMachine::dropped() const {
     switch (protocol_) {
     case Protocol::Uart: case Protocol::Rs232: case Protocol::Rs485: return as<UartDecoder>().dropped();
     case Protocol::Dmx512: return as<DmxDecoder>().dropped();
+    case Protocol::Ws2812: return as<Ws2812Decoder>().dropped();
     case Protocol::I2c: return as<I2cDecoder>().dropped();
     case Protocol::Spi: return as<SpiDecoder>().dropped();
     case Protocol::Lin: return as<LinDecoder>().dropped();

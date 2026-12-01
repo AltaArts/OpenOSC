@@ -30,7 +30,7 @@ struct DecodeReport {
     uint64_t timestampUs = 0;
 };
 // The protocol's SCPI name (DECode:PROTocol, DECode:RESult?): OFF, UART, I2C, SPI, LIN, CAN, RS232,
-// RS485, DMX512. CAN is the one decoder of Classical CAN and CAN FD (CANFD is taken for it).
+// RS485, DMX512, WS2812. CAN is the one decoder of Classical CAN and CAN FD (CANFD is taken for it).
 const char *decodeProtocolName(decoding::Protocol protocol);
 // Called only by the foreground dispatcher. A frame remains leased until releaseFrame().
 class Backend {

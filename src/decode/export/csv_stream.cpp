@@ -2,6 +2,7 @@
 #include "openosc/data/decimal.hpp"
 #include "openosc/decode/protocols/can_fd_view.hpp"
 #include "openosc/decode/protocols/dmx.hpp"
+#include "openosc/decode/protocols/ws2812.hpp"
 #include "openosc/decode/protocols/types.hpp"
 #include "openosc/decode/table_text.hpp"
 #include <cstring>
@@ -59,10 +60,12 @@ const char *kindName(uint8_t kind) {
     case DmxPacket: return "dmx_packet";
     case DmxBreak: return "dmx_break";
     case DmxFragment: return "dmx_fragment";
+    case Ws2812Pixel: return "ws2812_led";
+    case Ws2812Fragment: return "ws2812_fragment";
     default: return nullptr;
     }
 }
-bool grouped(const DecodeEvent &e) { return (protocolOf(e.kind) >= 1 && protocolOf(e.kind) <= 4) || protocolOf(e.kind) == 6; }
+bool grouped(const DecodeEvent &e) { return (protocolOf(e.kind) >= 1 && protocolOf(e.kind) <= 4) || protocolOf(e.kind) >= 6; }
 // The PID was received: the decoder then marks the length as known (aux) or unknown (flag).
 bool linPid(const DecodeEvent &e) { return e.kind == LinFrame && ((e.aux & LinLengthKnown) || (e.flags & LengthUnknown)); }
 // The checksum byte was received and compared (lin.cpp: aux bits 0-15 are written only then). A frame
@@ -390,12 +393,14 @@ bool DecodeCsvStream::simple(unsigned column, const DecodeEvent &e) {
         else if (linPid(e)) hex(e.field & 0x3Fu, 2);
         else if (known) hex(v.id, v.extended ? 8 : 3);
         else if (dmx) hex(DmxDecoder::startCode(e), 2); // The START code.
+        else if (e.kind == Ws2812Pixel) hex(Ws2812Decoder::led(e), 4); // The LED number.
         break;
     case IdBits:
         if (i2c) integer(e.aux & I2cTenBit ? 10 : 7);
         else if (linPid(e)) integer(6);
         else if (known) integer(v.extended ? 29 : 11);
         else if (dmx) integer(8);
+        else if (e.kind == Ws2812Pixel) integer(16);
         break;
     case LinPid: if (linPid(e)) hex(e.field & 0xFFu, 2); break;
     case ReadWrite: if (i2c) put(e.aux & I2cRead ? 'R' : 'W'); break;

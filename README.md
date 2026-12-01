@@ -224,7 +224,7 @@ Captured on a ZT703S running OpenOSC. The Bode screens replay a recorded twin-T 
   the noise and of the window's spread around DC. It shows -- when the strongest content is below
   the resolution (under about two bins, three with Blackman), even beside a weaker resolved tone:
   choose a longer timebase.
-- Protocol decoders (**Analyze → Decoder**): UART (TTL), RS-232 and RS-485 with autobaud, DMX512, I²C, SPI, LIN, CAN and ISO CAN FD.
+- Protocol decoders (**Analyze → Decoder**): UART (TTL), RS-232 and RS-485 with autobaud, DMX512, I²C, SPI, LIN, CAN, ISO CAN FD and WS2812.
   Waveform with annotations, split or table view and event detail. **Decoder → Save CSV** exports the
   completed decode to `/openosc/DECODE`.
 
@@ -240,6 +240,11 @@ Captured on a ZT703S running OpenOSC. The Bode screens replay a recorded twin-T 
   framing settings; DMX512 checks BREAK and MAB against ANSI E1.11 and shows the START code and
   each slot. See [RS-485 and DMX512 decoding](docs/DECODER_RS485_DMX512.md) for safe probe
   connection and record requirements.
+
+  **WS2812** (WS2812B, "NeoPixel") decodes the data line of an LED strip on one channel: one row a
+  LED with its number and its green, red and blue bytes, as they are sent. The record must hold the
+  reset before the first LED, 50 us of low, and needs at least 12.5 MS/s (five points in 0.4 us).
+  A bit outside the WS2812B datasheet's times shows TIM. Four-byte RGBW LEDs are not decoded.
 - Bode analyzer (**Analyze → Bode (FRA)**): gain and phase of a circuit against frequency with the
   built-in generator, cursors, −3 dB corner `fc` for low-pass and high-pass responses,
   cutoffs `f1` and `f2` with measured center `f0` for band-pass and notch responses,
