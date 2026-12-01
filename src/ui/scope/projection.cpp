@@ -3,6 +3,7 @@
 #include "openosc/ui/scope/math_scale.hpp"
 #include "openosc/ui/scope/trigger_phase.hpp"
 #include <algorithm>
+#include <optional>
 
 namespace openosc::plot {
 namespace {
@@ -209,11 +210,16 @@ bool Model::projectTime(const scope::FrameView &frame, bool fresh, uint32_t now,
         }
         return !drawn || drawAt >= end || addRange(drawAt, end, drawn);
     };
+    // Compute each shared column boundary once.
+    std::optional<Viewport::Columns> columns;
+    if (aggregate) columns.emplace(viewport_, 0, metadata.samples);
+    uint32_t boundary = columns ? columns->boundary() : 0;
     for (unsigned x = 0; x < viewport_.width; ++x) {
         Bucket bucket[3];
         if (aggregate) {
-            uint32_t first, last;
-            viewport_.column(x, frame.metadata().samples, first, last);
+            const uint32_t first = boundary;
+            columns->next();
+            const uint32_t last = boundary = columns->boundary();
             if (splitColumns) {
                 if ((measureAt < first && !measureThrough(first, nullptr, 0)) || !measureThrough(last, bucket, first)) return false;
             } else if (!collect(x, ready, first, last, bucket)) return false;

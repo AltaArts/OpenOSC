@@ -1,12 +1,57 @@
 #include "openosc/ui/scope/painter.hpp"
 #include "openosc/i18n/text.hpp"
+#include "openosc/ui/render_idle.hpp"
 #include "trace_geometry.hpp"
+#include "src/draw/lv_draw_private.h"
 
 namespace openosc::plot {
+namespace {
+static_assert(LV_USE_OS == LV_OS_NONE);
+
+struct TraceTask {
+    lv_draw_sw_callback_dsc_t descriptor{};
+    const Trace *trace;
+    Statistics *statistics;
+    uint32_t color;
+    unsigned columns;
+    Style style;
+    bool center;
+
+    // Release the two path buffers before entering the render idle service.
+    __attribute__((noinline)) void draw(lv_draw_task_t *task) const {
+        Path path(task, task->area, color, *statistics);
+        Path extrema(task, task->area, color, *statistics);
+        traceGeometry(*trace, columns, style, center, path, extrema);
+    }
+
+    static void render(lv_draw_task_t *task, const lv_draw_sw_callback_dsc_t *descriptor) {
+        reinterpret_cast<const TraceTask *>(descriptor)->draw(task);
+#if defined(OPENOSC_APPLICATION)
+        RenderIdle::run(lv_tick_get());
+#endif
+    }
+};
+} // namespace
+
 void Painter::trace(const Trace &trace, uint32_t color, uint8_t opacity, unsigned width, Style style,
                     bool center) {
     if (!trace.enabled || !opacity)
         return;
+    if (width == 1 && opacity == LV_OPA_COVER && layer_->color_format == LV_COLOR_FORMAT_RGB565) {
+        // The projected trace stays alive and stable throughout this refresh.
+        TraceTask task{{}, &trace, &model_.statistics(), color, model_.viewport().width, style, center};
+        task.descriptor.base.dsc_size = sizeof(task);
+        task.descriptor.render = TraceTask::render;
+        lv_draw_sw_callback(layer_, &area_, &task.descriptor);
+        return;
+    }
+    queueTrace(trace, color, opacity, width, style, center);
+}
+
+// Submission can dispatch the callback immediately. Keep the queued path
+// buffers off that call stack when the callback path is selected.
+__attribute__((noinline)) void Painter::queueTrace(const Trace &trace, uint32_t color, uint8_t opacity,
+                                                   unsigned width, Style style, bool center) {
     Path path(layer_, area_, color, opacity, width, model_.statistics());
     Path extrema(layer_, area_, color, opacity, width, model_.statistics());
     traceGeometry(trace, model_.viewport().width, style, center, path, extrema);

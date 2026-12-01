@@ -64,6 +64,7 @@ private:
     void scales();
     void trace(const Trace &trace, uint32_t color, uint8_t opacity, unsigned width, Style style,
                bool center = false);
+    void queueTrace(const Trace &trace, uint32_t color, uint8_t opacity, unsigned width, Style style, bool center);
     void xy(const Point *points, unsigned count, uint32_t color, uint8_t opacity, unsigned width,
             Style style);
     void text(const char *text, int x, int y, uint32_t color, int width = 90, bool solid = false, unsigned size = 12);
@@ -87,6 +88,7 @@ class Path {
 public:
     Path(lv_layer_t *layer, const lv_area_t &area, uint32_t color, uint8_t opacity, unsigned width,
          Statistics &statistics);
+    Path(lv_draw_task_t *task, const lv_area_t &area, uint32_t color, Statistics &statistics);
     ~Path() { flush(false); }
     void vertex(int x, int y);
     void gap();
@@ -99,5 +101,6 @@ private:
     lv_point_precise_t points_[64];
     unsigned count_ = 0;
     Statistics &statistics_;
+    lv_draw_task_t *task_ = nullptr;
 };
 } // namespace openosc::plot

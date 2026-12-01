@@ -162,7 +162,7 @@ int16_t Axis::base(const scope::ChannelMetadata &m) {
     // added here. Raw codes already carry it: adding it again would move the trace twice.
     return m.calibrated ? int16_t(std::clamp<int>(m.analogPosition, 0, 160) * 1000 / 160) : 500;
 }
-int16_t Axis::pixel(int32_t raw, int limit) const {
+int16_t Axis::pixelWide(int32_t raw, int limit) const {
     int64_t offset;
     if (__builtin_mul_overflow(int64_t(raw) - zeroQ8, factor, &offset)) // Far off the plot either way.
         return ((int64_t(raw) - zeroQ8 > 0) == (factor > 0)) ? -limit : limit;

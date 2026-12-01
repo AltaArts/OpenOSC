@@ -21,13 +21,17 @@ bool ColumnCache::prepare(const scope::FrameView &frame, const Options &options,
         sequence_ = m.sequence; timestamp_ = m.timestampUs; trigger_ = m.triggerIndex;
         viewport_ = viewport; done_ = 0;
     }
+    if (done_ == viewport.width || !points) return done_ == viewport.width;
     uint32_t read = 0;
+    Viewport::Columns columns(viewport, done_, m.samples);
+    uint32_t first = columns.boundary();
     while (done_ < viewport.width && read < points) {
-        uint32_t first, last;
-        viewport.column(done_, m.samples, first, last);
+        columns.next();
+        const uint32_t last = columns.boundary();
         if (!reduce(frame, first, last, stats_[done_])) { clear(); return true; }
         read += last - first;
         ++done_;
+        first = last;
     }
     return done_ == viewport.width;
 }

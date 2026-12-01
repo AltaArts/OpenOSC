@@ -42,6 +42,7 @@ struct Viewport {
     bool aggregates() const { return spanQ16 >= uint64_t(width - 1) * 65536; }
     // Column x's record points [first, last) of a record of `samples` (aggregating windows).
     void column(unsigned x, uint32_t samples, uint32_t &first, uint32_t &last) const;
+    class Columns;
     static int64_t floorSample(int64_t positionQ16) { // The record point at or before a Q16 position.
         return positionQ16 >= 0 ? positionQ16 / 65536 : -((-positionQ16 + 65535) / 65536);
     }
@@ -58,6 +59,38 @@ private:
     uint64_t pretrigger(const scope::FrameMetadata &m, bool anchored) const;
     // The same length for any record point: it lies as far into the window as into the record.
     uint64_t place(const scope::FrameMetadata &m, uint32_t point) const;
+};
+// Walk the same boundaries as column(). Each step adds length / width and carries
+// the accumulated remainder, avoiding a division for every boundary.
+class Viewport::Columns {
+public:
+    Columns(const Viewport &v, unsigned x, uint32_t samples) : start_(v.startQ16), width_(v.width), samples_(samples) {
+        const uint64_t length = v.spanQ16 + 65536;
+        const unsigned remainder = v.gridRemainder < 0 ? 0 : unsigned(v.gridRemainder);
+        const uint64_t numerator = remainder + length * x;
+        quotient_ = numerator / width_;
+        rest_ = uint32_t(numerator % width_);
+        step_ = length / width_;
+        stepRest_ = uint32_t(length % width_);
+    }
+    // The current record boundary, clamped to [0, samples].
+    uint32_t boundary() const {
+        const int64_t point = floorSample(start_ + int64_t(quotient_));
+        return point <= 0 ? 0 : point >= int64_t(samples_) ? samples_ : uint32_t(point);
+    }
+    void next() {
+        quotient_ += step_;
+        rest_ += stepRest_;
+        if (rest_ >= width_) {
+            rest_ -= width_;
+            ++quotient_;
+        }
+    }
+
+private:
+    int64_t start_;
+    uint64_t quotient_, step_;
+    uint32_t rest_, stepRest_, width_, samples_;
 };
 struct Axis {
     int32_t zeroQ8 = 0;
@@ -80,7 +113,19 @@ struct Axis {
     // its line is placed here; raw codes already carry it (500). The digital position that centres
     // this record's zero is then 1000 - basePermille.
     static int16_t base(const scope::ChannelMetadata &metadata);
-    int16_t pixel(int32_t codeQ8, int limit = 4096) const;
+    // Two signed 32-bit operands give an exact 64-bit product and a 32-bit row.
+    // Bias negative products before the shift to round toward zero like pixelWide().
+    int16_t pixel(int32_t codeQ8, int limit = 4096) const {
+        int32_t delta;
+        if (factor == int32_t(factor) && !__builtin_sub_overflow(codeQ8, zeroQ8, &delta)) {
+            const int64_t offset = int64_t(delta) * int32_t(factor);
+            const int32_t rows = int32_t((offset + (offset < 0 ? int64_t(0xFFFFFFFF) : 0)) >> 32);
+            const int32_t value = origin - rows;
+            return int16_t(value < -limit ? -limit : value > limit ? limit : value);
+        }
+        return pixelWide(codeQ8, limit);
+    }
+    int16_t pixelWide(int32_t codeQ8, int limit) const; // The 64-bit transform, for every factor and code.
     double code(int pixel) const;
 };
 } // namespace openosc::plot
