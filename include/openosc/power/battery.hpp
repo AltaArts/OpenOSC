@@ -24,7 +24,7 @@ struct BatteryState {
 class BatteryGauge {
 public:
     static constexpr uint16_t BarMv[4] = {3650, 3730, 3820, 3950}; // At or above: 2, 3, 4, 5 bars.
-    static constexpr uint16_t LowMv = 3450;
+    static constexpr uint16_t LowMv = 3400; // The factory firmware's cutoff.
     static constexpr uint16_t FullMv = 4200;
     static constexpr uint16_t HysteresisMv = 40;
     static constexpr uint16_t ShownStepMv = 20; // Display deadband, except at the full-charge boundary.
@@ -71,7 +71,7 @@ public:
     }
     static uint8_t percent(uint32_t millivolts) {
         static constexpr struct { uint16_t mv; uint8_t pct; } curve[]={
-            {3450,0},{3550,5},{3650,15},{3700,25},{3750,35},{3800,45},{3850,55},{3900,65},{3950,75},{4000,82},{4100,92},{FullMv,100}};
+            {LowMv,0},{3550,5},{3650,15},{3700,25},{3750,35},{3800,45},{3850,55},{3900,65},{3950,75},{4000,82},{4100,92},{FullMv,100}};
         if (millivolts<=curve[0].mv) return 0;
         for (unsigned i=1;i<sizeof curve/sizeof curve[0];++i)
             if (millivolts<curve[i].mv)
