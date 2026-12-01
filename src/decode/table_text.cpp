@@ -1,6 +1,7 @@
 #include "openosc/decode/table_text.hpp"
 #include "openosc/decode/protocols/can_fd_view.hpp"
 #include "openosc/decode/protocols/dmx.hpp"
+#include "openosc/decode/protocols/mdio.hpp"
 #include <cmath>
 #include <cstdarg>
 #include <cstdio>
@@ -82,7 +83,15 @@ void describe(const ResultSet &set, unsigned index, char *id, unsigned idSize, c
     if (e.flags & DecodeEvent::Continued) w.add("+");
     switch (e.kind) {
     case UartBreak: case DmxBreak: w.add("BREAK"); return;
-    case UartFragment: case I2cFragment: case LinFragment: case CanFragment: case DmxFragment: w.add("fragment"); return;
+    case UartFragment: case I2cFragment: case LinFragment: case CanFragment: case DmxFragment: case MdioFragment:
+        w.add("fragment");
+        return;
+    case MdioFrame: // The PHY, then R or W, the register and the data word.
+        if (MdioDecoder::bits(e) < MdioDecoder::FrameBits) { w.add("%u of 32 bits", MdioDecoder::bits(e)); return; }
+        std::snprintf(id, idSize, "%02X", MdioDecoder::phy(e));
+        w.add("%c%02X ", MdioDecoder::op(e) == MdioDecoder::Read ? 'R' : MdioDecoder::op(e) == MdioDecoder::Write ? 'W' : '?',
+              MdioDecoder::reg(e));
+        break;
     case DmxPacket: std::snprintf(id, idSize, "%02X", DmxDecoder::startCode(e)); break; // The START code, then the slots.
     case I2cTransaction:
         std::snprintf(id, idSize, (e.aux & 2) ? "%03X%c" : "%02X%c", unsigned(e.field), (e.aux & 1) ? 'R' : 'W');
@@ -109,7 +118,8 @@ const char *kindName(uint8_t kind) {
     case SpiFrame: return "SPI frame"; case LinFrame: return "LIN frame"; case LinFragment: return "LIN fragment";
     case CanFrame: return "CAN frame"; case CanErrorFlag: return "CAN error flag"; case CanOverload: return "CAN overload";
     case CanFragment: return "CAN fragment"; case DmxPacket: return "DMX512 packet"; case DmxBreak: return "DMX512 break";
-    case DmxFragment: return "DMX512 fragment"; default: return "event";
+    case DmxFragment: return "DMX512 fragment"; case MdioFrame: return "MDIO frame";
+    case MdioFragment: return "MDIO fragment"; default: return "event";
     }
 }
 double seconds(const ResultSet &set, int64_t points) { return double(points) / set.samplesPerSecond.value(); }
@@ -235,6 +245,17 @@ void protocolLine(const ResultSet &set, unsigned index, const Settings &s, unsig
             w.add("SC %02X slots %u-%u of %u", startCode, first, first + e.count - 1, DmxDecoder::slots(set, index));
             return;
         }
+        case 7: {
+            if (e.kind == MdioFragment) { w.add("before the first idle bit"); return; }
+            if (MdioDecoder::bits(e) < MdioDecoder::FrameBits) {
+                w.add("%u of 32 bits  MDC CH%u", MdioDecoder::bits(e), set.channel + 1u);
+                return;
+            }
+            const unsigned op = MdioDecoder::op(e);
+            w.add("PHY %02X reg %02X %s  MDC CH%u", MdioDecoder::phy(e), MdioDecoder::reg(e),
+                  op == MdioDecoder::Read ? "read" : op == MdioDecoder::Write ? "write" : "op?", set.channel + 1u);
+            return;
+        }
         default: return;
         }
     }
@@ -252,6 +273,12 @@ void protocolLine(const ResultSet &set, unsigned index, const Settings &s, unsig
             TableText::quantity(seconds(set, DmxDecoder::mabPoints(e)), "s", b, sizeof b);
         }
         w.add("BREAK %s%s MAB %s 250k 8N2", (e.flags & Note) ? ">=" : "", a, b);
+        return;
+    }
+    case 7: {
+        if (e.kind != MdioFrame || MdioDecoder::bits(e) < MdioDecoder::FrameBits) return;
+        const unsigned st = MdioDecoder::startBits(e), op = MdioDecoder::op(e), ta = MdioDecoder::turnaround(e);
+        w.add("ST 0%u OP %u%u TA %u%u pre %u", st, op >> 1, op & 1u, ta >> 1, ta & 1u, MdioDecoder::preamble(e));
         return;
     }
     case 4:
@@ -349,11 +376,13 @@ void TableText::label(const ResultSet &set, unsigned index, char *out, unsigned 
         else std::snprintf(out, capacity, "%s %s ?B", id, fdMark(v));
     } else if (e.kind == LinFrame && hasId) std::snprintf(out, capacity, "ID%s", id);
     else if (e.kind == DmxPacket) std::snprintf(out, capacity, "SC%s %u", id, DmxDecoder::slots(set, index));
+    else if (e.kind == MdioFrame && MdioDecoder::bits(e) == MdioDecoder::FrameBits)
+        std::snprintf(out, capacity, "%s:%c%02X", id, MdioDecoder::op(e) == MdioDecoder::Read ? 'R' : 'W', MdioDecoder::reg(e));
     else if (hasId) std::snprintf(out, capacity, "%s", id);
     else { // The first element, or the whole data word ("fragment" fits as "fragme~": shown as "..").
         if (char *space = std::strchr(data, ' ')) *space = 0;
         std::snprintf(out, capacity, "%s", e.kind == UartFragment || e.kind == I2cFragment || e.kind == LinFragment ||
-                                               e.kind == CanFragment || e.kind == DmxFragment ? ".." : data);
+                                               e.kind == CanFragment || e.kind == DmxFragment || e.kind == MdioFragment ? ".." : data);
     }
 }
 void TableText::row(const ResultSet &set, unsigned index, const Unit &unit, bool selected, Line &out) {

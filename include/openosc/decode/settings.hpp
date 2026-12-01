@@ -6,7 +6,7 @@ namespace openosc::decoding {
 // Scope is as it was. It is switched on by Analyze > Decoder > Protocol. `enabled` and `protocol` apart:
 // F4 Scope leaves the decoder (enabled 0) and keeps the protocol, view and parameters for the next time.
 // New protocols are appended: the IDs of the others never change.
-enum class Protocol : uint8_t { Off, Uart, I2c, Spi, Lin, Can, Rs232, Rs485, Dmx512, Count };
+enum class Protocol : uint8_t { Off, Uart, I2c, Spi, Lin, Can, Rs232, Rs485, Dmx512, Mdio, Count };
 enum class View : uint8_t { Annotations, Split, Table, Count };
 // Complete: the record shown is decoded whole (the capture waits for it). Live: a bit snapshot, then
 // the record released; only once its spike and memory owner are accepted (Protocols::liveAvailable).
@@ -125,7 +125,7 @@ struct Protocols {
     // The protocols framed by UartSettings (baud, data bits, parity, stop bits, bit order) and UartDecoder.
     static bool uartFraming(Protocol protocol) { return protocol == Protocol::Uart || protocol == Protocol::Rs232 || protocol == Protocol::Rs485; }
     // The event family of a protocol (protocols::protocolOf of its events' kinds): 1 UART, RS-232 and
-    // RS-485, 2 I2C, 3 SPI, 4 LIN, 5 CAN, 6 DMX512; 0 Off.
+    // RS-485, 2 I2C, 3 SPI, 4 LIN, 5 CAN, 6 DMX512, 7 MDIO; 0 Off.
     static unsigned family(Protocol protocol);
     static bool liveAvailable() { return false; } // Until the snapshot spike and its owner are accepted.
     static const char *name(Protocol protocol);

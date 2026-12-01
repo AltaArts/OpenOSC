@@ -224,7 +224,7 @@ Captured on a ZT703S running OpenOSC. The Bode screens replay a recorded twin-T 
   the noise and of the window's spread around DC. It shows -- when the strongest content is below
   the resolution (under about two bins, three with Blackman), even beside a weaker resolved tone:
   choose a longer timebase.
-- Protocol decoders (**Analyze → Decoder**): UART (TTL), RS-232 and RS-485 with autobaud, DMX512, I²C, SPI, LIN, CAN and ISO CAN FD.
+- Protocol decoders (**Analyze → Decoder**): UART (TTL), RS-232 and RS-485 with autobaud, DMX512, I²C, SPI, LIN, CAN, ISO CAN FD and MDIO.
   Waveform with annotations, split or table view and event detail. **Decoder → Save CSV** exports the
   completed decode to `/openosc/DECODE`.
 
@@ -240,6 +240,13 @@ Captured on a ZT703S running OpenOSC. The Bode screens replay a recorded twin-T 
   framing settings; DMX512 checks BREAK and MAB against ANSI E1.11 and shows the START code and
   each slot. See [RS-485 and DMX512 decoding](docs/DECODER_RS485_DMX512.md) for safe probe
   connection and record requirements.
+
+  **MDIO** decodes the Ethernet PHY management interface (IEEE 802.3 clause 22): MDC on the
+  channel chosen as the MDC line, MDIO on the other. One row a frame with the PHY address, R or W,
+  the register and the data word, latched on MDC's rising edge. A read no PHY answered shows NAK,
+  a bad op code or write turnaround FRM. MDIO allows the 32-bit preamble to be suppressed, so a
+  frame found before the record shows 32 ones or a whole frame is marked `?`: its start is not
+  known. Clause 45 frames (start 00) are noted and shown by field position.
 - Bode analyzer (**Analyze → Bode (FRA)**): gain and phase of a circuit against frequency with the
   built-in generator, cursors, −3 dB corner `fc` for low-pass and high-pass responses,
   cutoffs `f1` and `f2` with measured center `f0` for band-pass and notch responses,

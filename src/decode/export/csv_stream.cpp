@@ -2,6 +2,7 @@
 #include "openosc/data/decimal.hpp"
 #include "openosc/decode/protocols/can_fd_view.hpp"
 #include "openosc/decode/protocols/dmx.hpp"
+#include "openosc/decode/protocols/mdio.hpp"
 #include "openosc/decode/protocols/types.hpp"
 #include "openosc/decode/table_text.hpp"
 #include <cstring>
@@ -59,10 +60,13 @@ const char *kindName(uint8_t kind) {
     case DmxPacket: return "dmx_packet";
     case DmxBreak: return "dmx_break";
     case DmxFragment: return "dmx_fragment";
+    case MdioFrame: return "mdio_frame";
+    case MdioFragment: return "mdio_fragment";
     default: return nullptr;
     }
 }
-bool grouped(const DecodeEvent &e) { return (protocolOf(e.kind) >= 1 && protocolOf(e.kind) <= 4) || protocolOf(e.kind) == 6; }
+bool grouped(const DecodeEvent &e) { return (protocolOf(e.kind) >= 1 && protocolOf(e.kind) <= 4) || protocolOf(e.kind) >= 6; }
+bool mdioWhole(const DecodeEvent &e) { return e.kind == MdioFrame && MdioDecoder::bits(e) == MdioDecoder::FrameBits; }
 // The PID was received: the decoder then marks the length as known (aux) or unknown (flag).
 bool linPid(const DecodeEvent &e) { return e.kind == LinFrame && ((e.aux & LinLengthKnown) || (e.flags & LengthUnknown)); }
 // The checksum byte was received and compared (lin.cpp: aux bits 0-15 are written only then). A frame
@@ -390,15 +394,21 @@ bool DecodeCsvStream::simple(unsigned column, const DecodeEvent &e) {
         else if (linPid(e)) hex(e.field & 0x3Fu, 2);
         else if (known) hex(v.id, v.extended ? 8 : 3);
         else if (dmx) hex(DmxDecoder::startCode(e), 2); // The START code.
+        else if (mdioWhole(e)) hex(MdioDecoder::phy(e), 2); // The PHY address.
         break;
     case IdBits:
         if (i2c) integer(e.aux & I2cTenBit ? 10 : 7);
         else if (linPid(e)) integer(6);
         else if (known) integer(v.extended ? 29 : 11);
         else if (dmx) integer(8);
+        else if (mdioWhole(e)) integer(5);
         break;
     case LinPid: if (linPid(e)) hex(e.field & 0xFFu, 2); break;
-    case ReadWrite: if (i2c) put(e.aux & I2cRead ? 'R' : 'W'); break;
+    case ReadWrite:
+        if (i2c) put(e.aux & I2cRead ? 'R' : 'W');
+        else if (mdioWhole(e) && (MdioDecoder::op(e) == MdioDecoder::Read || MdioDecoder::op(e) == MdioDecoder::Write))
+            put(MdioDecoder::op(e) == MdioDecoder::Read ? 'R' : 'W');
+        break;
     case ElementBits:
         if (const unsigned bytes = elementBytes(e.format)) {
             const unsigned meta = formatMeta(e.format);
@@ -436,6 +446,7 @@ bool DecodeCsvStream::simple(unsigned column, const DecodeEvent &e) {
             if (e.flags & NoAck) put("nak");
             else if (acked) put("ack");
         } else if (e.kind == LinFrame && (e.flags & NoAck)) put("no_response");
+        else if (mdioWhole(e) && MdioDecoder::op(e) == MdioDecoder::Read) put(e.flags & NoAck ? "no_response" : "ack");
         break;
     case NakCount: if (i2c && last) integer((e.aux >> 16) & 0xFFu); break;
     case NakFirst:

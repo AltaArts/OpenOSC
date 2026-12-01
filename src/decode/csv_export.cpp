@@ -22,6 +22,10 @@ exporting::CsvContext CsvExport::context(const ResultSet &set, const Settings &s
         line("SDA", s.i2c.sdaChannel, s.i2c.sdaChannel);
         line("SCL", s.i2c.sdaChannel ^ 1u, s.i2c.sdaChannel ^ 1u);
         break;
+    case Protocol::Mdio:
+        line("MDC", set.channel, set.channel);
+        line("MDIO", set.channel ^ 1u, set.channel ^ 1u);
+        break;
     case Protocol::Spi:
         line("SCLK", s.spi.clockChannel, s.spi.clockChannel);
         line("DATA", s.spi.clockChannel ^ 1u, s.spi.clockChannel ^ 1u);

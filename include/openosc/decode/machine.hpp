@@ -3,6 +3,7 @@
 #include "openosc/decode/protocols/dmx.hpp"
 #include "openosc/decode/protocols/i2c.hpp"
 #include "openosc/decode/protocols/lin.hpp"
+#include "openosc/decode/protocols/mdio.hpp"
 #include "openosc/decode/protocols/spi.hpp"
 #include "openosc/decode/protocols/uart.hpp"
 #include "openosc/decode/settings.hpp"
@@ -11,7 +12,7 @@
 
 namespace openosc::decoding {
 // The one protocol state machine of a record (docs/SCOPE_PROTOCOL_DECODERS_PROTOCOLS.md §7.1): built in
-// place in one storage as large as the largest of the six (CAN: the one automaton of Classical CAN and
+// place in one storage as large as the largest of them (CAN: the one automaton of Classical CAN and
 // ISO CAN FD, CanFdDecoder), its options from Settings and the record
 // (Fs, the two lines' uncertainty window). Lives in the decoder workspace with the job.
 class ProtocolMachine {
@@ -20,7 +21,7 @@ public:
     // decoder's range at this Fs (a bit of fewer than 2 or more than 2^24 points, a gap of no point).
     bool configure(const Settings &settings, const scope::FrameMetadata &metadata);
     ProtocolDecoder &decoder() { return *decoder_; }
-    // The first clear level of a line of a two-line protocol (I2C, SPI), before its transitions.
+    // The first clear level of a line of a two-line protocol (I2C, SPI, MDIO), before its transitions.
     void initialLevel(uint8_t channel, int level);
     uint32_t dropped() const;   // Units lost for the pool.
     uint32_t overflows() const; // Bursts past the window of two lines (OVR).
@@ -48,6 +49,7 @@ private:
     union Storage {
         protocols::UartDecoder uart; protocols::I2cDecoder i2c; protocols::SpiDecoder spi;
         protocols::LinDecoder lin; protocols::CanFdDecoder can; protocols::DmxDecoder dmx;
+        protocols::MdioDecoder mdio;
         Storage() {}
     };
     alignas(Storage) unsigned char storage_[sizeof(Storage)];
