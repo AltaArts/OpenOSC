@@ -51,6 +51,11 @@ bool ProtocolMachine::configure(const Settings &s, const scope::FrameMetadata &m
         return emplace<CanFdDecoder>().configure(o, fs);
     }
     case Protocol::Dmx512: return emplace<DmxDecoder>().configure(s.uartInverted(), fs);
+    case Protocol::Modbus: { // The RS-485 line; baud rate, parity and stop bits as UART.
+        ModbusOptions o;
+        o.baud = s.uart.baud; o.parity = Parity(s.uart.parity); o.stopHalfBits = s.uart.stopHalfBits; o.inverted = s.uartInverted();
+        return emplace<ModbusDecoder>().configure(o, fs);
+    }
     default: decoder_ = nullptr; return false;
     }
 }
@@ -62,6 +67,7 @@ uint32_t ProtocolMachine::dropped() const {
     switch (protocol_) {
     case Protocol::Uart: case Protocol::Rs232: case Protocol::Rs485: return as<UartDecoder>().dropped();
     case Protocol::Dmx512: return as<DmxDecoder>().dropped();
+    case Protocol::Modbus: return as<ModbusDecoder>().dropped();
     case Protocol::I2c: return as<I2cDecoder>().dropped();
     case Protocol::Spi: return as<SpiDecoder>().dropped();
     case Protocol::Lin: return as<LinDecoder>().dropped();

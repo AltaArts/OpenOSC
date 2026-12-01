@@ -2,6 +2,7 @@
 #include "openosc/data/decimal.hpp"
 #include "openosc/decode/protocols/can_fd_view.hpp"
 #include "openosc/decode/protocols/dmx.hpp"
+#include "openosc/decode/protocols/modbus.hpp"
 #include "openosc/decode/protocols/types.hpp"
 #include "openosc/decode/table_text.hpp"
 #include <cstring>
@@ -59,10 +60,13 @@ const char *kindName(uint8_t kind) {
     case DmxPacket: return "dmx_packet";
     case DmxBreak: return "dmx_break";
     case DmxFragment: return "dmx_fragment";
+    case ModbusFrame: return "modbus_frame";
+    case ModbusFragment: return "modbus_fragment";
     default: return nullptr;
     }
 }
-bool grouped(const DecodeEvent &e) { return (protocolOf(e.kind) >= 1 && protocolOf(e.kind) <= 4) || protocolOf(e.kind) == 6; }
+bool grouped(const DecodeEvent &e) { return (protocolOf(e.kind) >= 1 && protocolOf(e.kind) <= 4) || protocolOf(e.kind) >= 6; }
+bool modbusChecked(const DecodeEvent &e) { return e.kind == ModbusFrame && ModbusDecoder::crcChecked(e); }
 // The PID was received: the decoder then marks the length as known (aux) or unknown (flag).
 bool linPid(const DecodeEvent &e) { return e.kind == LinFrame && ((e.aux & LinLengthKnown) || (e.flags & LengthUnknown)); }
 // The checksum byte was received and compared (lin.cpp: aux bits 0-15 are written only then). A frame
@@ -390,12 +394,13 @@ bool DecodeCsvStream::simple(unsigned column, const DecodeEvent &e) {
         else if (linPid(e)) hex(e.field & 0x3Fu, 2);
         else if (known) hex(v.id, v.extended ? 8 : 3);
         else if (dmx) hex(DmxDecoder::startCode(e), 2); // The START code.
+        else if (e.kind == ModbusFrame) hex(ModbusDecoder::address(e), 2);
         break;
     case IdBits:
         if (i2c) integer(e.aux & I2cTenBit ? 10 : 7);
         else if (linPid(e)) integer(6);
         else if (known) integer(v.extended ? 29 : 11);
-        else if (dmx) integer(8);
+        else if (dmx || e.kind == ModbusFrame) integer(8);
         break;
     case LinPid: if (linPid(e)) hex(e.field & 0xFFu, 2); break;
     case ReadWrite: if (i2c) put(e.aux & I2cRead ? 'R' : 'W'); break;
@@ -409,19 +414,23 @@ bool DecodeCsvStream::simple(unsigned column, const DecodeEvent &e) {
     case CrcModel:
         if (linPid(e)) put(e.aux & LinEnhanced ? "enhanced" : "classic");
         else if (crcBits) put(crcBits == 15 ? "crc15" : crcBits == 17 ? "crc17" : "crc21");
+        else if (e.kind == ModbusFrame) put("crc16");
         break;
     case CrcState:
         // CAN: the CRC sequence alone (a stuff count verdict is in sbc_parity / sbc_value).
         if (e.kind == LinFrame) put(!linVerified(e) ? "not_checked" : e.flags & CheckFailed ? "failed" : "ok");
         else if (can) put(!v.crcBits ? "not_checked" : v.crcReceived == v.crcCalculated ? "ok" : "failed");
+        else if (e.kind == ModbusFrame) put(!modbusChecked(e) ? "not_checked" : e.flags & CheckFailed ? "failed" : "ok");
         break;
     case CrcReceived: // Whole: 4, 5 or 6 hex digits (CRC-15, -17, -21).
         if (linVerified(e)) hex(e.aux & 0xFFu, 2);
         else if (can && v.crcBits) hex(v.crcReceived, CanFdView::hexDigits(v.crcBits));
+        else if (modbusChecked(e)) hex(ModbusDecoder::crcReceived(e), 4);
         break;
     case CrcCalculated:
         if (linVerified(e)) hex((e.aux >> 8) & 0xFFu, 2);
         else if (can && v.crcBits) hex(v.crcCalculated, CanFdView::hexDigits(v.crcBits));
+        else if (modbusChecked(e)) hex(ModbusDecoder::crcCalculated(e), 4);
         break;
     case Ack:
         // I2C: the transaction's summary, on its last segment (earlier ones hold it as it was then).

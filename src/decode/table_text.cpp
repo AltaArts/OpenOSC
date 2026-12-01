@@ -1,6 +1,7 @@
 #include "openosc/decode/table_text.hpp"
 #include "openosc/decode/protocols/can_fd_view.hpp"
 #include "openosc/decode/protocols/dmx.hpp"
+#include "openosc/decode/protocols/modbus.hpp"
 #include <cmath>
 #include <cstdarg>
 #include <cstdio>
@@ -82,7 +83,10 @@ void describe(const ResultSet &set, unsigned index, char *id, unsigned idSize, c
     if (e.flags & DecodeEvent::Continued) w.add("+");
     switch (e.kind) {
     case UartBreak: case DmxBreak: w.add("BREAK"); return;
-    case UartFragment: case I2cFragment: case LinFragment: case CanFragment: case DmxFragment: w.add("fragment"); return;
+    case UartFragment: case I2cFragment: case LinFragment: case CanFragment: case DmxFragment: case ModbusFragment:
+        w.add("fragment");
+        return;
+    case ModbusFrame: std::snprintf(id, idSize, "%02X", ModbusDecoder::address(e)); break; // The address, then the PDU.
     case DmxPacket: std::snprintf(id, idSize, "%02X", DmxDecoder::startCode(e)); break; // The START code, then the slots.
     case I2cTransaction:
         std::snprintf(id, idSize, (e.aux & 2) ? "%03X%c" : "%02X%c", unsigned(e.field), (e.aux & 1) ? 'R' : 'W');
@@ -109,10 +113,23 @@ const char *kindName(uint8_t kind) {
     case SpiFrame: return "SPI frame"; case LinFrame: return "LIN frame"; case LinFragment: return "LIN fragment";
     case CanFrame: return "CAN frame"; case CanErrorFlag: return "CAN error flag"; case CanOverload: return "CAN overload";
     case CanFragment: return "CAN fragment"; case DmxPacket: return "DMX512 packet"; case DmxBreak: return "DMX512 break";
-    case DmxFragment: return "DMX512 fragment"; default: return "event";
+    case DmxFragment: return "DMX512 fragment"; case ModbusFrame: return "Modbus frame";
+    case ModbusFragment: return "Modbus fragment"; default: return "event";
     }
 }
 double seconds(const ResultSet &set, int64_t points) { return double(points) / set.samplesPerSecond.value(); }
+// The public function codes of the MODBUS Application Protocol Specification (section 6).
+const char *modbusFunction(unsigned code) {
+    switch (code) {
+    case 0x01: return "Read Coils"; case 0x02: return "Read Discrete Inputs"; case 0x03: return "Read Holding Registers";
+    case 0x04: return "Read Input Registers"; case 0x05: return "Write Single Coil"; case 0x06: return "Write Single Register";
+    case 0x07: return "Read Exception Status"; case 0x08: return "Diagnostics"; case 0x0B: return "Get Comm Event Counter";
+    case 0x0C: return "Get Comm Event Log"; case 0x0F: return "Write Multiple Coils"; case 0x10: return "Write Multiple Registers";
+    case 0x11: return "Report Slave ID"; case 0x14: return "Read File Record"; case 0x15: return "Write File Record";
+    case 0x16: return "Mask Write Register"; case 0x17: return "Read/Write Registers"; case 0x18: return "Read FIFO Queue";
+    default: return "";
+    }
+}
 // Detail: the lines of an event's own protocol fields (two, CAN frames more), then its thresholds.
 unsigned protocolLines(const ResultSet &set, unsigned index) {
     const auto &e = set.event(index);
@@ -235,6 +252,17 @@ void protocolLine(const ResultSet &set, unsigned index, const Settings &s, unsig
             w.add("SC %02X slots %u-%u of %u", startCode, first, first + e.count - 1, DmxDecoder::slots(set, index));
             return;
         }
+        case 7: {
+            if (e.kind == ModbusFragment) { w.add("before the first 3.5 characters of idle"); return; }
+            if (ModbusDecoder::address(e)) w.add("addr %u", ModbusDecoder::address(e)); else w.add("broadcast");
+            if (!payload(e)) return;
+            const unsigned function = element(set, e, 0);
+            w.add(" fn %02X", function & 0x7Fu);
+            if (!(function & 0x80u)) w.add(" %s", modbusFunction(function));
+            else if (e.count > 1) w.add(" exception %02X", element(set, e, 1));
+            else w.add(" exception");
+            return;
+        }
         default: return;
         }
     }
@@ -252,6 +280,15 @@ void protocolLine(const ResultSet &set, unsigned index, const Settings &s, unsig
             TableText::quantity(seconds(set, DmxDecoder::mabPoints(e)), "s", b, sizeof b);
         }
         w.add("BREAK %s%s MAB %s 250k 8N2", (e.flags & Note) ? ">=" : "", a, b);
+        return;
+    }
+    case 7: {
+        if (e.kind == ModbusFragment) return;
+        static constexpr char parity[] = {'N', 'E', 'O', 'M', 'S'};
+        static constexpr const char *stops[] = {"1", "1.5", "2"};
+        if (ModbusDecoder::crcChecked(e)) w.add("CRC rx %04X calc %04X", ModbusDecoder::crcReceived(e), ModbusDecoder::crcCalculated(e));
+        else w.add("CRC not received");
+        w.add(" %lu bd 8%c%s", static_cast<unsigned long>(s.uart.baud), parity[s.uart.parity % 5], stops[(s.uart.stopHalfBits - 2) % 3]);
         return;
     }
     case 4:
@@ -312,10 +349,10 @@ void TableText::header(const ResultSet *set, const Unit &unit, Line &out) {
 const char *TableText::code(const DecodeEvent &e) {
     const unsigned protocol = protocolOf(e.kind);
     if (e.flags & StuffError) return "STF";
-    if (e.flags & CheckFailed) return protocol == 5 ? "CRC" : protocol == 6 ? "LEN" : "CHK";
+    if (e.flags & CheckFailed) return protocol == 5 || protocol == 7 ? "CRC" : protocol == 6 ? "LEN" : "CHK";
     if (e.flags & ParityError) return "PE";
-    if (e.flags & Framing) return protocol == 1 || protocol == 4 || protocol == 6 ? "FE" : "FRM";
-    if (e.flags & SyncError) return protocol == 6 ? "TIM" : "SYN";
+    if (e.flags & Framing) return protocol == 1 || protocol == 4 || protocol == 6 || protocol == 7 ? "FE" : "FRM";
+    if (e.flags & SyncError) return protocol == 6 || protocol == 7 ? "TIM" : "SYN";
     if (e.flags & NoAck) return protocol == 5 ? "ACK" : "NAK";
     if (e.kind == UartBreak || e.kind == DmxBreak) return "BRK";
     if (e.flags & Truncated) return "EVT>";
@@ -325,6 +362,7 @@ const char *TableText::code(const DecodeEvent &e) {
     if (e.flags & NotChecked) return "N/C";
     if (e.flags & FsLow) return "Fs?";
     if (e.flags & DecodeEvent::Continued) return "CONT";
+    if (e.kind == ModbusFrame && (e.flags & Note)) return "EXC"; // An exception response: no error of the line.
     return "ok";
 }
 const char *TableText::code(const ResultSet &set, unsigned index) {
@@ -349,11 +387,12 @@ void TableText::label(const ResultSet &set, unsigned index, char *out, unsigned 
         else std::snprintf(out, capacity, "%s %s ?B", id, fdMark(v));
     } else if (e.kind == LinFrame && hasId) std::snprintf(out, capacity, "ID%s", id);
     else if (e.kind == DmxPacket) std::snprintf(out, capacity, "SC%s %u", id, DmxDecoder::slots(set, index));
+    else if (e.kind == ModbusFrame && payload(e)) std::snprintf(out, capacity, "%s F%02X", id, element(set, e, 0));
     else if (hasId) std::snprintf(out, capacity, "%s", id);
     else { // The first element, or the whole data word ("fragment" fits as "fragme~": shown as "..").
         if (char *space = std::strchr(data, ' ')) *space = 0;
         std::snprintf(out, capacity, "%s", e.kind == UartFragment || e.kind == I2cFragment || e.kind == LinFragment ||
-                                               e.kind == CanFragment || e.kind == DmxFragment ? ".." : data);
+                                               e.kind == CanFragment || e.kind == DmxFragment || e.kind == ModbusFragment ? ".." : data);
     }
 }
 void TableText::row(const ResultSet &set, unsigned index, const Unit &unit, bool selected, Line &out) {

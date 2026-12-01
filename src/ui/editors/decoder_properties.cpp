@@ -72,7 +72,7 @@ const char *lineRole(Protocol p, bool first, const decoding::Settings &s) { // T
     case Protocol::I2c: return (s.i2c.sdaChannel == 0) == first ? "SDA" : "SCL";
     case Protocol::Spi: return (s.spi.clockChannel == 0) == first ? "SCLK" : tr(TextId::DecoderDataLine);
     case Protocol::Can: return "RXD";
-    case Protocol::Rs485: case Protocol::Dmx512: return "RO";
+    case Protocol::Rs485: case Protocol::Dmx512: case Protocol::Modbus: return "RO";
     default: return "";
     }
 }
@@ -95,10 +95,11 @@ void DecoderProperties::layout() {
         break;
     case Protocol::Lin: for (R r : {R::Line, R::LinBaud, R::LinChecksum, R::LinId, R::LinLength}) add(r); break;
     case Protocol::Can: for (R r : {R::CanSource, R::CanBitrate, R::SamplePoint, R::DataBitrate, R::DataSamplePoint}) add(r); break;
-    case Protocol::Rs485: case Protocol::Dmx512:
+    case Protocol::Rs485: case Protocol::Dmx512: case Protocol::Modbus:
         add(R::Rs485Source);
         if (s.rs485.source == Rs485Source::Receiver) add(R::Line);
         if (s.protocol == Protocol::Rs485) for (R r : {R::UartBaud, R::DetectBaud, R::DataBits, R::Parity, R::StopBits, R::BitOrder}) add(r);
+        if (s.protocol == Protocol::Modbus) for (R r : {R::UartBaud, R::Parity, R::StopBits}) add(r); // Eight data bits, LSB first.
         add(R::Polarity);
         break;
     default: break;
@@ -127,7 +128,7 @@ const char *DecoderProperties::notice() const {
     if (settings_.protocol == Protocol::Can) return tr(TextId::DecoderNoticeCan);
     if (settings_.protocol == Protocol::Rs232) return tr(TextId::DecoderNoticeRs232);
     if (settings_.protocol == Protocol::Dmx512) return tr(TextId::DecoderNoticeDmx);
-    if (settings_.protocol == Protocol::Rs485) return tr(TextId::DecoderNoticeRs485);
+    if (settings_.protocol == Protocol::Rs485 || settings_.protocol == Protocol::Modbus) return tr(TextId::DecoderNoticeRs485);
     if (settings_.protocol == Protocol::Uart) return tr(TextId::DecoderNoticeUart);
     return tr(TextId::DecoderNoticeWhole);
 }

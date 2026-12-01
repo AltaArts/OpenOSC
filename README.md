@@ -224,7 +224,7 @@ Captured on a ZT703S running OpenOSC. The Bode screens replay a recorded twin-T 
   the noise and of the window's spread around DC. It shows -- when the strongest content is below
   the resolution (under about two bins, three with Blackman), even beside a weaker resolved tone:
   choose a longer timebase.
-- Protocol decoders (**Analyze → Decoder**): UART (TTL), RS-232 and RS-485 with autobaud, DMX512, I²C, SPI, LIN, CAN and ISO CAN FD.
+- Protocol decoders (**Analyze → Decoder**): UART (TTL), RS-232 and RS-485 with autobaud, DMX512, Modbus RTU, I²C, SPI, LIN, CAN and ISO CAN FD.
   Waveform with annotations, split or table view and event detail. **Decoder → Save CSV** exports the
   completed decode to `/openosc/DECODE`.
 
@@ -240,6 +240,12 @@ Captured on a ZT703S running OpenOSC. The Bode screens replay a recorded twin-T 
   framing settings; DMX512 checks BREAK and MAB against ANSI E1.11 and shows the START code and
   each slot. See [RS-485 and DMX512 decoding](docs/DECODER_RS485_DMX512.md) for safe probe
   connection and record requirements.
+
+  **Modbus RTU** reads the same line as RS-485 (the pair as CH1 − CH2, or a receiver's logic output)
+  with the UART baud rate, parity and stop bits; the specification's default is even parity and one
+  stop bit. A frame ends after 3.5 character times of silence (1.750 ms above 19200 Bd). The table
+  shows the address, the function code with its data and the CRC-16 verdict; an exception response
+  shows EXC, and a gap of more than 1.5 character times inside a frame shows TIM.
 - Bode analyzer (**Analyze → Bode (FRA)**): gain and phase of a circuit against frequency with the
   built-in generator, cursors, −3 dB corner `fc` for low-pass and high-pass responses,
   cutoffs `f1` and `f2` with measured center `f0` for band-pass and notch responses,
