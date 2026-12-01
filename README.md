@@ -241,7 +241,7 @@ Captured on a ZT703S running OpenOSC. The Bode screens replay a recorded twin-T 
   each slot. See [RS-485 and DMX512 decoding](docs/DECODER_RS485_DMX512.md) for safe probe
   connection and record requirements.
 
-  **Modbus RTU** reads the same line as RS-485 (the pair as CH1 − CH2, or a receiver's logic output)
+  **Modbus RTU** reads the same line as RS-485 (the pair as CH1 - CH2, or a receiver's logic output)
   with the UART baud rate, parity and stop bits; the specification's default is even parity and one
   stop bit. A frame ends after 3.5 character times of silence (1.750 ms above 19200 Bd). The table
   shows the address, the function code with its data and the CRC-16 verdict; an exception response

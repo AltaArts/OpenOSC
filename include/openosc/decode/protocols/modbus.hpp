@@ -58,6 +58,7 @@ private:
     EventWriter writer_;
     Held held_[2]{};
     uint32_t t15_ = 0, t35_ = 0, markSince_ = 0, lastEnd_ = 0, frameFirst_ = 0, fragmentFirst_ = 0;
+    static constexpr uint16_t Saturated = 0xFFFF; // count_ and released_ stop here.
     uint16_t crc_ = 0xFFFF, count_ = 0, released_ = 0;
     int8_t level_ = -1;
     State state_ = State::Hunt;

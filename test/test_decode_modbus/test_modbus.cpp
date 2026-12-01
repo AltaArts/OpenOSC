@@ -251,6 +251,28 @@ void test_frame_lengths() {
     TEST_ASSERT_EQUAL_UINT8(253, result.event(0).count);
 }
 
+// More than 65535 characters with no silent interval: one frame, too long, that stays open to the
+// end. Its counters stop rather than wrap, so no second frame starts mid-stream and no data byte is
+// taken for the address or (0x83 here) for an exception function code.
+void test_endless_frame_does_not_wrap() {
+    Line line;
+    line.idle();
+    line.character(0x11);
+    line.character(0x03);
+    for (unsigned i = 0; i < 65540; ++i) line.character(0x83);
+    line.idle();
+    decode(line);
+    TEST_ASSERT_EQUAL_UINT(1, result.count());
+    const DecodeEvent &e = result.event(0);
+    TEST_ASSERT_EQUAL_HEX8(ModbusFrame, e.kind);
+    TEST_ASSERT_EQUAL_HEX8(0x11, ModbusDecoder::address(e));
+    TEST_ASSERT_EQUAL_HEX8(0x03, result.pool(e.payload)[0]);
+    TEST_ASSERT_EQUAL_UINT8(253, e.count);
+    TEST_ASSERT_BITS_HIGH(Framing, e.flags);
+    TEST_ASSERT_BITS_LOW(Note, e.flags);
+    TEST_ASSERT_EQUAL_UINT32(line.points() - 4 * Char, e.last); // The end of the last stop bit.
+}
+
 void test_record_edges() {
     Line cut; // The record ends 1.5 characters after the last byte: more may follow.
     cut.idle();
@@ -395,6 +417,7 @@ int main() {
     RUN_TEST(test_wrong_crc_parity_and_stop_bit);
     RUN_TEST(test_exception_response_is_noted);
     RUN_TEST(test_frame_lengths);
+    RUN_TEST(test_endless_frame_does_not_wrap);
     RUN_TEST(test_record_edges);
     RUN_TEST(test_sample_rate_and_options);
     RUN_TEST(test_table_and_csv_texts);

@@ -77,7 +77,9 @@ void ModbusDecoder::character(ResultSet &result) {
     }
     const uint8_t value = uint8_t(rx_.value());
     lastEnd_ = rx_.end();
-    if (!count_++) { // The address: the unit opens with it.
+    const bool opens = !count_;
+    if (count_ < Saturated) ++count_; // Stops, not wraps: overflow_ already marks a frame this long.
+    if (opens) { // The address: the unit opens with it.
         DecodeEvent h;
         h.kind = ModbusFrame; h.first = h.last = frameFirst_;
         h.field = value;
@@ -100,7 +102,9 @@ void ModbusDecoder::release(ResultSet &result) {
     held_[0] = held_[1];
     --heldCount_;
     crc_ = crc16(crc_, byte.value);
-    if (!released_++) return; // The address is in the field.
+    const bool address = !released_;
+    if (released_ < Saturated) ++released_;
+    if (address) return; // The address is in the field.
     if (released_ == 2) function_ = byte.value;
     if (released_ <= MaximumFrame - 2) writer_.push(result, byte.value, byte.first, byte.last);
 }
