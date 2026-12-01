@@ -112,7 +112,9 @@ DATA. Packets over 255 slots continue in `CONT` rows (255 + 255 + 2 for 512 slot
 strip label is the START code and the slot count, for example `SC00 512`.
 
 **Detail** shows:
-- `SC 00 slots 256-510 of 512`: the START code, the slots in this row and the packet's total;
+- `SC 00 slots 1-512 of 512`: the START code, the slots listed and the packet's total. On a
+  packet's first row Detail lists every slot of the packet, so all 512 can be scrolled through
+  there; on a `CONT` row it lists that row's slots, for example `slots 256-510 of 512`;
 - `BREAK 92.0us MAB 12.0us`; `>=` before the BREAK when it began before the record;
 - data lines numbered by DMX slot.
 

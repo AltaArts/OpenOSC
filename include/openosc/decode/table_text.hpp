@@ -13,7 +13,8 @@ namespace openosc::decoding {
 //   frame's DATA starts with FD (no BRS) / FB (BRS), 'e' added for a recessive ESI ("FBe 11 22").
 //   Detail: one event whole, line by line (indices, time, Fs, the edges' uncertainty, flags, the
 //   protocol's fields, the levels used, the result's quality in full, every element in HEX and ASCII, eight a line: a 64-byte FD frame
-//   takes eight). CAN frames are read through protocols::CanFdView only: format, ID, BRS/ESI/RRS/res
+//   takes eight; a DMX512 packet's first row lists every slot of the packet, its CONT rows' too). CAN
+//   frames are read through protocols::CanFdView only: format, ID, BRS/ESI/RRS/res
 //   (an FD frame has no RTR), both rates, the CRC whole (CRC-15/17/21 in 4/5/6 digits), the stuff count
 //   and where the reception stopped.
 //   Info: the state and the counters of the result on show.

@@ -60,6 +60,18 @@ unsigned element(const ResultSet &set, const DecodeEvent &e, unsigned i) {
     return size == 2 ? unsigned(p[0] | p[1] << 8) : p[0];
 }
 bool payload(const DecodeEvent &e) { return e.payload != 0xFFFF && e.count && elementBytes(e.format); }
+// A DMX512 packet's first row: its Detail lists every slot of the packet, the CONT rows' too (GitHub #263).
+bool wholePacket(const DecodeEvent &e) { return e.kind == DmxPacket && !(e.flags & DecodeEvent::Continued); }
+// The elements Detail lists for event `index`, and element `k` of them.
+unsigned detailCount(const ResultSet &set, unsigned index) {
+    const auto &e = set.event(index);
+    return wholePacket(e) ? DmxDecoder::slots(set, index) : e.count;
+}
+unsigned detailElement(const ResultSet &set, unsigned index, unsigned k) {
+    // The packet's rows follow each other in the set (DmxDecoder::slots counts them the same way).
+    while (k >= set.event(index).count && index + 1 < set.count()) { k -= set.event(index).count; ++index; }
+    return element(set, set.event(index), k);
+}
 // The elements in HEX, space separated, as many as the writer holds (a '~' when cut).
 void elements(const ResultSet &set, const DecodeEvent &e, Writer &w) {
     if (!payload(e)) return;
@@ -231,8 +243,8 @@ void protocolLine(const ResultSet &set, unsigned index, const Settings &s, unsig
             if (e.kind != DmxPacket) { w.add("no START code  %s", set.difference ? "CH1-CH2" : "RO"); return; }
             const unsigned startCode = DmxDecoder::startCode(e);
             if (!e.count) { w.add("SC %02X 0 slots", startCode); return; }
-            const unsigned first = DmxDecoder::firstSlot(set, index);
-            w.add("SC %02X slots %u-%u of %u", startCode, first, first + e.count - 1, DmxDecoder::slots(set, index));
+            const unsigned first = DmxDecoder::firstSlot(set, index), shown = detailCount(set, index);
+            w.add("SC %02X slots %u-%u of %u", startCode, first, first + shown - 1, DmxDecoder::slots(set, index));
             return;
         }
         default: return;
@@ -427,14 +439,14 @@ bool TableText::detail(const ResultSet &set, unsigned index, const Settings &s, 
         return true;
     }
     const bool words = elementBytes(e.format) == 2;
-    const unsigned per = words ? 6 : 8, from = (line - first) * per;
-    if (from >= e.count) return false;
+    const unsigned per = words ? 6 : 8, from = (line - first) * per, count = detailCount(set, index);
+    if (from >= count) return false;
     w.add("%03u", from + (e.kind == DmxPacket ? DmxDecoder::firstSlot(set, index) : 0u)); // DMX512: the slot number.
-    for (unsigned i = from; i < from + per && i < e.count; ++i) w.add(words ? " %04X" : " %02X", element(set, e, i));
+    for (unsigned i = from; i < from + per && i < count; ++i) w.add(words ? " %04X" : " %02X", detailElement(set, index, i));
     if (!words) {
         w.add("  ");
-        for (unsigned i = from; i < from + per && i < e.count; ++i) {
-            const unsigned c = element(set, e, i);
+        for (unsigned i = from; i < from + per && i < count; ++i) {
+            const unsigned c = detailElement(set, index, i);
             w.add("%c", c >= 32 && c < 127 ? char(c) : '.');
         }
     }
