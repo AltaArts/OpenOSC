@@ -166,7 +166,10 @@ void Link::exchange(const Frame &frame, unsigned creditBytes, InstrumentUsb &usb
     }
 }
 void Link::accept(const Frame &frame, uint32_t now, InstrumentUsb &usb) {
-    if (!streaming()) captureWindow_.release();
+    const bool fileExchange = frame.command == Command::FileExchange;
+    const bool fileRequest = fileExchange && frame.size >= 3 && frame.data[1] && frame.data[0] == uint8_t(Result::Ok);
+    // Interleaved status and SCPI replies should not end a window while a file reply is queued.
+    if (!streaming() && !(fileExchange ? fileRequest : fileReply_.size != 0)) captureWindow_.release();
     pending_ = {};
     ++statistics_.replies;
     if (frame.command == Command::Sleep && frame.data[0] == uint8_t(Result::DevelopmentActive)) {
@@ -272,8 +275,11 @@ void Link::accept(const Frame &frame, uint32_t now, InstrumentUsb &usb) {
     case Command::Exchange: exchange(frame, 1, usb); break;
     case Command::Stream: exchange(frame, 2, usb); break;
     case Command::FileExchange:
-        if (frame.size < 2 || !frame.data[1]) fileReply_.size = 0;
-        else if (!fileReply_.size || fileReply_.data[0] != frame.data[1]) answerFileStorage(frame, fileReply_, now);
+        if (!fileRequest) fileReply_.size = 0;
+        else {
+            if (!fileReply_.size || fileReply_.data[0] != frame.data[1]) answerFileStorage(frame, fileReply_, now);
+            fileAt_ = now; // Acknowledge within the same bounded capture window when time remains.
+        }
         break;
     case Command::PrepareSwd:
         if (state_ == State::On && frame.size == 1) {

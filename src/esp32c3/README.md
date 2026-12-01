@@ -71,8 +71,9 @@ Open **Files** in the web admin to browse the STM32's external SPI flash under `
 Expand folders in the tree and select one to see its contents. Use the path above the list to move back up.
 The browser can download, upload, create, rename and delete files. It can also create, rename
 and delete empty folders. An upload uses a temporary file until it is complete. Uploading to a name
-that already exists is rejected. If the scope is continuously rolling or waiting for a trigger, pause
-acquisition before using **Files**.
+that already exists is rejected. Press **HOLD** before large uploads or if **Files** stalls while
+the scope is rolling or waiting for a trigger. At high sample rates, file transfers run between
+acquisitions.
 
 ## Built-in OpenOSC Panel
 

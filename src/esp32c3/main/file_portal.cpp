@@ -2,6 +2,8 @@
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
+#include <memory>
+#include <new>
 
 namespace openosc::companion {
 namespace {
@@ -137,14 +139,17 @@ esp_err_t download(httpd_req_t *req, Session &session) {
     return httpd_resp_sendstr_chunk(req, nullptr);
 }
 Status upload(httpd_req_t *req, Session &session, size_t left) {
-    uint8_t bytes[files::Chunk];
-    put32(bytes, left);
-    auto result = session.call(Operation::Upload, bytes, 4);
+    constexpr size_t BatchBytes = 1024; // Several wire writes from one HTTP read and mailbox call.
+    std::unique_ptr<uint8_t[]> bytes(new (std::nothrow) uint8_t[std::min(left, BatchBytes)]);
+    if (left && !bytes) return Status::Busy;
+    uint8_t length[4];
+    put32(length, left);
+    auto result = session.call(Operation::Upload, length, sizeof length);
     if (result != Status::Ok) return result;
     while (left) {
-        const unsigned take = std::min(sizeof bytes, left);
-        if (!receive(req, bytes, take)) return Status::Io;
-        result = session.call(Operation::Write, bytes, take);
+        const unsigned take = std::min(BatchBytes, left);
+        if (!receive(req, bytes.get(), take)) return Status::Io;
+        result = session.call(Operation::Write, bytes.get(), take);
         if (result != Status::Ok) return result;
         left -= take;
     }
