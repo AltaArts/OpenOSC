@@ -16,11 +16,14 @@ struct TraceTask {
     unsigned columns;
     Style style;
     bool center;
+    int16_t offset;
 
     // Release the two path buffers before entering the render idle service.
     __attribute__((noinline)) void draw(lv_draw_task_t *task) const {
-        Path path(task, task->area, color, *statistics);
-        Path extrema(task, task->area, color, *statistics);
+        auto origin = task->area;
+        origin.y1 += offset;
+        Path path(task, origin, color, *statistics);
+        Path extrema(task, origin, color, *statistics);
         traceGeometry(*trace, columns, style, center, path, extrema);
     }
 
@@ -34,26 +37,28 @@ struct TraceTask {
 } // namespace
 
 void Painter::trace(const Trace &trace, uint32_t color, uint8_t opacity, unsigned width, Style style,
-                    bool center) {
+                    int offset, bool center) {
     if (!trace.enabled || !opacity)
         return;
     if (width == 1 && opacity == LV_OPA_COVER && layer_->color_format == LV_COLOR_FORMAT_RGB565) {
         // The projected trace stays alive and stable throughout this refresh.
-        TraceTask task{{}, &trace, &model_.statistics(), color, model_.viewport().width, style, center};
+        TraceTask task{{}, &trace, &model_.statistics(), color, model_.viewport().width, style, center, int16_t(offset)};
         task.descriptor.base.dsc_size = sizeof(task);
         task.descriptor.render = TraceTask::render;
         lv_draw_sw_callback(layer_, &area_, &task.descriptor);
         return;
     }
-    queueTrace(trace, color, opacity, width, style, center);
+    queueTrace(trace, color, opacity, width, style, offset, center);
 }
 
 // Submission can dispatch the callback immediately. Keep the queued path
 // buffers off that call stack when the callback path is selected.
 __attribute__((noinline)) void Painter::queueTrace(const Trace &trace, uint32_t color, uint8_t opacity,
-                                                   unsigned width, Style style, bool center) {
-    Path path(layer_, area_, color, opacity, width, model_.statistics());
-    Path extrema(layer_, area_, color, opacity, width, model_.statistics());
+                                                   unsigned width, Style style, int offset, bool center) {
+    auto origin = area_;
+    origin.y1 += offset;
+    Path path(layer_, origin, color, opacity, width, model_.statistics());
+    Path extrema(layer_, origin, color, opacity, width, model_.statistics());
     traceGeometry(trace, model_.viewport().width, style, center, path, extrema);
 }
 void Painter::xy(const Point *points, unsigned count, uint32_t color, uint8_t opacity, unsigned width,
@@ -77,7 +82,7 @@ void Painter::traces() {
         return;
     }
     if (model_.hasReference())
-        trace(s.reference, palette_.reference, 160, 1, Style::Vectors, true);
+        trace(s.reference, palette_.reference, 160, 1, Style::Vectors, model_.referenceOffset(), true);
     // Each layer back to front: the selected channel last, over the other.
     const auto order = model_.traceOrder();
     if (o.glow)
@@ -90,12 +95,13 @@ void Painter::traces() {
         }
         const auto &channel = o.channels[c];
         const uint32_t color = traceColor(c);
+        const int offset = model_.positionOffset(c);
         if (o.peakHold)
-            trace(s.peaks[c], color, 65U * channel.opacity / 255, 1, Style::Envelope);
+            trace(s.peaks[c], color, 65U * channel.opacity / 255, 1, Style::Envelope, offset);
         // A graded channel is its density, the newest record included; with none yet (cleared by a
         // change of the view, or held before a record), its trace.
         if (densityShown(c)) density(c);
-        else trace(s.traces[c], color, channel.opacity, channel.width, o.style);
+        else trace(s.traces[c], color, channel.opacity, channel.width, o.style, offset);
     }
     if (o.showsMath() && !s.traces[MathView::TraceIndex].enabled)
         text(tr(TextId::PlotMathUnavailable), 8, 3 + counterHeight_, palette_.math, 120);

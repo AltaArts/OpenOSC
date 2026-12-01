@@ -16,6 +16,7 @@ void Painter::markers() {
         return;
     }
     const auto &traces = model_.storage().traces;
+    const int offsets[] = {model_.positionOffset(0), model_.positionOffset(1)};
     constexpr auto math = MathView::TraceIndex;
     for (unsigned c = 0; c < 2; ++c)
         if (traces[c].enabled) {
@@ -23,13 +24,23 @@ void Painter::markers() {
             const int slot = int(palette_.view.slot(c)); // Each mark's row or column: its on-screen slot's.
             if (traces[c].adcClipped)
                 text(slot ? "2 CLIP" : "1 CLIP", w - 44, 14 + slot * 14, color, 44);
-            if (traces[c].clippedTop)
+            bool top = traces[c].clippedTop, bottom = traces[c].clippedBottom;
+            if (offsets[c]) {
+                top = bottom = false;
+                for (unsigned x = 0; x <= unsigned(w) && !(top && bottom); ++x) {
+                    const auto &column = traces[c].columns[x];
+                    if (column.first == Missing) continue;
+                    top |= std::min(column.a, column.b) + offsets[c] < 0;
+                    bottom |= std::max(column.a, column.b) + offsets[c] > h;
+                }
+            }
+            if (top)
                 text("^", w - 12 - slot * 12, 0, color, 12);
-            if (traces[c].clippedBottom)
+            if (bottom)
                 text("v", w - 12 - slot * 12, h - 13, color, 12);
         }
     if (o.showZero) {
-        const int zero[2] = {traces[0].zero, traces[1].zero};
+        const int zero[2] = {traces[0].zero + offsets[0], traces[1].zero + offsets[1]};
         const bool shown[2] = {traces[0].enabled, traces[1].enabled};
         int centre[2];
         ZeroTags::place(zero, shown, h + 1, centre);

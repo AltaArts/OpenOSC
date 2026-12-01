@@ -63,8 +63,8 @@ private:
     void cursors();
     void scales();
     void trace(const Trace &trace, uint32_t color, uint8_t opacity, unsigned width, Style style,
-               bool center = false);
-    void queueTrace(const Trace &trace, uint32_t color, uint8_t opacity, unsigned width, Style style, bool center);
+               int offset = 0, bool center = false);
+    void queueTrace(const Trace &trace, uint32_t color, uint8_t opacity, unsigned width, Style style, int offset, bool center);
     void xy(const Point *points, unsigned count, uint32_t color, uint8_t opacity, unsigned width,
             Style style);
     void text(const char *text, int x, int y, uint32_t color, int width = 90, bool solid = false, unsigned size = 12);

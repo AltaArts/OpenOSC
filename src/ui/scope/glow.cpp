@@ -29,11 +29,14 @@ GlowScratch scratch;
 
 class Silhouette {
 public:
-    Silhouette(int width, int height) : right_(width - 1), bottom_(height - 1), bounds_{width, height, -1, -1} {
+    Silhouette(int width, int height, int offset)
+        : right_(width - 1), bottom_(height - 1), offset_(offset), bounds_{width, height, -1, -1} {
         std::memset(scratch.silhouette, 0, height * sizeof(scratch.silhouette[0]));
     }
 
     void segment(int x1, int y1, int x2, int y2) {
+        y1 += offset_;
+        y2 += offset_;
         // Match the raw LVGL horizontal and vertical strokes, including the
         // one-pixel segments used for Points.
         if (x1 == x2 && y1 != y2) --(y1 > y2 ? y1 : y2);
@@ -52,7 +55,7 @@ public:
     const lv_area_t &bounds() const { return bounds_; }
 
 private:
-    int right_, bottom_;
+    int right_, bottom_, offset_;
     lv_area_t bounds_;
     static constexpr uint32_t empty_[RowWords]{};
 };
@@ -176,7 +179,7 @@ struct GlowTask {
         const auto &options = model.options();
         const auto &view = model.viewport();
         const auto &plot = task->area;
-        Silhouette shape(view.width, view.height);
+        Silhouette shape(view.width, view.height, model.positionOffset(self.channel));
         GlowPath main(shape), extrema(shape);
         if (options.mode == Mode::XY)
             xyGeometry(model.storage().xy, model.xyCount(), options.style, main);

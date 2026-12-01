@@ -297,6 +297,10 @@ void ApplicationController::displayData(uint32_t now) {
             view_.captureStatus(data_.status(), data_.scopeHeld());
             lastScopeStatus_ = data_.status();
         }
+        // A position edit can discard the raw record. Move its cached traces, and keep that
+        // position if HOLD is waiting for the replacement. Staged settings are for the next RUN.
+        if (!data_.scopeHoldPending() || frame.valid())
+            view_.waveform().previewPositions(data_.scopeHeld() || autoBusy() || data_.zeroBusy() ? nullptr : &data_.scopeMetadata());
         showDecoder(now); // After the trace took its record: the annotations and the table are of it.
         readouts_.service(data_, view_, plot::CounterEstimate::selection(state_.scope.measurements, view_.waveform().options().counter), now);
     } else if (state_.mode == MeasurementMode::Multimeter) {

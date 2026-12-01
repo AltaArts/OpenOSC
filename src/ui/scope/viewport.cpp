@@ -120,13 +120,13 @@ int64_t axisFactor(unsigned height, unsigned gain, double scale, int divisions) 
     // An independent MATH preset can be much finer than the codes in a loaded record.
     return std::llround(std::min(factor, double(int64_t{1} << 62)));
 }
-int16_t axisOrigin(unsigned height, int position, int divisions) {
+} // namespace
+int16_t Axis::positionOrigin(int position, unsigned height, int divisions) {
     const int span = int(height) - 1;
     if (divisions == PlotFrame::DefaultVerticalDivisions) return int16_t(span * position / 1000);
     // Position is stored in legacy plot units. Keep the same offset in divisions about the centre.
     return int16_t(span / 2 + span * (position - 500) * PlotFrame::DefaultVerticalDivisions / (1000 * divisions));
 }
-} // namespace
 bool Axis::held(const scope::ChannelMetadata &m, const ChannelOptions &o) {
     return o.heldMillivoltsAtTip > 0 && m.calibrated && m.probeNumerator && m.probeDenominator &&
            drawable(heldMillivolts(m, o) * .256 / m.voltsPerCode);
@@ -144,7 +144,7 @@ bool Axis::configure(const scope::ChannelMetadata &m, const ChannelOptions &o, u
         zeroQ8 = int32_t(std::lround(m.zeroCode * 256));
     }
     basePermille = base(m);
-    origin = axisOrigin(height, basePermille + o.positionPermille - 500, divisions);
+    origin = positionOrigin(basePermille + o.positionPermille - 500, height, divisions);
     // The pixel transform is evaluated on projected points and extrema. From the unrounded codes per
     // division: a held V/div far finer than the record's own (a few Q8 codes a division) keeps its scale.
     factor = axisFactor(height, o.gainPercent, scale, divisions);
@@ -154,7 +154,7 @@ bool Axis::configure(const scope::ChannelMetadata &m, const ChannelOptions &o, u
 }
 void Axis::configureMath(double divisionQ8, int position, unsigned height, int divisions) {
     zeroQ8 = 0;
-    origin = axisOrigin(height, position, divisions);
+    origin = positionOrigin(position, height, divisions);
     factor = axisFactor(height, 100, divisionQ8, divisions);
 }
 int16_t Axis::base(const scope::ChannelMetadata &m) {

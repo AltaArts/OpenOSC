@@ -7,6 +7,7 @@
 namespace openosc::plot {
 void Model::reset() {
     valid_ = false;
+    previewPositions(nullptr);
     dirty_ = true;
     reference_ = false;
     for (auto &t : storage_.traces)
@@ -30,6 +31,7 @@ void Model::clearHistory() {
 void Model::clear() {
     spectrum_.result={};
     valid_ = false;
+    previewPositions(nullptr);
     dirty_ = true;
     xyCount_ = 0;
     reference_ = false;
@@ -157,6 +159,30 @@ void Model::trigger(scope::Channel channel, double codes) {
         triggerLevel_ = codes;
     }
 }
+bool Model::previewPositions(const scope::FrameMetadata *next) {
+    const bool time = options_.mode == Mode::Time || options_.mode == Mode::SpectrumOverlay;
+    const int divisions = PlotFrame::verticalDivisions(options_.usesSquareGrid());
+    bool changed = false;
+    for (unsigned c = 0; c < 2; ++c) {
+        int16_t offset = 0;
+        if (valid_ && time && next) {
+            const auto &shown = metadata_.channels[c];
+            const auto &target = next->channels[c];
+            if (target.analogPosition != shown.analogPosition && shown.enabled && target.enabled &&
+                shown.calibrated && target.calibrated && shown.calibrationCrc == target.calibrationCrc &&
+                shown.coupling == target.coupling && shown.millivoltsPerDivision == target.millivoltsPerDivision &&
+                shown.voltsPerCode == target.voltsPerCode && shown.probeNumerator == target.probeNumerator &&
+                shown.probeDenominator == target.probeDenominator) {
+                const int digital = options_.channels[c].positionPermille - 500;
+                offset = Axis::positionOrigin(Axis::base(target) + digital, viewport_.height, divisions) -
+                         Axis::positionOrigin(Axis::base(shown) + digital, viewport_.height, divisions);
+            }
+        }
+        changed |= offset != positionOffsets_[c];
+        positionOffsets_[c] = offset;
+    }
+    return changed;
+}
 bool Model::cursorLines(const CursorOptions &cursors) {
     auto candidate = options_;
     candidate.cursors = cursors;
@@ -168,6 +194,7 @@ bool Model::captureReference(unsigned channel) {
     if (!valid_ || (options_.mode != Mode::Time && options_.mode != Mode::SpectrumOverlay) || channel > 1 || !storage_.traces[channel].enabled)
         return false;
     storage_.reference = storage_.traces[channel];
+    referenceOffset_ = positionOffset(channel);
     reference_ = true;
     return true;
 }

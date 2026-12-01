@@ -40,6 +40,7 @@ struct DensityTask {
     uint16_t width = 0, height = 0;
     uint8_t channel = 0;
     bool colors = false, opaque = false; // Opaque: Colors at full opacity, no destination read at all.
+    int16_t offset = 0;
     uint8_t alpha[16]{}; // Level 1..15; 0 is never drawn (alpha 0 leaves the pixel as it is).
     // Colors: each level's colour. Mono: each level's pixel over the plot's background as blend()
     // makes it (level 0: the background), exact wherever the layer holds that background.
@@ -124,7 +125,7 @@ struct DensityTask {
                                                                 uint32_t(plot.y1 + top - bounds.y1)));
         const uint32_t stride = buffer->header.stride;
         for (int y = top; y <= bottom; ++y, line += stride) {
-            const uint32_t *row = self.plane->packedRow(self.channel, unsigned(y));
+            const uint32_t *row = self.plane->packedRow(self.channel, unsigned(y - self.offset));
             if (!row) continue;
             auto *pixels = reinterpret_cast<uint16_t *>(line);
             for (unsigned w = firstWord; w < endWord; ++w) {
@@ -164,6 +165,7 @@ void Painter::density(unsigned c) {
     task.channel = uint8_t(c);
     task.width = uint16_t(view.width);
     task.height = uint16_t(view.height);
+    task.offset = int16_t(model_.positionOffset(c));
     const uint32_t mono = o.gradeColor == ChannelOptions::InheritColor ? palette_.channel(c) : ColorCatalog::swatch(o.gradeColor).rgb;
     task.palette(o, mono, model_.storage().persistence.peak(c), palette_.background);
     task.descriptor.base.dsc_size = sizeof(task);

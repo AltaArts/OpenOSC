@@ -56,13 +56,14 @@ void Painter::persistence() {
         const auto color=c<2 ? traceColor(c) : palette_.math;
         const unsigned opacity=c<2 ? o.channels[c].opacity : 255;
         if (!opacity) continue;
+        const int offset = c < 2 ? model_.positionOffset(c) : 0;
         Path trails[] = {
             {layer_,area_,color,uint8_t(opacity*40/255),1,model_.statistics()},
             {layer_,area_,color,uint8_t(opacity*80/255),1,model_.statistics()},
             {layer_,area_,color,uint8_t(opacity*128/255),1,model_.statistics()}
         };
         for (unsigned y=top; y<bottom; ++y) {
-            const auto *row=bitmap.packedRow(c,y);
+            const auto *row=bitmap.packedRow(c,unsigned(int(y)-offset));
             if (!row) continue;
             RowSpan spans[3];
             for (unsigned i=firstWord; i<endWord; ++i) {

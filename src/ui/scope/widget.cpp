@@ -153,6 +153,10 @@ void WaveformWidget::counter(const char *text, uint32_t color) {
     // The Math label moves when the counter appears or disappears, including on a held trace.
     if (wasVisible != bool(*text) && model_.options().math != plot::Math::Off) lv_obj_invalidate(object_);
 }
+void WaveformWidget::previewPositions(const scope::FrameMetadata *next) {
+    if (model_.previewPositions(next) && object_)
+        lv_obj_invalidate(object_);
+}
 void WaveformWidget::setFrame(const scope::FrameView &frame) {
     if (!object_)
         return;

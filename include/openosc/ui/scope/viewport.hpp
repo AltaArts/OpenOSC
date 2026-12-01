@@ -113,6 +113,7 @@ struct Axis {
     // its line is placed here; raw codes already carry it (500). The digital position that centres
     // this record's zero is then 1000 - basePermille.
     static int16_t base(const scope::ChannelMetadata &metadata);
+    static int16_t positionOrigin(int position, unsigned height, int divisions);
     // Two signed 32-bit operands give an exact 64-bit product and a 32-bit row.
     // Bias negative products before the shift to round toward zero like pixelWide().
     int16_t pixel(int32_t codeQ8, int limit = 4096) const {

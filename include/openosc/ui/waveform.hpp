@@ -32,6 +32,7 @@ public:
     // Start the next projection with a fresh Auto HD/Peak choice.
     void resetAdaptive() { model_.resetAdaptive(); }
     void trigger(scope::Channel channel, double codes);
+    void previewPositions(const scope::FrameMetadata *next);
     bool cursorLines(const plot::CursorOptions &cursors);
     void cursorFocus(plot::CursorLine line);
     void frontChannel(unsigned channel); // Repaints, a held record included, when it changes.
