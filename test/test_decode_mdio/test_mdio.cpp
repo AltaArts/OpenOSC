@@ -254,6 +254,80 @@ void test_fast_clock_is_fs_low() {
 }
 
 // What the table, Detail, the strip and Save CSV make of a frame.
+// The CSV of the result's first event, under a valid record key.
+std::string csvOfFirst(uint32_t samples) {
+    RecordKey key;
+    key.valid = true;
+    DecodeEvent first = result.event(0);
+    uint8_t data[2];
+    std::memcpy(data, result.pool(first.payload), 2);
+    result.reset(key, 0, Protocol::Mdio);
+    result.samplesPerSecond = Rational{100000000, 1};
+    result.status = DecodeStatus::Done;
+    result.samples = result.processed = samples;
+    first.payload = result.reserve(2);
+    std::memcpy(result.pool(first.payload), data, 2);
+    TEST_ASSERT_TRUE(result.append(first));
+    exporting::DecodeCsvStream stream;
+    exporting::CsvContext context;
+    context.lines[0].role = "MDC";
+    context.lines[1].role = "MDIO"; context.lines[1].channel = 1;
+    context.lineCount = 2;
+    TEST_ASSERT_TRUE(stream.begin(result, context));
+    std::string csv;
+    uint8_t chunk[64];
+    for (size_t n; (n = stream.read(chunk, sizeof chunk)) != 0;) csv.append(reinterpret_cast<const char *>(chunk), n);
+    const size_t row = csv.find("mdio_frame");
+    TEST_ASSERT_TRUE(row != std::string::npos);
+    return csv.substr(row);
+}
+
+// Read and write are clause 22's op codes 10 and 01. A clause 45 frame (start 00: its op codes 00
+// address, 01 write, 10 and 11 reads) and a clause 22 frame with op code 00 or 11 get neither R nor W,
+// and no ack: the turnaround of a clause 45 read is not checked.
+void test_clause_45_and_bad_op_codes_are_not_read_or_write() {
+    const char *frames[] = {
+        "00" "11" "01100" "00000" "10" "0011000100000000", // Clause 45 read.
+        "00" "10" "01100" "00000" "11" "1111111111111111", // Clause 45 read-increment, no answer.
+        "00" "00" "01100" "00000" "10" "0011000100000000", // Clause 45 address.
+        "01" "11" "01100" "00000" "10" "0011000100000000", // Clause 22, op code 11.
+    };
+    for (const char *frame : frames) {
+        Bus bus;
+        bus.ones(32);
+        bus.bits(frame);
+        bus.ones(2);
+        decode(bus);
+        TEST_ASSERT_EQUAL_UINT(1, result.count());
+        TEST_ASSERT_EQUAL_CHAR(0, MdioDecoder::direction(result.event(0)));
+        result.status = DecodeStatus::Done;
+        result.samples = result.processed = bus.t + 1000;
+        TableText::Line text;
+        TableText::row(result, 0, TableText::unit(result), false, text);
+        TEST_ASSERT_NOT_NULL(std::strstr(text, " 0C   ?00 "));
+        char label[16];
+        TableText::label(result, 0, label, sizeof label);
+        TEST_ASSERT_EQUAL_STRING(result.event(0).flags & Framing ? "FRM" : "0C:?00", label); // An error shows its code.
+        Settings settings;
+        settings.protocol = Protocol::Mdio;
+        TEST_ASSERT_TRUE(TableText::detail(result, 0, settings, 5, text));
+        TEST_ASSERT_EQUAL_STRING("PHY 0C reg 00 op?  MDC CH1", text);
+        const std::string row = csvOfFirst(bus.t + 1000);
+        TEST_ASSERT_TRUE(row.find(",0C,5,,,16,1,") != std::string::npos);
+        TEST_ASSERT_TRUE(row.find(",ack,") == std::string::npos);
+        TEST_ASSERT_TRUE(row.find(",no_response,") == std::string::npos);
+    }
+    Bus bus; // Clause 22 read and write.
+    bus.ones(32);
+    bus.bits(ReadFrame);
+    bus.ones(1);
+    bus.bits(WriteFrame);
+    bus.ones(2);
+    decode(bus);
+    TEST_ASSERT_EQUAL_CHAR('R', MdioDecoder::direction(result.event(0)));
+    TEST_ASSERT_EQUAL_CHAR('W', MdioDecoder::direction(result.event(1)));
+}
+
 void test_table_and_csv_texts() {
     Settings settings;
     settings.protocol = Protocol::Mdio;
@@ -329,6 +403,7 @@ int main() {
     RUN_TEST(test_record_edges);
     RUN_TEST(test_data_edge_at_the_latch_is_ambiguous);
     RUN_TEST(test_fast_clock_is_fs_low);
+    RUN_TEST(test_clause_45_and_bad_op_codes_are_not_read_or_write);
     RUN_TEST(test_table_and_csv_texts);
     return UNITY_END();
 }

@@ -89,8 +89,7 @@ void describe(const ResultSet &set, unsigned index, char *id, unsigned idSize, c
     case MdioFrame: // The PHY, then R or W, the register and the data word.
         if (MdioDecoder::bits(e) < MdioDecoder::FrameBits) { w.add("%u of 32 bits", MdioDecoder::bits(e)); return; }
         std::snprintf(id, idSize, "%02X", MdioDecoder::phy(e));
-        w.add("%c%02X ", MdioDecoder::op(e) == MdioDecoder::Read ? 'R' : MdioDecoder::op(e) == MdioDecoder::Write ? 'W' : '?',
-              MdioDecoder::reg(e));
+        w.add("%c%02X ", MdioDecoder::direction(e) ? MdioDecoder::direction(e) : '?', MdioDecoder::reg(e));
         break;
     case DmxPacket: std::snprintf(id, idSize, "%02X", DmxDecoder::startCode(e)); break; // The START code, then the slots.
     case I2cTransaction:
@@ -251,9 +250,9 @@ void protocolLine(const ResultSet &set, unsigned index, const Settings &s, unsig
                 w.add("%u of 32 bits  MDC CH%u", MdioDecoder::bits(e), set.channel + 1u);
                 return;
             }
-            const unsigned op = MdioDecoder::op(e);
+            const char direction = MdioDecoder::direction(e);
             w.add("PHY %02X reg %02X %s  MDC CH%u", MdioDecoder::phy(e), MdioDecoder::reg(e),
-                  op == MdioDecoder::Read ? "read" : op == MdioDecoder::Write ? "write" : "op?", set.channel + 1u);
+                  direction == 'R' ? "read" : direction == 'W' ? "write" : "op?", set.channel + 1u);
             return;
         }
         default: return;
@@ -377,7 +376,7 @@ void TableText::label(const ResultSet &set, unsigned index, char *out, unsigned 
     } else if (e.kind == LinFrame && hasId) std::snprintf(out, capacity, "ID%s", id);
     else if (e.kind == DmxPacket) std::snprintf(out, capacity, "SC%s %u", id, DmxDecoder::slots(set, index));
     else if (e.kind == MdioFrame && MdioDecoder::bits(e) == MdioDecoder::FrameBits)
-        std::snprintf(out, capacity, "%s:%c%02X", id, MdioDecoder::op(e) == MdioDecoder::Read ? 'R' : 'W', MdioDecoder::reg(e));
+        std::snprintf(out, capacity, "%s:%c%02X", id, MdioDecoder::direction(e) ? MdioDecoder::direction(e) : '?', MdioDecoder::reg(e));
     else if (hasId) std::snprintf(out, capacity, "%s", id);
     else { // The first element, or the whole data word ("fragment" fits as "fragme~": shown as "..").
         if (char *space = std::strchr(data, ' ')) *space = 0;

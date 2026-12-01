@@ -406,8 +406,7 @@ bool DecodeCsvStream::simple(unsigned column, const DecodeEvent &e) {
     case LinPid: if (linPid(e)) hex(e.field & 0xFFu, 2); break;
     case ReadWrite:
         if (i2c) put(e.aux & I2cRead ? 'R' : 'W');
-        else if (mdioWhole(e) && (MdioDecoder::op(e) == MdioDecoder::Read || MdioDecoder::op(e) == MdioDecoder::Write))
-            put(MdioDecoder::op(e) == MdioDecoder::Read ? 'R' : 'W');
+        else if (mdioWhole(e) && MdioDecoder::direction(e)) put(MdioDecoder::direction(e));
         break;
     case ElementBits:
         if (const unsigned bytes = elementBytes(e.format)) {
@@ -446,7 +445,7 @@ bool DecodeCsvStream::simple(unsigned column, const DecodeEvent &e) {
             if (e.flags & NoAck) put("nak");
             else if (acked) put("ack");
         } else if (e.kind == LinFrame && (e.flags & NoAck)) put("no_response");
-        else if (mdioWhole(e) && MdioDecoder::op(e) == MdioDecoder::Read) put(e.flags & NoAck ? "no_response" : "ack");
+        else if (mdioWhole(e) && MdioDecoder::direction(e) == 'R') put(e.flags & NoAck ? "no_response" : "ack");
         break;
     case NakCount: if (i2c && last) integer((e.aux >> 16) & 0xFFu); break;
     case NakFirst:

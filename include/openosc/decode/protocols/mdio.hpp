@@ -44,6 +44,11 @@ public:
     static unsigned op(const DecodeEvent &e) { return e.field >> 16 & 3u; }
     static unsigned startBits(const DecodeEvent &e) { return e.field >> 18 & 3u; }
     static unsigned turnaround(const DecodeEvent &e) { return e.field >> 20 & 3u; }
+    // 'R' or 'W' for a clause 22 read or write (start 01, op code 10 or 01), else 0: a clause 45 frame
+    // or an op code of 00 or 11.
+    static char direction(const DecodeEvent &e) {
+        return startBits(e) != 1 ? 0 : op(e) == Read ? 'R' : op(e) == Write ? 'W' : 0;
+    }
     static unsigned bits(const DecodeEvent &e) { return e.aux & 63u; }
     static unsigned preamble(const DecodeEvent &e) { return e.aux >> 8 & 0xFFu; }
 private:
