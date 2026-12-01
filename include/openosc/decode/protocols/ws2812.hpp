@@ -10,7 +10,8 @@ namespace openosc::decoding::protocols {
 // A bit is a 1 when its high time is 0.6 us or more, the middle of the gap between the two codes
 // (0.55..0.65 us); a high time inside that gap is Ambiguous. SyncError: a high time under 0.25 us or
 // over 0.95 us, or a bit (rise to rise) under 0.65 us or over 1.85 us that no reset ends. The limits
-// other than the 0.6 us decision are compared with one point of tolerance.
+// other than the 0.6 us decision are compared with one point of tolerance. configure() turns every limit
+// into points once: an edge is then compared as a count of points.
 // Bits are MSB first, 24 a LED in the order green, red, blue ("Composition of 24bit data"). One
 // Ws2812Pixel event a LED, from its first rise to the end of its last bit (the next rise, or that bit's
 // fall before a reset or the record's end):
@@ -41,11 +42,12 @@ private:
     void edge(uint32_t index, int level, ResultSet &result);
     void emit(uint32_t last, uint16_t flags, ResultSet &result); // The LED in progress, whole or not.
     void fragment(uint32_t end, ResultSet &result);
-    uint64_t ns(uint32_t points) const { return uint64_t(points) * nsNumerator_ / nsDenominator_; }
     uint16_t base() const { return low_ ? uint16_t(FsLow) : uint16_t(0); }
     EventWriter writer_;
-    uint64_t nsNumerator_ = 0, nsDenominator_ = 1;
-    uint32_t pointNs_ = 0, rise_ = 0, fall_ = 0, first_ = 0, fragmentFirst_ = 0, shift_ = 0, led_ = 0;
+    // The fewest points whose length is at least the limit (ns rounded down, as an edge is known).
+    uint32_t resetPoints_ = 0, bitShort_ = 0, bitLong_ = 0, highShort_ = 0, highLong_ = 0, gapLow_ = 0, gapHigh_ = 0,
+             onePoints_ = 0;
+    uint32_t rise_ = 0, fall_ = 0, first_ = 0, fragmentFirst_ = 0, shift_ = 0, led_ = 0;
     uint16_t flags_ = 0;
     int8_t level_ = -1;
     State state_ = State::Hunt;
