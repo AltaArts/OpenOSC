@@ -202,7 +202,12 @@ void MeterSummary::update(const dmm::Result &result, const dmm::Statistics *stat
         prefix_ = dmm::DisplayPrefix::of(result);
     }
     const bool temperature = result.primary.quantity == Quantity::Temperature;
-    bool changed = Elements::setText(secondary_, result.secondary.valid() ? result.secondaryText : charge ? charge : "");
+    char frequency[sizeof result.secondaryText + 2];
+    const char *hz = std::strstr(result.secondaryText, "Hz");
+    const bool kilo = hz && hz > result.secondaryText && hz[-1] == 'K';
+    if (hz)
+        std::snprintf(frequency, sizeof frequency, "%.*s %sHz", int(hz - result.secondaryText - kilo), result.secondaryText, kilo ? "k" : "");
+    bool changed = Elements::setText(secondary_, result.secondary.valid() ? (hz ? frequency : result.secondaryText) : charge ? charge : "");
     if (relative) {
         char value[sizeof(Statistic::number) + sizeof(Statistic::unit)], text[48];
         if (temperature) {
