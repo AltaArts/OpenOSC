@@ -186,11 +186,17 @@ bool CaptureDma::start(FrameMetadata metadata, const FrontendSettings &settings,
     metadata.samplesPerSecond = pointRate;
     if (rolling) metadata.timestampUs+=uint64_t(Board::milliseconds()-began)*1000+
         uint64_t(500000.0/timing.sampleRate.value());
+    // A retry keeps the original Auto wait. A new capture or changed settings start a new one.
+    if (!gated || trigger->mode != TriggerMode::Auto) autoWaiting_=false;
+    else if (!autoWaiting_ || *trigger != trigger_ || metadata.samples != requestedSamples_ ||
+             pointRate.numerator != metadata_.samplesPerSecond.numerator ||
+             pointRate.denominator != metadata_.samplesPerSecond.denominator) {
+        autoWaiting_=true;
+        autoSince_=began;
+    }
     rolling_=rolling; gated_=gated; frozen_=false; forced_=false;
     requestedSamples_=metadata.samples;
     if (gated_) { metadata.ring=buffer.ringPoints(); trigger_=*trigger; } // Pre/post history rings through the buffer.
-    if (!gated_ || !trigger_.qualified() || trigger_.mode!=TriggerMode::Auto) autoWaiting_=false;
-    else if (!autoWaiting_) { autoWaiting_=true; autoSince_=began; }
     metadata_ = metadata;
     buffer_ = buffer;
     for (auto &cycle:cycles_) cycle=0;
@@ -316,6 +322,7 @@ bool CaptureDma::advanceSegment(unsigned lane,uint64_t completed) {
 bool CaptureDma::stop(bool stopClock) {
     if (!lease_.valid()) {
         if (stopClock) clock_.stop();
+        autoWaiting_ = false; // A stop always ends an Auto wait (a configuration change passes here).
         return true;
     }
     if (!quiesce(stopClock))

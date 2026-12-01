@@ -15,12 +15,14 @@ public:
     // Auto only uses this fallback for a crossing close to a real comparator event. A timeout
     // still accepts a crossing that fits the record at the requested pretrigger.
     // At a comparator event in a paired capture, prefer a nearby edge with two samples on each side.
-    // Without an edge: Auto takes the newest `count` points, a forced capture the record placed at
-    // `target` as an edge would be (it is not marked triggered), Normal/Single nothing.
+    // Without an edge, an Auto comparator event rearms if `untriggered` is false (its wait is
+    // still running). Otherwise Auto takes the newest `count` points. A force takes the record
+    // placed at `target` as an edge would be, without marking it triggered. Normal/Single wait.
+    // Auto can also rearm on an ambiguous recrossing inside a clear opposite-slope transition
+    // with Noise Reject off. Such a crossing is still accepted once Auto's wait has expired.
     // Qualified triggers (TriggerSettings::qualified) take the qualified point (TriggerQualifier) in
     // place of the edge, found in one pass for both windows; their event is a candidate's trigger
-    // point. Auto takes none after a comparator event either: nothing is returned (the capture rearms)
-    // unless `untriggered` (Auto's wait is over), and then the newest points as for its timeout.
+    // point and uses the same Auto rearm rule. Video can also rearm an unmatched timed search.
     static FrameView select(const FrameView &ring, const TriggerSettings &settings, uint32_t count, uint32_t target,
                             bool forced = false, bool comparatorEvent = false, bool untriggered = true);
     // Points the gate adds before arming and after the post-trigger part of a `count` record in a
