@@ -213,10 +213,12 @@ Captured on a ZT703S running OpenOSC. The Bode screens replay a recorded twin-T 
   brightness for CH1 and CH2 (**Channel → Trace brightness**, 10–100 %). Both dim towards the plot
   background on dark and light schemes. Trace brightness also applies to Peak Hold, Persistence, Glow,
   X-Y (CH1) and Density. Channel colors, labels and markers keep full contrast
-- **Analyze → Display → View → Square grid** fits 10 × 5 square divisions in Y-T, X-Y and Y-T+FFT.
+- **Analyze → Display → View → Square grid** fits 10 × 5 square divisions in every view.
   Y-T shows ten time divisions and a vertical span of five times the selected V/div. The default
-  is the 10 × 8 grid. The separate FFT view keeps its own grid.
-- FFT up to 2048 points with four window functions, dBFS or linear scale. Enable **FFT full rate**
+  is the 10 × 8 grid.
+- FFT up to 2048 points with four window functions, dBFS or linear scale. Under **Analyze → Display → FFT**,
+  select an available channel in **FFT source** to show its spectrum, or **Off** to return to Y-T.
+  Use **Analyze → Display → View** to select **Y-T+FFT** for an overlay. Enable **FFT full rate**
   under **Analyze → Display → FFT** to analyze 2048 consecutive samples at the record's own rate
   and show frequencies up to half that rate. The window follows the record's trigger or trigger
   position marker, falls back to its middle, and takes the newest samples in Roll. The record map
