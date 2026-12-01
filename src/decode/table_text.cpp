@@ -1,6 +1,7 @@
 #include "openosc/decode/table_text.hpp"
 #include "openosc/decode/protocols/can_fd_view.hpp"
 #include "openosc/decode/protocols/dmx.hpp"
+#include "openosc/decode/protocols/ir.hpp"
 #include <cmath>
 #include <cstdarg>
 #include <cstdio>
@@ -82,7 +83,11 @@ void describe(const ResultSet &set, unsigned index, char *id, unsigned idSize, c
     if (e.flags & DecodeEvent::Continued) w.add("+");
     switch (e.kind) {
     case UartBreak: case DmxBreak: w.add("BREAK"); return;
-    case UartFragment: case I2cFragment: case LinFragment: case CanFragment: case DmxFragment: w.add("fragment"); return;
+    case UartFragment: case I2cFragment: case LinFragment: case CanFragment: case DmxFragment: case IrFragment:
+        w.add("fragment");
+        return;
+    case IrNecRepeat: w.add("repeat"); return;
+    case IrNecFrame: if (IrDecoder::bits(e) >= 8) std::snprintf(id, idSize, "%02X", IrDecoder::address(e)); break; // The bytes as sent.
     case DmxPacket: std::snprintf(id, idSize, "%02X", DmxDecoder::startCode(e)); break; // The START code, then the slots.
     case I2cTransaction:
         std::snprintf(id, idSize, (e.aux & 2) ? "%03X%c" : "%02X%c", unsigned(e.field), (e.aux & 1) ? 'R' : 'W');
@@ -109,7 +114,8 @@ const char *kindName(uint8_t kind) {
     case SpiFrame: return "SPI frame"; case LinFrame: return "LIN frame"; case LinFragment: return "LIN fragment";
     case CanFrame: return "CAN frame"; case CanErrorFlag: return "CAN error flag"; case CanOverload: return "CAN overload";
     case CanFragment: return "CAN fragment"; case DmxPacket: return "DMX512 packet"; case DmxBreak: return "DMX512 break";
-    case DmxFragment: return "DMX512 fragment"; default: return "event";
+    case DmxFragment: return "DMX512 fragment"; case IrNecFrame: return "IR NEC frame";
+    case IrNecRepeat: return "IR NEC repeat"; case IrFragment: return "IR fragment"; default: return "event";
     }
 }
 double seconds(const ResultSet &set, int64_t points) { return double(points) / set.samplesPerSecond.value(); }
@@ -235,6 +241,12 @@ void protocolLine(const ResultSet &set, unsigned index, const Settings &s, unsig
             w.add("SC %02X slots %u-%u of %u", startCode, first, first + e.count - 1, DmxDecoder::slots(set, index));
             return;
         }
+        case 7:
+            if (e.kind == IrFragment) { w.add((e.flags & DecodeEvent::Cut) ? "before the first leader" : "bursts between frames"); return; }
+            if (e.kind == IrNecRepeat) { w.add("NEC repeat  IR CH%u", set.channel + 1u); return; }
+            if (IrDecoder::bits(e) < 24) { w.add("NEC %u of 32 bits  IR CH%u", IrDecoder::bits(e), set.channel + 1u); return; }
+            w.add("NEC addr %02X cmd %02X  IR CH%u", IrDecoder::address(e), IrDecoder::command(e), set.channel + 1u);
+            return;
         default: return;
         }
     }
@@ -254,6 +266,11 @@ void protocolLine(const ResultSet &set, unsigned index, const Settings &s, unsig
         w.add("BREAK %s%s MAB %s 250k 8N2", (e.flags & Note) ? ">=" : "", a, b);
         return;
     }
+    case 7:
+        if (e.kind != IrNecFrame || e.count < 2) return;
+        w.add("addr %s", (e.flags & Note) ? "16 bit" : "8 bit + inverse");
+        if (e.count == 4) w.add("  cmd %s", (e.flags & CheckFailed) ? "inverse BAD" : "+ inverse ok");
+        return;
     case 4:
         w.add("chk rx %02X calc %02X %s%s", unsigned(e.aux & 0xFF), unsigned(e.aux >> 8 & 0xFF),
               (e.aux >> 16 & 1) ? "enhanced" : "classic", (e.aux >> 17 & 1) ? " len table" : " len ?");
@@ -315,7 +332,7 @@ const char *TableText::code(const DecodeEvent &e) {
     if (e.flags & CheckFailed) return protocol == 5 ? "CRC" : protocol == 6 ? "LEN" : "CHK";
     if (e.flags & ParityError) return "PE";
     if (e.flags & Framing) return protocol == 1 || protocol == 4 || protocol == 6 ? "FE" : "FRM";
-    if (e.flags & SyncError) return protocol == 6 ? "TIM" : "SYN";
+    if (e.flags & SyncError) return protocol == 6 || protocol == 7 ? "TIM" : "SYN";
     if (e.flags & NoAck) return protocol == 5 ? "ACK" : "NAK";
     if (e.kind == UartBreak || e.kind == DmxBreak) return "BRK";
     if (e.flags & Truncated) return "EVT>";
@@ -349,11 +366,13 @@ void TableText::label(const ResultSet &set, unsigned index, char *out, unsigned 
         else std::snprintf(out, capacity, "%s %s ?B", id, fdMark(v));
     } else if (e.kind == LinFrame && hasId) std::snprintf(out, capacity, "ID%s", id);
     else if (e.kind == DmxPacket) std::snprintf(out, capacity, "SC%s %u", id, DmxDecoder::slots(set, index));
+    else if (e.kind == IrNecFrame && e.count >= 3) std::snprintf(out, capacity, "%s:%02X", id, element(set, e, 2)); // Address:command.
+    else if (e.kind == IrNecRepeat) std::snprintf(out, capacity, "RPT");
     else if (hasId) std::snprintf(out, capacity, "%s", id);
     else { // The first element, or the whole data word ("fragment" fits as "fragme~": shown as "..").
         if (char *space = std::strchr(data, ' ')) *space = 0;
         std::snprintf(out, capacity, "%s", e.kind == UartFragment || e.kind == I2cFragment || e.kind == LinFragment ||
-                                               e.kind == CanFragment || e.kind == DmxFragment ? ".." : data);
+                                               e.kind == CanFragment || e.kind == DmxFragment || e.kind == IrFragment ? ".." : data);
     }
 }
 void TableText::row(const ResultSet &set, unsigned index, const Unit &unit, bool selected, Line &out) {

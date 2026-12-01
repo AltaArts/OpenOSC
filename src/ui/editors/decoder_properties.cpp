@@ -69,6 +69,7 @@ const char *lineRole(Protocol p, bool first, const decoding::Settings &s) { // T
     switch (p) {
     case Protocol::Uart: case Protocol::Rs232: return "RX";
     case Protocol::Lin: return "LIN";
+    case Protocol::Ir: return "IR";
     case Protocol::I2c: return (s.i2c.sdaChannel == 0) == first ? "SDA" : "SCL";
     case Protocol::Spi: return (s.spi.clockChannel == 0) == first ? "SCLK" : tr(TextId::DecoderDataLine);
     case Protocol::Can: return "RXD";
@@ -94,6 +95,7 @@ void DecoderProperties::layout() {
         add(s.spi.manual ? R::ManualStart : R::PauseNs);
         break;
     case Protocol::Lin: for (R r : {R::Line, R::LinBaud, R::LinChecksum, R::LinId, R::LinLength}) add(r); break;
+    case Protocol::Ir: add(R::Line); break;
     case Protocol::Can: for (R r : {R::CanSource, R::CanBitrate, R::SamplePoint, R::DataBitrate, R::DataSamplePoint}) add(r); break;
     case Protocol::Rs485: case Protocol::Dmx512:
         add(R::Rs485Source);
@@ -185,7 +187,7 @@ TextId DecoderProperties::nameId(unsigned i) const {
 void DecoderProperties::name(unsigned i, char *output, size_t capacity) const {
     const auto &s = settings_;
     switch (row(i)) {
-    case R::Line: i18n::format<TextId::DecoderLine>(output, capacity, s.protocol == Protocol::Lin ? "LIN" : s.rs485Line() ? "RO" : "RX"); break;
+    case R::Line: i18n::format<TextId::DecoderLine>(output, capacity, s.protocol == Protocol::Lin ? "LIN" : s.protocol == Protocol::Ir ? "IR" : s.rs485Line() ? "RO" : "RX"); break;
     case R::LinLength: {
         char id[8];
         std::snprintf(id, sizeof id, "0x%02X", unsigned(linId_));

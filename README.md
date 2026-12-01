@@ -224,7 +224,7 @@ Captured on a ZT703S running OpenOSC. The Bode screens replay a recorded twin-T 
   the noise and of the window's spread around DC. It shows -- when the strongest content is below
   the resolution (under about two bins, three with Blackman), even beside a weaker resolved tone:
   choose a longer timebase.
-- Protocol decoders (**Analyze → Decoder**): UART (TTL), RS-232 and RS-485 with autobaud, DMX512, I²C, SPI, LIN, CAN and ISO CAN FD.
+- Protocol decoders (**Analyze → Decoder**): UART (TTL), RS-232 and RS-485 with autobaud, DMX512, I²C, SPI, LIN, CAN, ISO CAN FD and IR remote (NEC).
   Waveform with annotations, split or table view and event detail. **Decoder → Save CSV** exports the
   completed decode to `/openosc/DECODE`.
 
@@ -240,6 +240,13 @@ Captured on a ZT703S running OpenOSC. The Bode screens replay a recorded twin-T 
   framing settings; DMX512 checks BREAK and MAB against ANSI E1.11 and shows the START code and
   each slot. See [RS-485 and DMX512 decoding](docs/DECODER_RS485_DMX512.md) for safe probe
   connection and record requirements.
+
+  **IR remote** decodes the output pin of an infrared receiver module (idle high) on one channel,
+  NEC format for now: one row a key press with the address and the four bytes as sent, and a
+  `repeat` row for each repeat frame while the key is held. A command that is not followed by its
+  inverse shows CHK; an address that is not (a 16-bit address) is noted, not an error. A burst or
+  distance outside the decoder's windows shows TIM. A transmitter's LED drive (the 38 kHz carrier
+  itself) is not decoded. Use 10 kS/s or more.
 - Bode analyzer (**Analyze → Bode (FRA)**): gain and phase of a circuit against frequency with the
   built-in generator, cursors, −3 dB corner `fc` for low-pass and high-pass responses,
   cutoffs `f1` and `f2` with measured center `f0` for band-pass and notch responses,
