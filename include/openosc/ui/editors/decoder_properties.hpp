@@ -21,7 +21,7 @@ class DecoderProperties final : public PropertyList {
 public:
     enum class Row : uint8_t {
         Protocol, View, Update,
-        Line, UartBaud, DetectBaud, DataBits, Parity, StopBits, BitOrder, IdleLevel, // UART (Line: LIN too)
+        Line, UartBaud, DetectBaud, DataBits, Parity, StopBits, BitOrder, IdleLevel, // UART (Line: LIN and 1-Wire too)
         Sda,                                                                     // I2C
         Sclk, SpiMode, WordBits, SpiOrder, WordStart, PauseNs, ManualStart,      // SPI
         LinBaud, LinChecksum, LinId, LinLength,                                  // LIN

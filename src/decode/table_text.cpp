@@ -1,6 +1,7 @@
 #include "openosc/decode/table_text.hpp"
 #include "openosc/decode/protocols/can_fd_view.hpp"
 #include "openosc/decode/protocols/dmx.hpp"
+#include "openosc/decode/protocols/onewire.hpp"
 #include <cmath>
 #include <cstdarg>
 #include <cstdio>
@@ -82,7 +83,12 @@ void describe(const ResultSet &set, unsigned index, char *id, unsigned idSize, c
     if (e.flags & DecodeEvent::Continued) w.add("+");
     switch (e.kind) {
     case UartBreak: case DmxBreak: w.add("BREAK"); return;
-    case UartFragment: case I2cFragment: case LinFragment: case CanFragment: case DmxFragment: w.add("fragment"); return;
+    case UartFragment: case I2cFragment: case LinFragment: case CanFragment: case DmxFragment: case OneWireFragment:
+        w.add("fragment");
+        return;
+    case OneWireTransaction: // The ROM command, then the bytes after it.
+        if (OneWireDecoder::hasCommand(e)) std::snprintf(id, idSize, "%02X", OneWireDecoder::command(e));
+        break;
     case DmxPacket: std::snprintf(id, idSize, "%02X", DmxDecoder::startCode(e)); break; // The START code, then the slots.
     case I2cTransaction:
         std::snprintf(id, idSize, (e.aux & 2) ? "%03X%c" : "%02X%c", unsigned(e.field), (e.aux & 1) ? 'R' : 'W');
@@ -109,10 +115,17 @@ const char *kindName(uint8_t kind) {
     case SpiFrame: return "SPI frame"; case LinFrame: return "LIN frame"; case LinFragment: return "LIN fragment";
     case CanFrame: return "CAN frame"; case CanErrorFlag: return "CAN error flag"; case CanOverload: return "CAN overload";
     case CanFragment: return "CAN fragment"; case DmxPacket: return "DMX512 packet"; case DmxBreak: return "DMX512 break";
-    case DmxFragment: return "DMX512 fragment"; default: return "event";
+    case DmxFragment: return "DMX512 fragment"; case OneWireTransaction: return "1-Wire transaction";
+    case OneWireFragment: return "1-Wire fragment"; default: return "event";
     }
 }
 double seconds(const ResultSet &set, int64_t points) { return double(points) / set.samplesPerSecond.value(); }
+const char *romCommandName(unsigned command) { // The ROM commands of the DS18B20 datasheet.
+    switch (command) {
+    case 0x33: return "Read ROM"; case 0x55: return "Match ROM"; case 0xCC: return "Skip ROM";
+    case 0xF0: return "Search ROM"; case 0xEC: return "Alarm Search"; default: return "";
+    }
+}
 // Detail: the lines of an event's own protocol fields (two, CAN frames more), then its thresholds.
 unsigned protocolLines(const ResultSet &set, unsigned index) {
     const auto &e = set.event(index);
@@ -235,6 +248,11 @@ void protocolLine(const ResultSet &set, unsigned index, const Settings &s, unsig
             w.add("SC %02X slots %u-%u of %u", startCode, first, first + e.count - 1, DmxDecoder::slots(set, index));
             return;
         }
+        case 7:
+            if (e.kind == OneWireFragment) { w.add("before the first reset"); return; }
+            if (!OneWireDecoder::hasCommand(e)) { w.add("no ROM command  DQ CH%u", set.channel + 1u); return; }
+            w.add("ROM %02X %s  DQ CH%u", OneWireDecoder::command(e), romCommandName(OneWireDecoder::command(e)), set.channel + 1u);
+            return;
         default: return;
         }
     }
@@ -252,6 +270,15 @@ void protocolLine(const ResultSet &set, unsigned index, const Settings &s, unsig
             TableText::quantity(seconds(set, DmxDecoder::mabPoints(e)), "s", b, sizeof b);
         }
         w.add("BREAK %s%s MAB %s 250k 8N2", (e.flags & Note) ? ">=" : "", a, b);
+        return;
+    }
+    case 7: { // DS18B20 datasheet: reset >= 480 us, the presence pulse within 480 us after it.
+        if (e.kind == OneWireFragment) return;
+        char a[24] = "?";
+        if (set.samplesPerSecond.valid()) TableText::quantity(seconds(set, OneWireDecoder::resetPoints(e)), "s", a, sizeof a);
+        w.add("reset %s%s pres %s", (e.flags & Note) ? ">=" : "", a, OneWireDecoder::presence(e) ? "yes" : "no");
+        if (OneWireDecoder::romChecked(e)) w.add(" CRC %02X %s", OneWireDecoder::romCrc(e), (e.flags & CheckFailed) ? "bad" : "ok");
+        if (OneWireDecoder::spareBits(e)) w.add(" +%ub %02X", OneWireDecoder::spareBits(e), OneWireDecoder::spareValue(e));
         return;
     }
     case 4:
@@ -312,10 +339,10 @@ void TableText::header(const ResultSet *set, const Unit &unit, Line &out) {
 const char *TableText::code(const DecodeEvent &e) {
     const unsigned protocol = protocolOf(e.kind);
     if (e.flags & StuffError) return "STF";
-    if (e.flags & CheckFailed) return protocol == 5 ? "CRC" : protocol == 6 ? "LEN" : "CHK";
+    if (e.flags & CheckFailed) return protocol == 5 || protocol == 7 ? "CRC" : protocol == 6 ? "LEN" : "CHK";
     if (e.flags & ParityError) return "PE";
     if (e.flags & Framing) return protocol == 1 || protocol == 4 || protocol == 6 ? "FE" : "FRM";
-    if (e.flags & SyncError) return protocol == 6 ? "TIM" : "SYN";
+    if (e.flags & SyncError) return protocol == 6 || protocol == 7 ? "TIM" : "SYN";
     if (e.flags & NoAck) return protocol == 5 ? "ACK" : "NAK";
     if (e.kind == UartBreak || e.kind == DmxBreak) return "BRK";
     if (e.flags & Truncated) return "EVT>";
@@ -353,7 +380,7 @@ void TableText::label(const ResultSet &set, unsigned index, char *out, unsigned 
     else { // The first element, or the whole data word ("fragment" fits as "fragme~": shown as "..").
         if (char *space = std::strchr(data, ' ')) *space = 0;
         std::snprintf(out, capacity, "%s", e.kind == UartFragment || e.kind == I2cFragment || e.kind == LinFragment ||
-                                               e.kind == CanFragment || e.kind == DmxFragment ? ".." : data);
+                                               e.kind == CanFragment || e.kind == DmxFragment || e.kind == OneWireFragment ? ".." : data);
     }
 }
 void TableText::row(const ResultSet &set, unsigned index, const Unit &unit, bool selected, Line &out) {
