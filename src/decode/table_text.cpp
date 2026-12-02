@@ -87,7 +87,9 @@ void describe(const ResultSet &set, unsigned index, char *id, unsigned idSize, c
         w.add("fragment");
         return;
     case IrNecRepeat: w.add("repeat"); return;
-    case IrNecFrame: if (IrDecoder::bits(e) >= 8) std::snprintf(id, idSize, "%02X", IrDecoder::address(e)); break; // The bytes as sent.
+    case IrNecFrame:
+        if (IrDecoder::bits(e) >= 8) std::snprintf(id, idSize, "%0*X", int(IrDecoder::addressBits(e) / 4), IrDecoder::address(e));
+        break;
     case DmxPacket: std::snprintf(id, idSize, "%02X", DmxDecoder::startCode(e)); break; // The START code, then the slots.
     case I2cTransaction:
         std::snprintf(id, idSize, (e.aux & 2) ? "%03X%c" : "%02X%c", unsigned(e.field), (e.aux & 1) ? 'R' : 'W');
@@ -245,7 +247,8 @@ void protocolLine(const ResultSet &set, unsigned index, const Settings &s, unsig
             if (e.kind == IrFragment) { w.add((e.flags & DecodeEvent::Cut) ? "before the first leader" : "bursts between frames"); return; }
             if (e.kind == IrNecRepeat) { w.add("NEC repeat  IR CH%u", set.channel + 1u); return; }
             if (IrDecoder::bits(e) < 24) { w.add("NEC %u of 32 bits  IR CH%u", IrDecoder::bits(e), set.channel + 1u); return; }
-            w.add("NEC addr %02X cmd %02X  IR CH%u", IrDecoder::address(e), IrDecoder::command(e), set.channel + 1u);
+            w.add("NEC addr %0*X cmd %02X  IR CH%u", int(IrDecoder::addressBits(e) / 4), IrDecoder::address(e),
+                  IrDecoder::command(e), set.channel + 1u);
             return;
         default: return;
         }

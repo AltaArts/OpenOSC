@@ -140,13 +140,18 @@ void test_inverse_checks() {
     TEST_ASSERT_BITS_HIGH(Note, wide.flags);
     TEST_ASSERT_BITS_LOW(ErrorFlags, wide.flags);
     assertBytes(wide, {0x04, 0x10, 0x45, 0xBA});
+    TEST_ASSERT_EQUAL_UINT(16, IrDecoder::addressBits(wide));
+    TEST_ASSERT_EQUAL_HEX16(0x1004, IrDecoder::address(wide));
+    char label[16];
+    TableText::label(result, 0, label, sizeof label);
+    TEST_ASSERT_EQUAL_STRING("1004:45", label);
 }
 
-// The distance decides at 1.6875 ms; outside 0.84375..2.8125 ms it is a timing error, and over 2.8125 ms
-// it is no bit at all.
+// The distance decides at 1.6875 ms. The individual nominal distances have a tolerance of 25%.
 void test_bit_distance() {
     const struct { uint32_t distance; int one; bool timing; } cases[] = {
-        {1125, 0, false}, {1680, 0, false}, {1700, 1, false}, {2250, 1, false}, {2800, 1, false},
+        {1125, 0, false}, {1406, 0, false}, {1430, 0, true}, {1680, 0, true}, {1700, 1, false},
+        {2250, 1, false}, {2800, 1, false},
         {850, 0, false}, {800, 0, true}};
     for (const auto &c : cases) {
         Line line;

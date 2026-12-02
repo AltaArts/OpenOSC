@@ -18,7 +18,8 @@ namespace openosc::decoding::protocols {
 // over 2.8125 ms (2.25 ms + 25 %) is no bit: it ends a frame. The frame periods the two documents give
 // (108 and 110 ms) are not checked.
 // Events, each from its leader's first point to the end of its last burst:
-//   IrNecFrame   field bits 0-7 the address, 8-15 the command (once received), aux bits 0-5 the bits
+//   IrNecFrame   field bits 0-7 the address low byte, 8-15 the command, 16-23 the extended address
+//                high byte (when received), aux bits 0-5 the bits
 //                received (32 for a whole frame), bits 24-31 the segment group; payload the whole bytes
 //                received, as sent (address, ~address, command, ~command).
 //   IrNecRepeat  the repeat frame (leader, 2.25 ms, a burst): no payload.
@@ -37,7 +38,8 @@ public:
     void feed(const Transition *transitions, unsigned count, ResultSet &result) override;
     void finish(uint32_t samples, ResultSet &result) override;
     uint32_t dropped() const { return writer_.dropped(); }
-    static unsigned address(const DecodeEvent &e) { return e.field & 0xFFu; }
+    static unsigned addressBits(const DecodeEvent &e) { return e.flags & Note ? 16u : 8u; }
+    static unsigned address(const DecodeEvent &e) { return (e.field & 0xFFu) | (e.field >> 8 & 0xFF00u); }
     static unsigned command(const DecodeEvent &e) { return e.field >> 8 & 0xFFu; }
     static unsigned bits(const DecodeEvent &e) { return e.aux & 63u; }
 private:
@@ -52,7 +54,8 @@ private:
     EventWriter writer_;
     // Points of each limit (pointsOfNs).
     uint32_t leaderMin_ = 0, leaderLow_ = 0, leaderHigh_ = 0, spaceDecide_ = 0, dataLow_ = 0, dataHigh_ = 0, repeatLow_ = 0,
-             repeatHigh_ = 0, burstLow_ = 0, burstHigh_ = 0, bitDecide_ = 0, bitLow_ = 0, bitHigh_ = 0;
+             repeatHigh_ = 0, burstLow_ = 0, burstHigh_ = 0, bitDecide_ = 0, zeroLow_ = 0, zeroHigh_ = 0,
+             oneLow_ = 0, oneHigh_ = 0;
     uint32_t burstStart_ = 0, leaderStart_ = 0, leaderEnd_ = 0, lastBurst_ = 0, lastRise_ = 0, fragmentFirst_ = 0,
              fragmentLast_ = 0, shift_ = 0;
     uint16_t flags_ = 0;

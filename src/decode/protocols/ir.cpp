@@ -20,7 +20,8 @@ bool IrDecoder::configure(const Rational &fs) {
     repeatLow_ = at(RepeatSpaceUs * 3 / 4); repeatHigh_ = at(RepeatSpaceUs * 5 / 4);
     burstLow_ = at(BurstMinUs); burstHigh_ = at(BurstMaxUs);
     bitDecide_ = pointsOfNs(fs, (ZeroUs + OneUs) * Us / 2);
-    bitLow_ = pointsOfNs(fs, ZeroUs * Us * 3 / 4); bitHigh_ = pointsOfNs(fs, OneUs * Us * 5 / 4);
+    zeroLow_ = pointsOfNs(fs, ZeroUs * Us * 3 / 4); zeroHigh_ = pointsOfNs(fs, ZeroUs * Us * 5 / 4);
+    oneLow_ = pointsOfNs(fs, OneUs * Us * 3 / 4); oneHigh_ = pointsOfNs(fs, OneUs * Us * 5 / 4);
     return true;
 }
 void IrDecoder::start(ResultSet &result, int initialLevel) {
@@ -70,13 +71,15 @@ void IrDecoder::fall(uint32_t index, ResultSet &result) {
     }
     case State::Bits: {
         const uint32_t distance = index - lastBurst_;
-        if (distance > bitHigh_ + 1) { // No bit: the frame ended at its last burst, short of its 32 bits.
+        if (distance > oneHigh_ + 1) { // No bit: the frame ended at its last burst, short of its 32 bits.
             close(lastRise_, Framing, result);
             state_ = State::Idle;
             return;
         }
-        if (!within(distance, bitLow_, bitHigh_)) writer_.edit(result).flags |= SyncError;
-        if (distance >= bitDecide_) shift_ |= 1u << bits_;
+        const bool one = distance >= bitDecide_;
+        if (!(one ? within(distance, oneLow_, oneHigh_) : within(distance, zeroLow_, zeroHigh_)))
+            writer_.edit(result).flags |= SyncError;
+        if (one) shift_ |= 1u << bits_;
         ++bits_;
         lastBurst_ = index;
         if (bits_ % 8 == 0) writer_.push(result, uint8_t(shift_ >> (bits_ - 8)), index, index);
@@ -125,7 +128,10 @@ void IrDecoder::close(uint32_t last, uint16_t flags, ResultSet &result) {
         e.aux |= bits_;
         if (bits_ >= 8) e.field |= a;
         if (bits_ >= 24) e.field |= uint32_t(c) << 8;
-        if (bits_ >= 16 && uint8_t(~a) != na) flags |= Note; // A 16-bit address.
+        if (bits_ >= 16 && uint8_t(~a) != na) {
+            e.field |= uint32_t(na) << 16;
+            flags |= Note; // A 16-bit address.
+        }
         if (bits_ == Bits && uint8_t(~c) != nc) flags |= CheckFailed;
     }
     writer_.end(result, last, flags);
@@ -158,7 +164,7 @@ void IrDecoder::finish(uint32_t samples, ResultSet &result) {
         writer_.end(result, samples);
     };
     if (open_) { // Idle since a burst that is no bit: the frame ended there, short; else the record cuts it.
-        const bool ended = state_ == State::Bits && !inBurst && samples - lastBurst_ > bitHigh_ + 1;
+        const bool ended = state_ == State::Bits && !inBurst && samples - lastBurst_ > oneHigh_ + 1;
         close(ended ? lastRise_ : samples, ended ? uint16_t(Framing) : uint16_t(DecodeEvent::Cut), result);
     } else if (state_ == State::Space) {
         leaderOnly(leaderStart_, flags_);

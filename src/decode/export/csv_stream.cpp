@@ -394,13 +394,14 @@ bool DecodeCsvStream::simple(unsigned column, const DecodeEvent &e) {
         else if (linPid(e)) hex(e.field & 0x3Fu, 2);
         else if (known) hex(v.id, v.extended ? 8 : 3);
         else if (dmx) hex(DmxDecoder::startCode(e), 2); // The START code.
-        else if (e.kind == IrNecFrame && IrDecoder::bits(e) >= 8) hex(IrDecoder::address(e), 2);
+        else if (e.kind == IrNecFrame && IrDecoder::bits(e) >= 8) hex(IrDecoder::address(e), IrDecoder::addressBits(e) / 4);
         break;
     case IdBits:
         if (i2c) integer(e.aux & I2cTenBit ? 10 : 7);
         else if (linPid(e)) integer(6);
         else if (known) integer(v.extended ? 29 : 11);
-        else if (dmx || (e.kind == IrNecFrame && IrDecoder::bits(e) >= 8)) integer(8);
+        else if (dmx) integer(8);
+        else if (e.kind == IrNecFrame && IrDecoder::bits(e) >= 8) integer(IrDecoder::addressBits(e));
         break;
     case LinPid: if (linPid(e)) hex(e.field & 0xFFu, 2); break;
     case ReadWrite: if (i2c) put(e.aux & I2cRead ? 'R' : 'W'); break;
