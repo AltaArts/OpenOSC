@@ -60,6 +60,7 @@ void keys(JsonObjectConst object, ScopeKeys &output) {
     option(object, "f4_hold", shortcut, shortcuts);
     if (ScopeKeys::available(shortcut)) output.shortcut = shortcut;
     boolean(object, "keep_zoom", output.keepZoom);
+    boolean(object, "invert_scale", output.invertScale);
 }
 static_assert(sizeof displays / sizeof *displays == MeterPreferences::Displays && sizeof faces / sizeof *faces == MeterPreferences::Faces &&
               sizeof palettes / sizeof *palettes == MeterPreferences::Palettes && sizeof presets / sizeof *presets == MeterPreferences::Presets);
@@ -518,6 +519,7 @@ void InstrumentJson::encode(JsonObject scope, JsonObject meter, const Preference
     keys["auto"] = autoKeys[unsigned(s.keys.automatic)]; keys["f2_hold"] = resetHolds[unsigned(s.keys.reset)];
     keys["f4_hold"] = shortcuts[unsigned(s.keys.destination())];
     if (s.keys.keepZoom) keys["keep_zoom"] = true;
+    if (s.keys.invertScale) keys["invert_scale"] = true;
     encodeBode(scope, values.bode);
     meter["display"] = displays[values.meter.display]; meter["statistics"] = bool(values.meter.statistics); meter["bar_graph"] = bool(values.meter.bar);
     meter["large_reading"] = values.meter.largeReading;
