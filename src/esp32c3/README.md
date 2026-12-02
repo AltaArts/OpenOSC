@@ -33,7 +33,9 @@ The ESP-IDF 5.5 build uses 4 MiB of available flash. The development output dire
 `build/esp32c3/`. Running `python3 scripts/build_firmware.py` without `--esp32-only` also
 stages the release assets in `build/releases/vX.Y.Z/assets/`.
 
-| Release asset | Development image | Use |
+Extract the desired `.bin` from `OpenOSC-ESP32-C3-vX.Y.Z.zip` in the release assets.
+
+| File in the release ZIP | Development image | Use |
 | --- | --- | --- |
 | `esp32c3-addon-vX.Y.Z.bin` | `OpenOSC-Companion-ESP32-C3-USB.bin` | Initial USB installation or migration to the Recovery partition layout |
 | `esp32c3-addon-app-vX.Y.Z.bin` | `OpenOSC-Companion-ESP32-C3.bin` | **Update module app** in the web admin page |

@@ -115,6 +115,14 @@ void walk(ui::SettingsMenu &settings, const Preferences &prefs, const ui::MenuPa
 void setUp() {}
 void tearDown() { i18n::select(i18n::English); }
 
+void test_short_settings_path_uses_ascii_ellipsis() {
+    ui::SettingsMenu settings;
+    settings.open(ui::SettingsPage::ScopeKeys, ui::SettingsAction::AutoKey);
+    char path[96];
+    TEST_ASSERT_EQUAL_UINT(1, settings.path(path, sizeof path, 1));
+    TEST_ASSERT_EQUAL_INT(0, std::strncmp(path, "... / ", 6));
+}
+
 void test_every_settings_page_in_every_language() {
     ui::MenuPalette palette;
     palette.surface = 0x0f172a; palette.frame = 0x334155; palette.text = 0xe2e8f0; palette.secondary = 0x94a3b8;
@@ -315,6 +323,7 @@ int main() {
     lv_obj_set_style_border_color(menu, lv_color_hex(0x334155), 0);
     lv_obj_set_scrollable(menu, false);
     UNITY_BEGIN();
+    RUN_TEST(test_short_settings_path_uses_ascii_ellipsis);
     RUN_TEST(test_every_settings_page_in_every_language);
     RUN_TEST(test_dmm_function_memory_setting_round_trip);
     RUN_TEST(test_scope_keep_zoom_setting_round_trip);
