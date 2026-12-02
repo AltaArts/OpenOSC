@@ -126,7 +126,7 @@ ui::MeterProperties ApplicationController::meterProperties() const {
     return ui::MeterProperties(meter.displayed(),prefs_.meter.display,prefs_.meter.statistics,
         meter.relative().active() || meter.latest().peerRelative,
         data_.meterLogger().active(),data_.meterSerial().enabled(),data_.generator().enabled(),
-        prefs_.meter.readingFace(), prefs_.meter.shownPalette(), &themes_.theme(), prefs_.meter.hold.mode)
+        prefs_.meter.readingFace(), prefs_.meter.shownPalette(), &activeTheme(), prefs_.meter.hold.mode)
         .barGraph(prefs_.meter.bar).barUnit(prefs_.meter.barUnit).temperature(prefs_.meter.temperature).mcuJunction(meter.mcuJunction())
         .session(data_.meterSession().recording());
 }
@@ -138,7 +138,7 @@ void ApplicationController::refreshMeterPanel() {
 }
 // The theme in force and the DMM cards' colour, as MeterScreen styles with: Default/Base show the real base.
 ui::MeterAppearanceProperties ApplicationController::meterAppearance() const {
-    const auto &theme = themes_.theme();
+    const auto &theme = activeTheme();
     const uint32_t cards = theme.elements[unsigned(MeasurementMode::Multimeter)][unsigned(ElementId::Parameters)].color;
     return ui::MeterAppearanceProperties(prefs_.meter.palette, prefs_.meter.face, prefs_.meter.appearance,
                                          appearanceEditor_.element(), &theme, cards, prefs_.meter.hybrid());

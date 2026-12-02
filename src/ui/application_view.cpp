@@ -16,6 +16,7 @@ constexpr int ToastX = 8, ToastWidth = 304, ToastHeight = 40, ToastPadding = 4, 
 constexpr int ToastTallest = ToastBottom - ui::StatusBarLayout::Height;
 }
 void ApplicationView::build(const Theme &theme) {
+    const auto shell = host_.shell(); // A rebuild: the screen in front, restored below.
     host_.clear(); battery_.clear();
     if (menu_) lv_obj_delete(menu_);
     previewMenuIndex_ = -1;
@@ -95,6 +96,12 @@ void ApplicationView::build(const Theme &theme) {
     battery_.create(screen);
     host_.statusX(Layout::StatusX);
     statusRight_ = -1;
+    // Rebuilt under a menu (a theme, a language): the shell in the new theme with the state pill as
+    // it was, as measurement() leaves it; the screen itself activates when the menu closes.
+    if (!shell.active) return;
+    host_.restore(shell);
+    paintShell();
+    refreshIndicators();
 }
 void ApplicationView::capture(const scope::FrameView &frame, bool held, unsigned channel, DataStatus health) {
     scope_.update(frame, held, channel, health);

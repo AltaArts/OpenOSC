@@ -48,6 +48,9 @@ void ApplicationView::menuFrame(ui::TextRef title, bool instrument, bool retaine
     menuPalette_ = ui::MenuPalette::of(shown(), accent, menuContrast_);
     lv_obj_set_pos(menu_, 8, MenuTop);
     lv_obj_set_size(menu_, 304, MenuHeight);
+    // A new menu (a rebuilt view) or one the image list resized: its frame before the rows read it
+    // (PropertyRows' More line, ChoicePopup's room).
+    if (lv_obj_get_height(menu_) != MenuHeight || lv_obj_get_width(menu_) != 304) lv_obj_update_layout(menu_);
     lv_obj_set_style_bg_color(menu_, lv_color_hex(menuPalette_.surface), 0);
     lv_obj_set_style_border_color(menu_, lv_color_hex(menuPalette_.frame), 0);
     lv_obj_set_style_text_color(menu_, lv_color_hex(menuPalette_.text), 0);

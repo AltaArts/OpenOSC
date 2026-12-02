@@ -302,14 +302,14 @@ int16_t ApplicationController::remoteColors(const char *name, const MenuRequest 
     const Token *token = MenuRows::find(name, ColorTokens);
     if (!token) return -224;
     if (write(request)) cancelPanelEdit(Panel::ScopeColors, colorsEditor_);
-    ui::ScopeAppearanceProperties editor(themes_.theme(), prefs_.scope.appearance, colorsEditor_.element());
+    ui::ScopeAppearanceProperties editor(activeTheme(), prefs_.scope.appearance, colorsEditor_.element());
     const auto row = ColorRow(token->row);
     Outcome outcome;
     const int16_t code = MenuRows::serve(editor, editor.index(row), request, outcome);
     if (outcome == Outcome::None) return code;
     if (outcome == Outcome::Action) editor.reset(row);
     applyScopeColors(editor.appearance(), now);
-    colorsEditor_ = ui::ScopeAppearanceProperties(themes_.theme(), prefs_.scope.appearance, editor.element());
+    colorsEditor_ = ui::ScopeAppearanceProperties(activeTheme(), prefs_.scope.appearance, editor.element());
     if (panel_ == Panel::ScopeColors) view_.properties(colorsEditor_, navigator_);
     return code;
 }

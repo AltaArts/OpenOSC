@@ -10,7 +10,26 @@ void ApplicationController::applyLooks() {
     view_.meterArrangement(prefs_.meter.digitalArrangement, prefs_.meter.analogArrangement);
     view_.scopeAppearance(prefs_.scope.appearance);
 }
-void ApplicationController::buildView() { view_.build(themes_.theme()); applyLooks(); counterStale_ = true; }
+const Theme &ApplicationController::activeTheme() const {
+    return prefs_.useBuiltinTheme() ? Theme::builtin() : themes_.theme();
+}
+void ApplicationController::buildView(const plot::Options *plot) {
+    view_.build(activeTheme());
+    const auto &savedPlot = prefs_.theme == Preferences::ThemeMode::BuiltinDefaults ? Theme::builtin().plot : themes_.theme().plot;
+    view_.waveform().configure(plot ? *plot : savedPlot);
+    applyLooks();
+    dataRefresh_ = counterStale_ = true;
+}
+void ApplicationController::rebuildView() {
+    const auto plot = view_.waveform().options();
+    buildView(&plot);
+}
+void ApplicationController::useBuiltinTheme(uint32_t now) {
+    if (prefs_.useBuiltinTheme()) return;
+    prefs_.theme = Preferences::ThemeMode::Builtin;
+    changed(now);
+    rebuildView();
+}
 // One LAYOUT list's keys: a committed position is saved and restyles the screen (applyLooks); the
 // other rows already show the shifted order. True on Back (the caller opens the parent panel).
 template<class Block> bool ApplicationController::layoutKeys(uint32_t keys, ui::ArrangementProperties<Block> &editor,

@@ -409,7 +409,10 @@ private:
     template<class Block> bool layoutKeys(uint32_t keys, ui::ArrangementProperties<Block> &editor, BlockOrder<Block> &field, uint32_t now);
     void openMeterLayout();
     void applyLooks();  // The saved block orders and Scope colours to the view.
-    void buildView();   // The view rebuilt over the theme in force, with applyLooks.
+    const Theme &activeTheme() const;
+    void buildView(const plot::Options *plot = nullptr);
+    void rebuildView(); // Changes of look or language keep the live plot settings.
+    void useBuiltinTheme(uint32_t now);
     void refreshMeterPanel();
     void analyzeKeys(uint32_t keys, uint32_t now);
     // The protocol decoder (docs/SCOPE_PROTOCOL_DECODERS_PLAN.md; decoder_keys.cpp). Its job and

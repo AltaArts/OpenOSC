@@ -60,7 +60,7 @@ void ApplicationController::analyzeKeys(uint32_t keys, uint32_t now) {
         scopeLayout_ = ui::ArrangementProperties<ScopeBlock>(TextId::ScopeLayoutTitle, prefs_.scope.arrangement);
         openPanel(Panel::ScopeLayout, scopeLayout_); return;
     case Actions::Colors:
-        colorsEditor_ = ui::ScopeAppearanceProperties(themes_.theme(), prefs_.scope.appearance, colorsEditor_.element());
+        colorsEditor_ = ui::ScopeAppearanceProperties(activeTheme(), prefs_.scope.appearance, colorsEditor_.element());
         openPanel(Panel::ScopeColors, colorsEditor_); return;
     case Actions::Acquisition:
         acquisitionEditor_.begin(data_.scopeRequest(), view_.waveform().options(), selectedChannel_);

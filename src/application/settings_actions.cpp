@@ -130,7 +130,7 @@ void ApplicationController::applySettings(const Preferences &chosen, uint32_t no
     if (chosen.language != prefs_.language) {
         if (selectLanguage(chosen.language)) {
             prefs_.language = chosen.language;
-            buildView();
+            rebuildView();
         } else view_.notify(Tooltip::Critical, tr(TextId::MsgLanguageFontsMissing), now); // Kept: the fonts are missing.
     }
     prefs_.clockIndicator = chosen.clockIndicator; // Shown or hidden on the next display pass.
