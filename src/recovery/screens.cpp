@@ -11,7 +11,7 @@ void RecoveryScreens::frame(const char* title, const char* footer) {
     screen_.rectangle(8, 24, 304, 1, Display::Selected);
     screen_.text(8, 226, footer, Display::Cyan);
 }
-void RecoveryScreens::menu(unsigned selected, uint32_t jedec, uint32_t bytes, const char* status) {
+void RecoveryScreens::menu(unsigned selected, uint32_t jedec, uint32_t bytes, const char* status, bool updateFolderError) {
     frame("OPENOSC RECOVERY", "UP/DOWN  MENU=OK  F4=BACK");
     for (unsigned i = 0; i < RecoveryItemCount; ++i) {
         if (i == selected) screen_.rectangle(8, 32 + i * 18, 304, 16, Display::Selected);
@@ -20,9 +20,12 @@ void RecoveryScreens::menu(unsigned selected, uint32_t jedec, uint32_t bytes, co
     screen_.text(8, 164, "NOR:"); screen_.number(38, 164, jedec, 6, 16);
     screen_.number(92, 164, bytes / (1024 * 1024)); screen_.text(110, 164, "MIB");
     screen_.text(8, 184, status);
-    char images[48];
-    std::snprintf(images, sizeof images, "IMAGES: %s/*.OSC, *.BIN", storage::Layout::Update);
-    screen_.text(8, 204, images);
+    if (updateFolderError) screen_.text(8, 204, "UPDATE FOLDER ERROR. RUN CHECK / REPAIR FAT.", Display::Red);
+    else {
+        char images[48];
+        std::snprintf(images, sizeof images, "IMAGES: %s/*.OSC, *.BIN", storage::Layout::Update);
+        screen_.text(8, 204, images);
+    }
     screen_.present();
 }
 void RecoveryScreens::files(const ImageCatalog& catalog, unsigned selected) {

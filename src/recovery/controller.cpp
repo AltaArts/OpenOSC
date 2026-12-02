@@ -8,9 +8,19 @@
 #include "openosc/platform/input.hpp"
 
 namespace openosc {
-[[noreturn]] void RecoveryController::run() {
-    if (repairFailed_) { message("FAT REPAIR FAILED", fatCheck_.error()); installName_[0] = 0; }
-    else if (!installName_[0]) showMain();
+[[noreturn]] void RecoveryController::run(bool faulted) {
+    views_.menu(selected_, 0, 0, "INITIALIZING STORAGE...");
+    Watchdog::heartbeat();
+    storageReady_ = nor_.initialize() && disk_.initialize();
+    Watchdog::progress();
+    if (!installName_[0]) {
+        if (storageReady_) {
+            updateFolderError_ = true;
+            // Keep startup usable even if the optional scan times out or Recovery previously faulted.
+            if (!faulted && fatCheck_.inspectForStartup()) prepareUpdateFolder();
+        }
+        showMain();
+    }
     boot_diagnostics.stage = 4;
     while (true) {
         Watchdog::heartbeat(); // The one proof that Recovery's loop goes on (docs/WATCHDOG.md).
@@ -51,11 +61,26 @@ void RecoveryController::showMain() {
     }
     state_ = State::Main;
     views_.menu(selected_, nor_.geometry().jedecId, nor_.geometry().capacity,
-                status ? status : "STORAGE NOT AVAILABLE");
+                status ? status : "STORAGE NOT AVAILABLE", updateFolderError_);
+}
+void RecoveryController::prepareUpdateFolder() {
+    const auto& report = fatCheck_.report();
+    if (report.needsExplicitRepair()) { updateFolderError_ = true; return; }
+    const auto volume = RecoveryVolume::open(fs_, storageReady_, storage::Layout::Update, report);
+    updateFolderError_ = volume.status != RecoveryVolume::Status::Ready;
 }
 bool RecoveryController::openVolume(const char* branch) {
+    if (storageReady_) {
+        Watchdog::expect(LongOperationMs);
+        // The host has released the disk. Check the current FAT before permitting a local write.
+        if (!fatCheck_.reconcile()) { message("FAT REPAIR FAILED", fatCheck_.error()); return false; }
+        if (fatCheck_.error()) { message("FAT CHECK FAILED", fatCheck_.error()); return false; }
+    }
     const auto volume = RecoveryVolume::open(fs_, storageReady_, branch, fatCheck_.report());
-    if (volume.status == RecoveryVolume::Status::Ready) return true;
+    if (volume.status == RecoveryVolume::Status::Ready) {
+        if (branch == storage::Layout::Update) updateFolderError_ = false;
+        return true;
+    }
     RecoveryVolume::detail(volume, branch, nor_.error(), detail_, sizeof detail_);
     message(RecoveryVolume::title(volume.status), detail_);
     return false;
@@ -83,11 +108,6 @@ void RecoveryController::begin(Action action) {
     }
     if (!releaseHost()) return;
     if (action == Action::CheckFat) { checkFat(); return; } // The explicit check reports everything.
-    // The host session just ended: its dirty flag and the factory label, before FatFs mounts.
-    if (storageReady_ && action != Action::Format && !fatCheck_.reconcile()) {
-        message("FAT REPAIR FAILED", fatCheck_.error());
-        return;
-    }
     // Only the branch the action uses must exist: a full volume missing another one still installs.
     if ((action == Action::Update || action == Action::Backup)
         && !openVolume(action == Action::Update ? storage::Layout::Update : storage::Layout::Backup)) return;

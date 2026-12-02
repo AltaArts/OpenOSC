@@ -17,11 +17,10 @@ public:
     // whole NOR); their progress reports keep the watchdog fed only within it (WatchdogPolicy).
     static constexpr uint32_t LongOperationMs = 300000;
     RecoveryController(Display& screen, NorFlash& nor, Filesystem& fs,
-                       UsbMassStorage& usb, UpdateOperation& update, FatCheckOperation& fatCheck, BlockDevice& disk, bool storageReady)
+                       UsbMassStorage& usb, UpdateOperation& update, FatCheckOperation& fatCheck, BlockDevice& disk)
         : screen_(screen), views_(screen), nor_(nor), fs_(fs), usb_(usb),
-          update_(update), fatCheck_(fatCheck), disk_(disk), formatter_(disk,fs),backup_(screen, fs), storageReady_(storageReady) {}
-    [[noreturn]] void run();
-    void reportFatRepairFailure() { repairFailed_ = true; } // Shown instead of the main menu once.
+          update_(update), fatCheck_(fatCheck), disk_(disk), formatter_(disk,fs), backup_(screen, fs) {}
+    [[noreturn]] void run(bool faulted);
     // The application asked to install /openosc/UPDATE/<name> and start it: run() does that, with no key
     // pressed, instead of showing the menu; a failure stays on the message screen.
     void installOnStart(const char *name) { std::snprintf(installName_, sizeof installName_, "%s", name); }
@@ -41,6 +40,7 @@ private:
     void serviceFormat();
     void drawConfirm();
     void showMain();
+    void prepareUpdateFolder(); // The FAT report must describe the current, locally owned volume.
     void installRequested();
     void message(const char* title, const char* detail);
     bool releaseHost();
@@ -56,8 +56,8 @@ private:
     fat::Formatter formatter_;
     FactoryBackup backup_;
     ImageCatalog catalog_;
-    const bool storageReady_;
-    bool repairFailed_ = false;
+    bool storageReady_ = false;
+    bool updateFolderError_ = false;
     State state_ = State::Main;
     Action action_ = Action::Update;
     unsigned selected_ = 0, file_ = 0, channel_ = 0;

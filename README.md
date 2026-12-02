@@ -283,9 +283,10 @@ Writing a backup back requires an SWD programmer.
 1. Start Recovery. It opens automatically when no valid firmware is installed.
    Later, you can open it by holding **F2** while the device starts.
 2. Connect the device to a computer. Recovery shows the device's storage as a USB drive.
-3. Copy the firmware `.OSC` file for your model into `/openosc/UPDATE/`. Release assets include the
-   version in the name, for example `OpenOSC-Firmware-ZT703S-vX.Y.Z.OSC`.
-4. Finish copying. Optionally, eject the drive on the computer.
+3. Copy the firmware `.OSC` file for your model into `/openosc/UPDATE/`, created by Recovery.
+   If Recovery reports an update folder error, select **CHECK / REPAIR FAT** before copying the file.
+   Release assets include the version in the name, for example `OpenOSC-Firmware-ZT703S-vX.Y.Z.OSC`.
+4. Finish copying and safely eject the drive on the computer.
 5. On the device, select **UPDATE FIRMWARE**, choose the file and confirm it with **F3**.
 6. When the update completes, Recovery offers to start the application with **CONFIRM** selected:
    press **MENU** or **F3**.

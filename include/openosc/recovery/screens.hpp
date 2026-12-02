@@ -8,7 +8,7 @@ namespace openosc {
 class RecoveryScreens {
 public:
     explicit RecoveryScreens(Display& screen) : screen_(screen) {}
-    void menu(unsigned selected, uint32_t jedec, uint32_t bytes, const char* status);
+    void menu(unsigned selected, uint32_t jedec, uint32_t bytes, const char* status, bool updateFolderError = false);
     void files(const ImageCatalog& catalog, unsigned selected);
     void calibration(unsigned channel, bool hex);
     // `fonts`: the package also brings a font pack (package format 2).

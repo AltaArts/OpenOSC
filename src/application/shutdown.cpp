@@ -101,6 +101,9 @@ class ApplicationController::RefusedRestartSteps final : public RefusedRestart::
 public:
     explicit RefusedRestartSteps(ApplicationController &a) : a_(a) {}
     bool mount() override {
+        // An unmounted NOR may have accepted the exit command despite an I/O error. Probe its mode
+        // again before mountPrepared reads or writes sectors beyond the three-byte address range.
+        if (!a_.fs_.mounted() && !a_.nor_.initialize()) return false;
         const bool mounted = a_.fs_.mountPrepared();
         if (mounted && fonts::ExternalFonts::needs(i18n::language())) fonts::ExternalFonts::activate(a_.fs_);
         return mounted;
