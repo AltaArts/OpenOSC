@@ -238,6 +238,8 @@ DataStatus DataAccess::beginInterleaveOffset(uint32_t now) {
         return DataStatus::InvalidArgument;
     interleaveMeasure_.begin(now, TimerClock::apb1(), sequence_ + 1);
     interleaveGeneration_ = scopeCalibration_.generation();
+    lastCalibration_ = LastCalibration::Interleave;
+    ++calibrationRuns_;
     if (configureScopeCore(request_, true)) return DataStatus::Ok;
     interleaveMeasure_.end(calibration::InterleaveOffsetMeasurement::Result::Interrupted);
     configureScopeCore(request_, true);

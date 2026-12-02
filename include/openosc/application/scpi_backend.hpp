@@ -84,6 +84,11 @@ public:
     size_t screenRead(uint32_t ticket, uint32_t offset, uint8_t *out, size_t size) override;
     bool factoryCalibration(FactoryCalibration &) const override;
     bool factoryRecordFormat(FactoryRecordReading &) const override;
+    int calibrate(Calibration kind, unsigned channel, unsigned range, double referenceVolts) override;
+    bool calibrationProceed() override;
+    bool calibrationSave() override;
+    void calibrationAbort() override;
+    bool calibrationStatus(CalibrationStatus &) override;
     bool recovery() override;
     int recoveryInstall(const char *name) override;
     bool recoveryInstalls() const override;

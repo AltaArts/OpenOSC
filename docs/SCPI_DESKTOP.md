@@ -3,6 +3,29 @@
 These commands work over USBTMC and the virtual COM port. The existing
 `WAV:PRE?` and `WAV:DATA?` commands retain their per-channel interface.
 
+## Scope calibration
+
+These commands run the procedures from Settings > Device > Scope calibration. The client asks the
+user to prepare the inputs before starting. The instrument shows the regular calibration progress and
+outcome. Use `SYST:CAL:ABOR` to cancel from the client. The gain progress panel also has a Cancel row.
+See [Calibration](https://github.com/bve/OpenOSC/wiki/Calibration).
+
+Start from the oscilloscope measurement screen. A start returns `-221` if a menu or panel is open, a
+`SYST:KEY` press is in progress, or the instrument is calibrating, running Auto Setup or a Bode sweep,
+in USB Remote, shutting down, or entering Recovery. Scope settings are refused during zero or gain
+calibration. `*OPC?` waits for zero and interleave calibration. When gain calibration reaches `WAIT`,
+`REVIEW`, or `RETRY`, `*OPC?` can complete while the instrument waits for the client.
+
+| Command | Result |
+| --- | --- |
+| `SYST:CAL:ZERO HARD\|SOFT` | Hardware zero (both inputs grounded) or software zero (both disconnected). About 15 to 60 s. |
+| `SYST:CAL:GAIN <ch>,<V/div>,<V>` | Gain of one range: channel 1 or 2, the V/div at the input (20 mV to 10 V, the probe not included) and the reference at the probe tip (up to 400 V; units such as `mV` accepted). `-221` without a factory calibration. The span must be 40 to 110 codes (`-222`). It measures the grounded tip first, then waits (`WAIT`). |
+| `SYST:CAL:GAIN:PROC` | `WAIT`: the reference is on the tip, measure it (then `REVIEW` with the proposed gain). `RETRY`: the ground reading was refused, measure the ground again. `-221` in any other step. |
+| `SYST:CAL:GAIN:SAVE` | Keep the reviewed gain (`REVIEW` only, else `-221`). `SYST:CAL:ABOR` drops it. |
+| `SYST:CAL:INT` | ZT703S interleave offset of the clock that runs: CH1 grounded, alone and interleaving, trigger Auto. |
+| `SYST:CAL:ABOR` | Cancels a running calibration; nothing running, or only its restore of the settings left: no effect. |
+| `SYST:CAL:STAT?` | `kind,state,result,percent,run[,a,b,c]` for the last calibration started, also from the menu (`NONE` since power-on). `run` counts the calibrations begun since power-on (also a zero the meter refused itself, which then shows its reason): a client compares it with the value before its start to tell its run from the last one. `kind`: `NONE`, `HZERO`, `SZERO`, `GAIN`, `INT`. `state`: `IDLE`, `RUN`, or for a gain `WAIT`, `REVIEW` and `RETRY`. `result` while running: `RUN`; for zero and gain then `COMPLETE`, `BUSY` (refused: another operation), `CANCELLED`, `INPUT` (the input was not as asked), `UNCALIBRATED`, `TIMEOUT`, `IO`, `HARDWARE`, `RESTORE`, `SHADOWED` (hardware zero in force: software zero refused); for `INT` `MEASURED`, `NOTQUIET`, `RANGE`, `TIMEOUT`, `INTERRUPTED`, `CANCELLED`, `SAVE`, `CLIPPED`. Gain in `REVIEW` or `COMPLETE` adds the proposed gain, the gain in force before and the span in codes; `INT` `MEASURED` or `NOTQUIET` adds the offset and spread in codes and the core clock in MHz. |
+
 ## Waveform transfer
 
 | Command | Result |

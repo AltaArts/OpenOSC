@@ -104,6 +104,7 @@ private:
     void error(int16_t code, bool query = false);
     bool argument(const Command &command, double &value, Header::Unit unit = Header::Unit::Scalar);
     bool boolean(const Command &command, bool &value);
+    static bool voltageRange(double millivolts, unsigned &index);
     bool apply(const ScopeRequest &request, bool level = false); // level: its trigger level set (Backend::setTrigger).
     const scope::FrameView *frame(bool refresh = false);
     void meterReading(bool secondary);
