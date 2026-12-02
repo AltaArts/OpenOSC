@@ -41,6 +41,14 @@ lv_point_t TextFit::measure(const char *text, const lv_font_t *font, int maxWidt
 int TextFit::width(const char *text, const lv_font_t *font, int letterSpace) {
     return measure(text, font, LV_COORD_MAX, letterSpace).x;
 }
+int TextFit::capitalsTop(const lv_font_t *font, int height) {
+    if (!font) return 0;
+    const int line = lv_font_get_line_height(font);
+    lv_font_glyph_dsc_t capital;
+    if (!lv_font_get_glyph_dsc(font, &capital, 'H', 0)) return (height - line) / 2; // A face without capitals: its line.
+    const int foot = line - font->base_line - capital.ofs_y; // Under the capitals, from the line's top.
+    return (height - (2 * foot - int(capital.box_h))) / 2;
+}
 TextChoice TextFit::choose(const TextCandidates &candidates, const TextPolicy &policy, int width, int height) {
     TextChoice choice;
     const unsigned faces = policy.fontCount ? policy.fontCount : 1;
