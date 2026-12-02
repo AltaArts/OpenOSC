@@ -55,7 +55,8 @@ public:
     bool project(const scope::FrameView &frame, unsigned width, unsigned height, uint32_t now,
                  const ColumnCache *cache = nullptr);
     void trigger(scope::Channel channel, double codes); // In this record's codes; may lie off screen.
-    // Move the displayed time traces while the next acquisition settles (GitHub #266).
+    // Move cached time traces using the next analog position and current digital position (#266, #320, #322).
+    // A null next record clears the preview.
     bool previewPositions(const scope::FrameMetadata *next);
     int positionOffset(unsigned channel) const { return positionOffsets_[channel]; }
     bool cursorLines(const CursorOptions &cursors); // Only the overlay changes: nothing is re-projected.
@@ -137,6 +138,7 @@ private:
     int16_t positionOffsets_[2]{};
     int16_t referenceOffset_ = 0;
     uint8_t mathScaleStep_ = 0;
+    uint8_t projectedDivisions_ = PlotFrame::DefaultVerticalDivisions;
     bool spectrumDirty_ = true;
     double firstBin_=0,binSpan_=0;
     double mathPerDivision_ = 0;

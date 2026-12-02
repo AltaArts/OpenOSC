@@ -124,8 +124,9 @@ bool Model::project(const scope::FrameView &frame, unsigned width, unsigned heig
     readoutWidth_ = uint16_t(readoutWidth);
     metadata_ = m;
     statistics_.sourceReads = statistics_.columns = 0;
+    projectedDivisions_ = PlotFrame::verticalDivisions(square);
     for (unsigned c = 0; c < 2; ++c)
-        if (!axes_[c].configure(m.channels[c], options_.channels[c], height, PlotFrame::verticalDivisions(square))) {
+        if (!axes_[c].configure(m.channels[c], options_.channels[c], height, projectedDivisions_)) {
             clear();
             return false;
         }
@@ -142,6 +143,7 @@ bool Model::project(const scope::FrameView &frame, unsigned width, unsigned heig
         clear();
         return false;
     }
+    positionOffsets_[0] = positionOffsets_[1] = 0;
     // Fresh records only: a repaint or a held view never counts again (GitHub #85).
     if ((options_.persistenceMs || storage_.persistence.graded(0) || storage_.persistence.graded(1)) && fresh &&
         options_.mode!=Mode::Spectrum) accumulate(now);
@@ -174,21 +176,18 @@ void Model::trigger(scope::Channel channel, double codes) {
 }
 bool Model::previewPositions(const scope::FrameMetadata *next) {
     const bool time = options_.mode == Mode::Time || options_.mode == Mode::SpectrumOverlay;
-    const int divisions = PlotFrame::verticalDivisions(options_.usesSquareGrid());
     bool changed = false;
     for (unsigned c = 0; c < 2; ++c) {
         int16_t offset = 0;
         if (valid_ && time && next) {
             const auto &shown = metadata_.channels[c];
             const auto &target = next->channels[c];
-            if (target.analogPosition != shown.analogPosition && shown.enabled && target.enabled &&
-                shown.calibrated && target.calibrated && shown.calibrationCrc == target.calibrationCrc &&
-                shown.coupling == target.coupling && shown.millivoltsPerDivision == target.millivoltsPerDivision &&
-                shown.voltsPerCode == target.voltsPerCode && shown.probeNumerator == target.probeNumerator &&
-                shown.probeDenominator == target.probeDenominator) {
-                const int digital = options_.channels[c].positionPermille - 500;
-                offset = Axis::positionOrigin(Axis::base(target) + digital, viewport_.height, divisions) -
-                         Axis::positionOrigin(Axis::base(shown) + digital, viewport_.height, divisions);
+            if (shown.enabled && target.enabled && shown.calibrated && target.calibrated &&
+                shown.calibrationCrc == target.calibrationCrc && shown.coupling == target.coupling &&
+                shown.millivoltsPerDivision == target.millivoltsPerDivision && shown.voltsPerCode == target.voltsPerCode &&
+                shown.probeNumerator == target.probeNumerator && shown.probeDenominator == target.probeDenominator) {
+                const int position = Axis::base(target) + options_.channels[c].positionPermille - 500;
+                offset = Axis::positionOrigin(position, viewport_.height, projectedDivisions_) - axes_[c].origin;
             }
         }
         changed |= offset != positionOffsets_[c];
