@@ -17,7 +17,7 @@ struct BatteryState {
 // - the low verdict (LowBatteryPolicy's input) takes LowWindows consecutive raw windows under LowMv, also
 //   with PC9 high (it can stick high on battery, GitHub #23), and clears after LowWindows consecutive ones at
 //   LowMv + HysteresisMv or more. With PC9 high, charging clears it at once and a window under NoCellMv (no
-//   cell on PC4) is skipped. A start-up sag of one
+//   cell on PC4) is skipped: it keeps a verdict made and ends the runs toward one. A start-up sag of one
 //   window, or the filter still settling from it, never makes the battery low.
 // The instrument's display trim (Settings > Device > Power, GitHub #107) corrects the filtered value
 // for bars, volts and percent: shown = factory * (1000 + gain) / 1000 + offset. Set it against an
@@ -31,7 +31,7 @@ public:
     static constexpr uint16_t TopMv = 4120; // 100 %: a full cell a few minutes off the charger, under load.
     static constexpr uint16_t HysteresisMv = 40;
     static constexpr uint16_t NoCellMv = 3000; // A running cell browns the meter out before this.
-    static constexpr uint16_t ShownStepMv = 20; // Display deadband, except at the full-charge boundary.
+    static constexpr uint16_t ShownStepMv = 20; // Display deadband, except at the FullMv and TopMv boundaries.
     static constexpr unsigned Window = 20;      // Samples per average: 2 s at the 100 ms poll.
     static constexpr uint8_t LowWindows = 3;   // 6 s of consecutive raw windows for a low verdict (and to clear it).
     static constexpr int TrimGainPermille = 100, TrimOffsetMv = 250; // The trim's bounds: +-10.0 %, +-250 mV.
@@ -73,6 +73,7 @@ public:
         if (!state_.measured) { lowRun_=clearRun_=0; low_=false; }
         if (state_.external && !state_.full) { lowRun_=clearRun_=0; low_=false; } // Charging: a flat cell on precharge reads under LowMv for minutes.
         else if (!state_.external || mv>=NoCellMv) qualify(mv);
+        else { lowRun_=clearRun_=0; } // No cell on PC4: no verdict, and the runs around it are not consecutive.
         show(uint16_t((filtered_+8)/16), !state_.valid || !state_.measured);
     }
     static uint8_t percent(uint32_t millivolts) {
@@ -117,7 +118,8 @@ private:
             const uint8_t up=level(int32_t(mv)-HysteresisMv), down=level(int32_t(mv)+HysteresisMv);
             if (up>state_.bars) state_.bars=up;
             else if (down<state_.bars) state_.bars=down;
-            const bool fullChanged = (mv >= FullMv) != (state_.millivolts >= FullMv);
+            // Crossing 4.20 V (full) or TopMv (100 %) shows at once: the deadband would hold the step before it.
+            const bool fullChanged = (mv >= FullMv) != (state_.millivolts >= FullMv) || (mv >= TopMv) != (state_.millivolts >= TopMv);
             if (fullChanged || mv>=state_.millivolts+ShownStepMv || mv+ShownStepMv<=state_.millivolts) state_.millivolts=mv;
         }
         state_.low=low_;
