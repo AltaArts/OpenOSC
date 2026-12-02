@@ -53,10 +53,10 @@ void test_low_under_cutoff() {
     TEST_ASSERT_TRUE(gauge.state().low);
 }
 
-// PC9 stuck high on battery (GitHub #23): the cell still runs down to a power-off.
+// PC9 stuck high on battery (GitHub #23, PC11 high as when full): the cell still runs down to a power-off.
 void test_low_with_pc9_high() {
     BatteryGauge gauge;
-    for (int i = 0; i < 11; ++i) gauge.digital(true, false);
+    for (int i = 0; i < 11; ++i) gauge.digital(true, true);
     feed(gauge, 3600, 2);
     TEST_ASSERT_FALSE(gauge.state().low);
     feed(gauge, 3380, BatteryGauge::LowWindows);
@@ -74,11 +74,35 @@ void test_pc9_edge_restarts_verdict() {
     auto gauge = onBattery();
     feed(gauge, 3600, 2);
     feed(gauge, 3380, BatteryGauge::LowWindows - 1);
-    for (int i = 0; i < 11; ++i) gauge.digital(true, false);
+    for (int i = 0; i < 11; ++i) gauge.digital(true, true);
     feed(gauge, 3380, BatteryGauge::LowWindows - 1);
     TEST_ASSERT_FALSE(gauge.state().low);
     feed(gauge, 3380, 1);
     TEST_ASSERT_TRUE(gauge.state().low);
+}
+
+// Charging (PC9 high, PC11 low): a flat cell on precharge is never low, and a plug-in ends a countdown.
+void test_charging_never_low() {
+    auto gauge = onBattery();
+    feed(gauge, 3600, 2);
+    feed(gauge, 3380, BatteryGauge::LowWindows);
+    TEST_ASSERT_TRUE(gauge.state().low);
+    for (int i = 0; i < 11; ++i) gauge.digital(true, false);
+    feed(gauge, 3380, 1);
+    TEST_ASSERT_FALSE(gauge.state().low);
+    feed(gauge, 3200, 10);
+    TEST_ASSERT_FALSE(gauge.state().low);
+}
+
+// Charging shows under 100 % until PC11 says full.
+void test_charging_not_full() {
+    BatteryGauge gauge;
+    for (int i = 0; i < 11; ++i) gauge.digital(true, false);
+    feed(gauge, 4150, 2);
+    TEST_ASSERT_EQUAL_UINT8(99, gauge.state().percent);
+    for (int i = 0; i < 11; ++i) gauge.digital(true, true);
+    feed(gauge, 4150, 2);
+    TEST_ASSERT_EQUAL_UINT8(100, gauge.state().percent);
 }
 
 int main() {
@@ -88,5 +112,7 @@ int main() {
     RUN_TEST(test_low_under_cutoff);
     RUN_TEST(test_low_with_pc9_high);
     RUN_TEST(test_pc9_edge_restarts_verdict);
+    RUN_TEST(test_charging_never_low);
+    RUN_TEST(test_charging_not_full);
     return UNITY_END();
 }

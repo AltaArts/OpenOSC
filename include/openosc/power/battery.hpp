@@ -53,7 +53,7 @@ public:
         else if (stable_<11) ++stable_;
         if (stable_==11) {
             known_=true;
-            if (state_.external!=external) { sum_=0; averaged_=0; lowRun_=clearRun_=0; } // A new power path: a fresh verdict.
+            if (state_.external!=external) { sum_=0; averaged_=0; lowRun_=clearRun_=0; if (external) low_=false; } // A new power path: a fresh verdict; a plug-in ends a countdown.
             state_.external=external; state_.full=external && chargeStatusHigh;
             if (!state_.measured) { lowRun_=clearRun_=0; low_=false; }
         }
@@ -66,7 +66,8 @@ public:
         sum_=0; averaged_=0;
         filtered_=state_.measured ? filtered_+(mv*16-filtered_)/4 : mv*16; // 1/16 mV; about 8 s to settle.
         if (!state_.measured) { lowRun_=clearRun_=0; low_=false; }
-        qualify(mv); // Also with PC9 high: it can stick high on battery (GitHub #23); a charging cell reads above LowMv.
+        if (!state_.external || state_.full) qualify(mv); // Also with PC9 high (it can stick high on battery, GitHub #23), unless PC11 says charging.
+        else { lowRun_=clearRun_=0; low_=false; } // A flat cell on precharge reads under LowMv for minutes.
         show(uint16_t((filtered_+8)/16), !state_.valid || !state_.measured);
     }
     static uint8_t percent(uint32_t millivolts) {
@@ -116,6 +117,7 @@ private:
         }
         state_.low=low_;
         state_.percent=percent(state_.millivolts);
+        if (state_.external && !state_.full && state_.percent==100) state_.percent=99; // Charging until PC11 says full.
         state_.valid=state_.measured=true;
     }
     BatteryState state_;
