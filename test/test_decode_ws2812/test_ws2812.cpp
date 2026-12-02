@@ -211,6 +211,15 @@ void test_record_edges() {
     TEST_ASSERT_EQUAL_UINT32(30, result.event(0).first);
     assertLed(1, 1, 7, 8, 9);
     TEST_ASSERT_EQUAL_UINT32(first, result.event(1).first);
+
+    Line fragment; // A trailing reset ends the first fragment even without a subsequent LED.
+    fragment.hold(0, 300);
+    fragment.pulse(400, 850);
+    fragment.reset();
+    decode(fragment);
+    TEST_ASSERT_EQUAL_UINT(1, result.count());
+    TEST_ASSERT_EQUAL_HEX8(Ws2812Fragment, result.event(0).kind);
+    TEST_ASSERT_EQUAL_UINT32(70, result.event(0).last);
 }
 
 void test_sample_rate_limits() {
@@ -227,6 +236,7 @@ void test_sample_rate_limits() {
     TEST_ASSERT_TRUE(decoder.configure(Rational{12500000, 1}));  // Five points in 0.4 us.
     TEST_ASSERT_FALSE(decoder.configure(Rational{4000000, 1}));  // Under two.
     TEST_ASSERT_FALSE(decoder.configure(Rational{0, 1}));
+    TEST_ASSERT_FALSE(decoder.configure(Rational{1, 1u << 24}));
 }
 
 // What the table, Detail, the annotation strip and Save CSV make of a LED.

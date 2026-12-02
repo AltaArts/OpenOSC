@@ -8,9 +8,10 @@ bool Ws2812Decoder::configure(const Rational &fs) {
     if (!fs.valid() || !fs.numerator) return false;
     const uint64_t perSecond = uint64_t(1000000000u) * fs.denominator; // ns * Fs = ns * numerator / perSecond.
     const auto atLeast = [&](uint32_t ns) { return uint32_t((uint64_t(ns) * fs.numerator + perSecond - 1) / perSecond); };
-    const uint32_t point = uint32_t((perSecond + fs.numerator - 1) / fs.numerator); // A point in ns, rounded up.
-    if (uint64_t(point) * 2 > T0HNs) return false;
-    low_ = uint64_t(point) * MinPointsPerBit > T0HNs;
+    const uint64_t pointNs = (perSecond + fs.numerator - 1) / fs.numerator;
+    if (pointNs * 2 > T0HNs) return false;
+    const uint32_t point = uint32_t(pointNs);
+    low_ = point * MinPointsPerBit > T0HNs;
     // One point of tolerance: a length within a point of a limit is taken as meeting it.
     resetPoints_ = atLeast(ResetNs - point);
     bitShort_ = atLeast(BitNs - BitToleranceNs - point);
@@ -97,7 +98,8 @@ void Ws2812Decoder::fragment(uint32_t end, ResultSet &result) {
 void Ws2812Decoder::finish(uint32_t samples, ResultSet &result) {
     if (!configured_ || level_ < 0) return;
     if (state_ == State::Hunt) {
-        fragment(samples, result);
+        const bool reset = !level_ && samples - fall_ >= resetPoints_;
+        fragment(reset ? fall_ : samples, result);
     } else if (level_ == 1) { // The record ends inside a bit: that bit is not known.
         if (bits_ == BitsPerLed) emit(rise_, 0, result);
         first_ = bits_ ? first_ : rise_;
