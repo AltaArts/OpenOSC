@@ -23,8 +23,8 @@ bool OneWireDecoder::configure(const Rational &fs) {
     low_ = oneMax_ < MinPointsPerBit;
     resetMin_ = pointsOfNs(fs, ResetLowMinNs); resetHighMin_ = pointsOfNs(fs, ResetHighMinNs);
     answer_ = pointsOfNs(fs, PresenceHighMaxNs + PresenceLowMaxNs); // An answer within its limits is over by then.
-    presenceHighMax_ = pointsOfNs(fs, PresenceHighMaxNs); presenceLowMin_ = pointsOfNs(fs, PresenceLowMinNs);
-    presenceLowMax_ = pointsOfNs(fs, PresenceLowMaxNs);
+    presenceHighMin_ = pointsOfNs(fs, PresenceHighMinNs); presenceHighMax_ = pointsOfNs(fs, PresenceHighMaxNs);
+    presenceLowMin_ = pointsOfNs(fs, PresenceLowMinNs); presenceLowMax_ = pointsOfNs(fs, PresenceLowMaxNs);
     slotMin_ = pointsOfNs(fs, SlotMinNs); slotLowMax_ = pointsOfNs(fs, SlotLowMaxNs);
     return true;
 }
@@ -64,7 +64,8 @@ void OneWireDecoder::edge(uint32_t index, int level, ResultSet &result) {
             const uint32_t length = index - fall_;
             auto &e = writer_.edit(result);
             // A second pulse in the window is late by this rule too: in-limit answers always overlap.
-            if (!atMost(fall_ - resetEnd_, presenceHighMax_) || !atLeast(length, presenceLowMin_) || !atMost(length, presenceLowMax_))
+            if (presence_ || !atLeast(after, presenceHighMin_) || !atMost(after, presenceHighMax_) ||
+                !atLeast(length, presenceLowMin_) || !atMost(length, presenceLowMax_))
                 e.flags |= SyncError;
             presence_ = true;
             e.aux |= Presence;

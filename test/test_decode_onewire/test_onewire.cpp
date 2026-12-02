@@ -165,7 +165,7 @@ void test_reset_without_presence_is_no_ack() {
 void test_presence_outside_its_limits_is_a_timing_error() {
     const struct { uint32_t delay, low; bool bad; } cases[] = {
         {30, 120, false}, {60, 60, false}, {15, 240, false}, // tPDHIGH 15..60 us, tPDLOW 60..240 us.
-        {100, 120, true}, {30, 40, true}, {30, 300, true}};
+        {14, 120, false}, {13, 120, true}, {100, 120, true}, {30, 40, true}, {30, 300, true}};
     for (const auto &c : cases) {
         Line line;
         line.hold(1, 100);

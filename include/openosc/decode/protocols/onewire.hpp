@@ -6,7 +6,7 @@ namespace openosc::decoding::protocols {
 // pulses. The limits are the DS18B20 datasheet's (AC Electrical Characteristics, 1-Wire timing):
 //   reset     low for at least 480 us (tRSTL);
 //   presence  a low pulse that starts within 300 us after the reset's release: the devices' answer.
-//             Within its limits it starts at most 60 us after the release (tPDHIGH) and lasts 60..240 us
+//             Within its limits it starts 15..60 us after the release (tPDHIGH) and lasts 60..240 us
 //             (tPDLOW), so it is over by 300 us; outside them it is SyncError;
 //   slot      any later low pulse: a 1 when the line is back high within 15 us (tLOW1, and tRDV for a
 //             bit a device sends), else a 0; a low of more than 120 us (tLOW0) that is no reset is
@@ -34,7 +34,7 @@ namespace openosc::decoding::protocols {
 // Slots before the record's first reset: one Cut OneWireFragment.
 class OneWireDecoder final : public ProtocolDecoder {
 public:
-    static constexpr uint32_t ResetLowMinNs = 480000, ResetHighMinNs = 480000, PresenceHighMaxNs = 60000,
+    static constexpr uint32_t ResetLowMinNs = 480000, ResetHighMinNs = 480000, PresenceHighMinNs = 15000, PresenceHighMaxNs = 60000,
                               PresenceLowMinNs = 60000, PresenceLowMaxNs = 240000, SlotMinNs = 60000,
                               SlotLowMaxNs = 120000, OneLowMaxNs = 15000;
     static constexpr uint32_t SpanMask = 0xFFFFF; // 20 bits: any span of a record.
@@ -65,8 +65,8 @@ private:
     void fragment(uint32_t end, ResultSet &result);
     uint16_t base() const { return low_ ? uint16_t(FsLow) : uint16_t(0); }
     EventWriter writer_;
-    uint32_t resetMin_ = 0, resetHighMin_ = 0, answer_ = 0, presenceHighMax_ = 0, presenceLowMin_ = 0, presenceLowMax_ = 0, slotMin_ = 0,
-             slotLowMax_ = 0, oneMax_ = 0;
+    uint32_t resetMin_ = 0, resetHighMin_ = 0, answer_ = 0, presenceHighMin_ = 0, presenceHighMax_ = 0,
+             presenceLowMin_ = 0, presenceLowMax_ = 0, slotMin_ = 0, slotLowMax_ = 0, oneMax_ = 0;
     uint32_t fall_ = 0, resetEnd_ = 0, lastSlot_ = 0, lastEnd_ = 0, byteFirst_ = 0, fragmentFirst_ = 0;
     int8_t level_ = -1;
     State state_ = State::Hunt;
