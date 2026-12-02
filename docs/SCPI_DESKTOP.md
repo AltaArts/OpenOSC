@@ -5,13 +5,16 @@ These commands work over USBTMC and the virtual COM port. The existing
 
 ## Scope calibration
 
-The procedures of Settings > Device > Scope calibration ([wiki](https://github.com/bve/OpenOSC/wiki/Calibration)),
-started without the meter's confirmation: the client asks the user to prepare the inputs first. The
-meter shows the same progress panel and outcome, and F4, MENU or MODE still cancel. A start is refused
-with `-221` outside the scope, during another calibration, Auto Setup, a Bode sweep, USB Remote or a
-shutdown, and unless the meter shows the measurement view (no menu or panel open, no `SYST:KEY` in progress). A refused zero or gain shows its reason in `SYST:CAL:STAT?` when the meter itself refused it. While a zero or
-gain runs, scope settings are refused. `*OPC?` waits for a zero, not for a gain step that waits for
-the client (`WAIT`, `REVIEW`, `RETRY`).
+These commands run the procedures from Settings > Device > Scope calibration. The client asks the
+user to prepare the inputs before starting. The instrument shows the regular calibration progress and
+outcome. Use `SYST:CAL:ABOR` to cancel from the client. The gain progress panel also has a Cancel row.
+See [Calibration](https://github.com/bve/OpenOSC/wiki/Calibration).
+
+Start from the oscilloscope measurement screen. A start returns `-221` if a menu or panel is open, a
+`SYST:KEY` press is in progress, or the instrument is calibrating, running Auto Setup or a Bode sweep,
+in USB Remote, shutting down, or entering Recovery. Scope settings are refused during zero or gain
+calibration. `*OPC?` waits for zero and interleave calibration. When gain calibration reaches `WAIT`,
+`REVIEW`, or `RETRY`, `*OPC?` can complete while the instrument waits for the client.
 
 | Command | Result |
 | --- | --- |

@@ -7,8 +7,6 @@
 #include "openosc/application/controller.hpp"
 #include "openosc/i18n/text.hpp"
 #include "openosc/ui/settings/calibration_rows.hpp"
-#include "openosc/acquisition/bode.hpp"
-#include "openosc/acquisition/record_depths.hpp"
 #include "openosc/acquisition/ranges.hpp"
 #include "openosc/calibration/gain_calibration.hpp"
 #include <cmath>
@@ -186,8 +184,9 @@ bool InstrumentBackend::screen(MeasurementMode mode) {
 // complete between the function's confirmation and the range command it still triggers.
 bool InstrumentBackend::pressKey(uint32_t key, uint32_t ms) { return InputService::inject(key, ms); }
 bool InstrumentBackend::busy() const {
-    return application_.data_.dmmBusy() || application_.meterRestorePending() || (application_.data_.zeroBusy() && !application_.data_.gainAwaitsUser()) ||
-           application_.autoBusy() || InputService::injecting();
+    const auto &data = application_.data_;
+    return data.dmmBusy() || application_.meterRestorePending() || (data.zeroBusy() && !data.gainAwaitsUser()) ||
+           data.interleaveMeasurement().active() || application_.autoBusy() || InputService::injecting();
 }
 uint32_t InstrumentBackend::operationTimeoutMs() const {
     if (application_.autoBusy()) return 602000;
@@ -428,7 +427,9 @@ int InstrumentBackend::calibrate(Calibration kind, unsigned channel, unsigned ra
     auto &a = application_;
     using Panel = ApplicationController::Panel;
     const uint32_t now = Board::milliseconds();
-    if (a.shutdown_ != decltype(a.shutdown_)::None || a.remote_ || a.bodeOwns() || a.autoBusy() || !a.data_.scopeEnabled() ||
+    if (a.recoveryPending_ || a.shutdown_ != ShutdownAction::None || a.shutdownSequence_.active() ||
+        !a.uiReady_ || a.state_.mode != MeasurementMode::Oscilloscope || !a.data_.scopeEnabled() ||
+        a.remote_ || a.bodeOwns() || a.autoBusy() ||
         a.data_.zeroBusy() || a.data_.interleaveMeasurement().active() || a.confirmationHandler_ ||
         a.panel_ != Panel::None || a.state_.settingsOpen || InputService::injecting()) return -221; // A key in flight would cancel it.
     switch (kind) {

@@ -1,6 +1,5 @@
 #include "openosc/scpi/engine.hpp"
 #include "openosc/data/decimal.hpp"
-#include "openosc/acquisition/ranges.hpp"
 #include "openosc/platform/input.hpp"
 #include <algorithm>
 #include <cstdio>
@@ -112,21 +111,25 @@ bool Engine::common(const Command &c) {
         else if (Header::word(c.argument,"SOFTware")) { if (const int e=backend_.calibrate(Backend::Calibration::SoftwareZero)) error(e); }
         else error(-224);
     } else if (match("SYSTem:CALibration:GAIN")) { // <ch>,<V/div at the input>,<reference V at the tip>
+        // Three fields: fewer is a missing parameter, more an extra one, a field that is no number a data error.
         double value[3]={};
+        unsigned fields=1;
+        for (const char *p=c.argument;*p;++p) fields+=*p==',';
+        int problem=c.query ? -108 : fields<3 ? -109 : fields>3 ? -108 : 0;
         const char *at=c.argument;
-        bool ok=!c.query && *at;
-        for (unsigned i=0;i<3 && ok;++i) {
+        for (unsigned i=0;i<3 && !problem;++i) {
             const char *comma=std::strchr(at,',');
-            char field[24]; const size_t n=comma ? size_t(comma-at) : std::strlen(at);
-            ok=n<sizeof field && (i<2) == (comma!=nullptr);
-            if (ok) { std::memcpy(field,at,n); field[n]=0; ok=Header::number(field,value[i],i ? Header::Unit::Voltage : Header::Unit::Scalar); }
-            at=comma ? comma+1 : at+n;
+            size_t n=comma ? size_t(comma-at) : std::strlen(at);
+            const char *next=comma ? comma+1 : at+n;
+            while (n && (at[n-1]==' ' || at[n-1]=='\t')) --n; // Spaces around a comma are allowed.
+            char field[sizeof c.argument]; std::memcpy(field,at,n); field[n]=0;
+            if (!field[std::strspn(field," \t")]) problem=-109;
+            else if (!Header::number(field,value[i],i ? Header::Unit::Voltage : Header::Unit::Scalar)) problem=-104;
+            at=next;
         }
         unsigned range=0;
-        const double mv=value[1]*1000;
-        if (c.query) error(-108,true);
-        else if (!ok) error(*c.argument ? -104 : -109);
-        else if ((value[0]!=1 && value[0]!=2) || !(mv>0 && mv<1e6) || !scope::VoltageRanges::index(uint32_t(mv+0.5),range)) error(-222);
+        if (problem) error(int16_t(problem),c.query);
+        else if ((value[0]!=1 && value[0]!=2) || !voltageRange(value[1]*1000,range)) error(-222);
         else if (const int e=backend_.calibrate(Backend::Calibration::Gain,unsigned(value[0])-1,range,value[2])) error(e);
     } else if (match("SYSTem:CALibration:GAIN:PROCeed")) { // The reference is on the tip (WAIT).
         if (c.query || *c.argument) error(-108,c.query);
@@ -146,7 +149,10 @@ bool Engine::common(const Command &c) {
         else if (!backend_.calibrationStatus(st)) error(-230,true);
         else {
             char values[3][20] = {};
-            for (unsigned i=0;i<st.values && i<3;++i) { values[i][0]=','; Decimal::number(st.value[i],values[i]+1,sizeof values[i]-1,6); }
+            for (unsigned i=0;i<st.values && i<3;++i) {
+                values[i][0]=',';
+                if (!Decimal::number(st.value[i],values[i]+1,sizeof values[i]-1,6)) std::strcpy(values[i]+1,"NAN"); // As WAV:DATA? and MEAS?.
+            }
             reply("%s,%s,%s,%u,%lu%s%s%s",st.kind,st.state,st.result,st.percent,(unsigned long)st.run,values[0],values[1],values[2]);
         }
     } else if (match("SYSTem:CALibration:FACTory:FORMat")) {
