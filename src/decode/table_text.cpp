@@ -1,6 +1,11 @@
 #include "openosc/decode/table_text.hpp"
 #include "openosc/decode/protocols/can_fd_view.hpp"
 #include "openosc/decode/protocols/dmx.hpp"
+#include "openosc/decode/protocols/onewire.hpp"
+#include "openosc/decode/protocols/modbus.hpp"
+#include "openosc/decode/protocols/ws2812.hpp"
+#include "openosc/decode/protocols/ir.hpp"
+#include "openosc/decode/protocols/mdio.hpp"
 #include <cmath>
 #include <cstdarg>
 #include <cstdio>
@@ -109,7 +114,23 @@ void describe(const ResultSet &set, unsigned index, char *id, unsigned idSize, c
     if (e.flags & DecodeEvent::Continued) w.add("+");
     switch (e.kind) {
     case UartBreak: case DmxBreak: w.add("BREAK"); return;
-    case UartFragment: case I2cFragment: case LinFragment: case CanFragment: case DmxFragment: w.add("fragment"); return;
+    case UartFragment: case I2cFragment: case LinFragment: case CanFragment: case DmxFragment: case OneWireFragment: case ModbusFragment: case Ws2812Fragment: case IrFragment: case MdioFragment:
+        w.add("fragment");
+        return;
+    case OneWireTransaction: // The ROM command, then the bytes after it.
+        if (OneWireDecoder::hasCommand(e)) std::snprintf(id, idSize, "%02X", OneWireDecoder::command(e));
+        break;
+    case ModbusFrame: std::snprintf(id, idSize, "%02X", ModbusDecoder::address(e)); break; // The address, then the PDU.
+    case Ws2812Pixel: std::snprintf(id, idSize, "%u", Ws2812Decoder::led(e)); break; // The LED number, then green, red, blue.
+    case IrNecRepeat: w.add("repeat"); return;
+    case IrNecFrame:
+        if (IrDecoder::bits(e) >= 8) std::snprintf(id, idSize, "%0*X", int(IrDecoder::addressBits(e) / 4), IrDecoder::address(e));
+        break;
+    case MdioFrame: // The PHY, then R or W, the register and the data word.
+        if (MdioDecoder::bits(e) < MdioDecoder::FrameBits) { w.add("%u of 32 bits", MdioDecoder::bits(e)); return; }
+        std::snprintf(id, idSize, "%02X", MdioDecoder::phy(e));
+        w.add("%c%02X ", MdioDecoder::direction(e) ? MdioDecoder::direction(e) : '?', MdioDecoder::reg(e));
+        break;
     case DmxPacket: std::snprintf(id, idSize, "%02X", DmxDecoder::startCode(e)); break; // The START code, then the slots.
     case I2cTransaction:
         std::snprintf(id, idSize, (e.aux & 2) ? "%03X%c" : "%02X%c", unsigned(e.field), (e.aux & 1) ? 'R' : 'W');
@@ -136,10 +157,40 @@ const char *kindName(uint8_t kind) {
     case SpiFrame: return "SPI frame"; case LinFrame: return "LIN frame"; case LinFragment: return "LIN fragment";
     case CanFrame: return "CAN frame"; case CanErrorFlag: return "CAN error flag"; case CanOverload: return "CAN overload";
     case CanFragment: return "CAN fragment"; case DmxPacket: return "DMX512 packet"; case DmxBreak: return "DMX512 break";
-    case DmxFragment: return "DMX512 fragment"; default: return "event";
+    case DmxFragment: return "DMX512 fragment";
+    case OneWireTransaction: return "1-Wire transaction";
+    case OneWireFragment: return "1-Wire fragment";
+    case ModbusFrame: return "Modbus frame";
+    case ModbusFragment: return "Modbus fragment";
+    case Ws2812Pixel: return "WS2812 LED";
+    case Ws2812Fragment: return "WS2812 fragment";
+    case IrNecFrame: return "IR NEC frame";
+    case IrNecRepeat: return "IR NEC repeat";
+    case IrFragment: return "IR fragment";
+    case MdioFrame: return "MDIO frame";
+    case MdioFragment: return "MDIO fragment";
+    default: return "event";
     }
 }
 double seconds(const ResultSet &set, int64_t points) { return double(points) / set.samplesPerSecond.value(); }
+const char *romCommandName(unsigned command) { // The ROM commands of the DS18B20 datasheet.
+    switch (command) {
+    case 0x33: return "Read ROM"; case 0x55: return "Match ROM"; case 0xCC: return "Skip ROM";
+    case 0xF0: return "Search ROM"; case 0xEC: return "Alarm Search"; default: return "";
+    }
+}
+// The public function codes of the MODBUS Application Protocol Specification (section 6).
+const char *modbusFunction(unsigned code) {
+    switch (code) {
+    case 0x01: return "Read Coils"; case 0x02: return "Read Discrete Inputs"; case 0x03: return "Read Holding Registers";
+    case 0x04: return "Read Input Registers"; case 0x05: return "Write Single Coil"; case 0x06: return "Write Single Register";
+    case 0x07: return "Read Exception Status"; case 0x08: return "Diagnostics"; case 0x0B: return "Get Comm Event Counter";
+    case 0x0C: return "Get Comm Event Log"; case 0x0F: return "Write Multiple Coils"; case 0x10: return "Write Multiple Registers";
+    case 0x11: return "Report Slave ID"; case 0x14: return "Read File Record"; case 0x15: return "Write File Record";
+    case 0x16: return "Mask Write Register"; case 0x17: return "Read/Write Registers"; case 0x18: return "Read FIFO Queue";
+    default: return "";
+    }
+}
 // Detail: the lines of an event's own protocol fields (two, CAN frames more), then its thresholds.
 unsigned protocolLines(const ResultSet &set, unsigned index) {
     const auto &e = set.event(index);
@@ -262,6 +313,46 @@ void protocolLine(const ResultSet &set, unsigned index, const Settings &s, unsig
             w.add("SC %02X slots %u-%u of %u", startCode, first, first + shown - 1, DmxDecoder::slots(set, index));
             return;
         }
+        case 7:
+            if (e.kind == OneWireFragment) { w.add("before the first reset"); return; }
+            if (!OneWireDecoder::hasCommand(e)) { w.add("no ROM command  DQ CH%u", set.channel + 1u); return; }
+            w.add("ROM %02X %s  DQ CH%u", OneWireDecoder::command(e), romCommandName(OneWireDecoder::command(e)), set.channel + 1u);
+            return;
+        case 8: {
+            if (e.kind == ModbusFragment) { w.add("before the first 3.5 characters of idle"); return; }
+            if (ModbusDecoder::address(e)) w.add("addr %u", ModbusDecoder::address(e)); else w.add("broadcast");
+            if (!payload(e)) return;
+            const unsigned function = element(set, e, 0);
+            w.add(" fn %02X", function & 0x7Fu);
+            if (!(function & 0x80u)) w.add(" %s", modbusFunction(function));
+            else if (e.count > 1) w.add(" exception %02X", element(set, e, 1));
+            else w.add(" exception");
+            return;
+        }
+        case 9:
+            if (e.kind == Ws2812Fragment) { w.add("before the first reset (50 us low)"); return; }
+            w.add("LED %u", Ws2812Decoder::led(e));
+            if (e.count == 3) w.add("  G %02X R %02X B %02X", element(set, e, 0), element(set, e, 1), element(set, e, 2));
+            else w.add("  %u of 24 bits", Ws2812Decoder::partialBits(e));
+            return;
+        case 10:
+            if (e.kind == IrFragment) { w.add((e.flags & DecodeEvent::Cut) ? "before the first leader" : "bursts between frames"); return; }
+            if (e.kind == IrNecRepeat) { w.add("NEC repeat  IR CH%u", set.channel + 1u); return; }
+            if (IrDecoder::bits(e) < 24) { w.add("NEC %u of 32 bits  IR CH%u", IrDecoder::bits(e), set.channel + 1u); return; }
+            w.add("NEC addr %0*X cmd %02X  IR CH%u", int(IrDecoder::addressBits(e) / 4), IrDecoder::address(e),
+                  IrDecoder::command(e), set.channel + 1u);
+            return;
+        case 11: {
+            if (e.kind == MdioFragment) { w.add("before the first idle bit"); return; }
+            if (MdioDecoder::bits(e) < MdioDecoder::FrameBits) {
+                w.add("%u of 32 bits  MDC CH%u", MdioDecoder::bits(e), set.channel + 1u);
+                return;
+            }
+            const char direction = MdioDecoder::direction(e);
+            w.add("PHY %02X reg %02X %s  MDC CH%u", MdioDecoder::phy(e), MdioDecoder::reg(e),
+                  direction == 'R' ? "read" : direction == 'W' ? "write" : "op?", set.channel + 1u);
+            return;
+        }
         default: return;
         }
     }
@@ -279,6 +370,40 @@ void protocolLine(const ResultSet &set, unsigned index, const Settings &s, unsig
             TableText::quantity(seconds(set, DmxDecoder::mabPoints(e)), "s", b, sizeof b);
         }
         w.add("BREAK %s%s MAB %s 250k 8N2", (e.flags & Note) ? ">=" : "", a, b);
+        return;
+    }
+    case 7: { // DS18B20 datasheet: reset >= 480 us, the presence pulse within 480 us after it.
+        if (e.kind == OneWireFragment) return;
+        char a[24] = "?";
+        if (set.samplesPerSecond.valid()) TableText::quantity(seconds(set, OneWireDecoder::resetPoints(e)), "s", a, sizeof a);
+        w.add("reset %s%s pres %s", (e.flags & Note) ? ">=" : "", a, OneWireDecoder::presence(e) ? "yes" : "no");
+        if (OneWireDecoder::romChecked(e)) w.add(" CRC %02X %s", OneWireDecoder::romCrc(e), (e.flags & CheckFailed) ? "bad" : "ok");
+        if (OneWireDecoder::spareBits(e)) w.add(" +%ub %02X", OneWireDecoder::spareBits(e), OneWireDecoder::spareValue(e));
+        return;
+    }
+    case 8: {
+        if (e.kind == ModbusFragment) return;
+        static constexpr char parity[] = {'N', 'E', 'O', 'M', 'S'};
+        static constexpr const char *stops[] = {"1", "1.5", "2"};
+        if (ModbusDecoder::crcChecked(e)) w.add("CRC rx %04X calc %04X", ModbusDecoder::crcReceived(e), ModbusDecoder::crcCalculated(e));
+        else w.add("CRC not received");
+        w.add(" %lu bd 8%c%s", static_cast<unsigned long>(s.uart.baud), parity[s.uart.parity % 5], stops[(s.uart.stopHalfBits - 2) % 3]);
+        return;
+    }
+    case 9:
+        if (e.kind == Ws2812Pixel && e.count == 3)
+            w.add("RGB #%02X%02X%02X  DIN CH%u", element(set, e, 1), element(set, e, 0), element(set, e, 2), set.channel + 1u);
+        else w.add("DIN CH%u", set.channel + 1u);
+        return;
+    case 10:
+        if (e.kind != IrNecFrame || e.count < 2) return;
+        w.add("addr %s", (e.flags & Note) ? "16 bit" : "8 bit + inverse");
+        if (e.count == 4) w.add("  cmd %s", (e.flags & CheckFailed) ? "inverse BAD" : "+ inverse ok");
+        return;
+    case 11: {
+        if (e.kind != MdioFrame || MdioDecoder::bits(e) < MdioDecoder::FrameBits) return;
+        const unsigned st = MdioDecoder::startBits(e), op = MdioDecoder::op(e), ta = MdioDecoder::turnaround(e);
+        w.add("ST 0%u OP %u%u TA %u%u pre %u", st, op >> 1, op & 1u, ta >> 1, ta & 1u, MdioDecoder::preamble(e));
         return;
     }
     case 4:
@@ -339,10 +464,10 @@ void TableText::header(const ResultSet *set, const Unit &unit, Line &out) {
 const char *TableText::code(const DecodeEvent &e) {
     const unsigned protocol = protocolOf(e.kind);
     if (e.flags & StuffError) return "STF";
-    if (e.flags & CheckFailed) return protocol == 5 ? "CRC" : protocol == 6 ? "LEN" : "CHK";
+    if (e.flags & CheckFailed) return protocol == 5 || e.kind == OneWireTransaction || e.kind == ModbusFrame ? "CRC" : protocol == 6 ? "LEN" : "CHK";
     if (e.flags & ParityError) return "PE";
-    if (e.flags & Framing) return protocol == 1 || protocol == 4 || protocol == 6 ? "FE" : "FRM";
-    if (e.flags & SyncError) return protocol == 6 ? "TIM" : "SYN";
+    if (e.flags & Framing) return protocol == 1 || protocol == 4 || protocol == 6 || e.kind == ModbusFrame ? "FE" : "FRM";
+    if (e.flags & SyncError) return protocol == 6 || protocol == 7 || protocol == 8 || protocol == 9 || protocol == 10 ? "TIM" : "SYN";
     if (e.flags & NoAck) return protocol == 5 ? "ACK" : "NAK";
     if (e.kind == UartBreak || e.kind == DmxBreak) return "BRK";
     if (e.flags & Truncated) return "EVT>";
@@ -352,6 +477,7 @@ const char *TableText::code(const DecodeEvent &e) {
     if (e.flags & NotChecked) return "N/C";
     if (e.flags & FsLow) return "Fs?";
     if (e.flags & DecodeEvent::Continued) return "CONT";
+    if (e.kind == ModbusFrame && (e.flags & Note)) return "EXC"; // An exception response: no error of the line.
     return "ok";
 }
 const char *TableText::code(const ResultSet &set, unsigned index) {
@@ -376,11 +502,16 @@ void TableText::label(const ResultSet &set, unsigned index, char *out, unsigned 
         else std::snprintf(out, capacity, "%s %s ?B", id, fdMark(v));
     } else if (e.kind == LinFrame && hasId) std::snprintf(out, capacity, "ID%s", id);
     else if (e.kind == DmxPacket) std::snprintf(out, capacity, "SC%s %u", id, DmxDecoder::slots(set, index));
+    else if (e.kind == ModbusFrame && payload(e)) std::snprintf(out, capacity, "%s F%02X", id, element(set, e, 0));
+    else if (e.kind == IrNecFrame && e.count >= 3) std::snprintf(out, capacity, "%s:%02X", id, element(set, e, 2)); // Address:command.
+    else if (e.kind == IrNecRepeat) std::snprintf(out, capacity, "RPT");
+    else if (e.kind == MdioFrame && MdioDecoder::bits(e) == MdioDecoder::FrameBits)
+        std::snprintf(out, capacity, "%s:%c%02X", id, MdioDecoder::direction(e) ? MdioDecoder::direction(e) : '?', MdioDecoder::reg(e));
     else if (hasId) std::snprintf(out, capacity, "%s", id);
     else { // The first element, or the whole data word ("fragment" fits as "fragme~": shown as "..").
         if (char *space = std::strchr(data, ' ')) *space = 0;
         std::snprintf(out, capacity, "%s", e.kind == UartFragment || e.kind == I2cFragment || e.kind == LinFragment ||
-                                               e.kind == CanFragment || e.kind == DmxFragment ? ".." : data);
+                                               e.kind == CanFragment || e.kind == DmxFragment || e.kind == OneWireFragment || e.kind == ModbusFragment || e.kind == Ws2812Fragment || e.kind == IrFragment || e.kind == MdioFragment ? ".." : data);
     }
 }
 void TableText::row(const ResultSet &set, unsigned index, const Unit &unit, bool selected, Line &out) {
