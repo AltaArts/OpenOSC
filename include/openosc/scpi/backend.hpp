@@ -150,6 +150,20 @@ public:
     // settings change) and the resolved format (LONG, COMPACT, AMBIGUOUS; INVALID without a record).
     struct FactoryRecordReading { const char *policy = "AUTO", *format = "INVALID"; };
     virtual bool factoryRecordFormat(FactoryRecordReading &) const { return false; }
+    // SYST:CAL (fork, docs/SCPI_DESKTOP.md): the menu's scope calibrations without its confirmation.
+    // calibrate: 0 or the SCPI error (-221 refused now, -222 a gain span outside 40..110 codes).
+    enum class Calibration : uint8_t { None, HardwareZero, SoftwareZero, Gain, Interleave };
+    virtual int calibrate(Calibration, unsigned = 0, unsigned = 0, double = 0) { return -221; }
+    virtual bool calibrationProceed() { return false; } // Gain: the reference is on the tip.
+    virtual bool calibrationSave() { return false; }    // Gain: keep the reviewed result.
+    virtual void calibrationAbort() {}
+    struct CalibrationStatus {
+        const char *kind = "NONE", *state = "IDLE", *result = "NONE";
+        unsigned percent = 0, values = 0;
+        uint32_t run = 0; // Calibrations begun since power-on: a new one changes it.
+        double value[3] = {};
+    };
+    virtual bool calibrationStatus(CalibrationStatus &) { return false; }
     // SYST:RECovery: Recovery's menu. False: refused (shutting down, busy).
     virtual bool recovery() { return false; }
     // SYST:RECovery:INSTall "<name>" (a USB session only, Engine::Transport): Recovery installs and starts

@@ -1,5 +1,6 @@
 #include "openosc/scpi/engine.hpp"
 #include "openosc/data/decimal.hpp"
+#include "openosc/acquisition/ranges.hpp"
 #include "openosc/platform/input.hpp"
 #include <algorithm>
 #include <cstdio>
@@ -104,6 +105,50 @@ bool Engine::common(const Command &c) {
         else if (!backend_.factoryCalibration(f)) error(-230,true);
         else reply("%u,%u,%u,%u,%u,%u",unsigned(f.valid),unsigned(f.identity),unsigned(f.gainWord[0]),unsigned(f.gainWord[1]),
                    unsigned(f.scale[0]),unsigned(f.scale[1]));
+    } else if (match("SYSTem:CALibration:ZERO")) { // HARDware | SOFTware: the menu's zero, no confirmation.
+        if (c.query) error(-108,true);
+        else if (!*c.argument) error(-109);
+        else if (Header::word(c.argument,"HARDware")) { if (const int e=backend_.calibrate(Backend::Calibration::HardwareZero)) error(e); }
+        else if (Header::word(c.argument,"SOFTware")) { if (const int e=backend_.calibrate(Backend::Calibration::SoftwareZero)) error(e); }
+        else error(-224);
+    } else if (match("SYSTem:CALibration:GAIN")) { // <ch>,<V/div at the input>,<reference V at the tip>
+        double value[3]={};
+        const char *at=c.argument;
+        bool ok=!c.query && *at;
+        for (unsigned i=0;i<3 && ok;++i) {
+            const char *comma=std::strchr(at,',');
+            char field[24]; const size_t n=comma ? size_t(comma-at) : std::strlen(at);
+            ok=n<sizeof field && (i<2) == (comma!=nullptr);
+            if (ok) { std::memcpy(field,at,n); field[n]=0; ok=Header::number(field,value[i],i ? Header::Unit::Voltage : Header::Unit::Scalar); }
+            at=comma ? comma+1 : at+n;
+        }
+        unsigned range=0;
+        const double mv=value[1]*1000;
+        if (c.query) error(-108,true);
+        else if (!ok) error(*c.argument ? -104 : -109);
+        else if ((value[0]!=1 && value[0]!=2) || !(mv>0 && mv<1e6) || !scope::VoltageRanges::index(uint32_t(mv+0.5),range)) error(-222);
+        else if (const int e=backend_.calibrate(Backend::Calibration::Gain,unsigned(value[0])-1,range,value[2])) error(e);
+    } else if (match("SYSTem:CALibration:GAIN:PROCeed")) { // The reference is on the tip (WAIT).
+        if (c.query || *c.argument) error(-108,c.query);
+        else if (!backend_.calibrationProceed()) error(-221);
+    } else if (match("SYSTem:CALibration:GAIN:SAVE")) { // Keep the reviewed gain (REVIEW).
+        if (c.query || *c.argument) error(-108,c.query);
+        else if (!backend_.calibrationSave()) error(-221);
+    } else if (match("SYSTem:CALibration:INTerleave")) { // ZT703S interleave offset: CH1 alone, interleaving, Auto.
+        if (c.query || *c.argument) error(-108,c.query);
+        else if (const int e=backend_.calibrate(Backend::Calibration::Interleave)) error(e);
+    } else if (match("SYSTem:CALibration:ABORt")) {
+        if (c.query || *c.argument) error(-108,c.query);
+        else backend_.calibrationAbort();
+    } else if (match("SYSTem:CALibration:STATe")) { // kind,state,result,percent,run[,value,value,value]
+        Backend::CalibrationStatus st;
+        if (!c.query || *c.argument) error(-108,c.query);
+        else if (!backend_.calibrationStatus(st)) error(-230,true);
+        else {
+            char values[3][20] = {};
+            for (unsigned i=0;i<st.values && i<3;++i) { values[i][0]=','; Decimal::number(st.value[i],values[i]+1,sizeof values[i]-1,6); }
+            reply("%s,%s,%s,%u,%lu%s%s%s",st.kind,st.state,st.result,st.percent,(unsigned long)st.run,values[0],values[1],values[2]);
+        }
     } else if (match("SYSTem:CALibration:FACTory:FORMat")) {
         // active_boot_policy,resolved_format (docs/SCPI.md).
         Backend::FactoryRecordReading f;
