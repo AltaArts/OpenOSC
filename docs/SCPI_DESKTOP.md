@@ -104,8 +104,9 @@ The profile is the one in force when parallel mode turns on. `*IDN?` keeps that 
 (`DS1052` or `XDM1041`), and the unprefixed commands keep following it. A new session on
 the same device gets the same profile. While parallel mode is on, `SYST:MODE` changes only
 the screen and keeps the session. After `SYST:PAR OFF` the profile follows the selected
-measurement again. If that measurement differs from the profile, the session restarts as
-after `SYST:MODE`. On the ZT703S, activating parallel mode from the DMM profile can also
+measurement again. If that measurement differs from the profile, USB reconnects as it does
+after `SYST:MODE`. Wi-Fi and Bluetooth LE SCPI keep their sessions through both commands.
+On the ZT703S, activating parallel mode from the DMM profile can also
 cause USB to re-enumerate as the scope powers up. After reconnecting, check `SYST:PAR?`
 before sending the command again.
 
@@ -253,9 +254,42 @@ The CSV returned by `DEC:DATA?` uses the protocol names `uart`, `rs232`,
 `rs485` and `dmx512`. The first three use the UART event kinds `uart_data`,
 `uart_break` and `uart_fragment`. DMX512 uses `dmx_packet`, `dmx_break` and
 `dmx_fragment` in a v3 file with four more columns; see
-[DECODER_RS485_DMX512.md](DECODER_RS485_DMX512.md). A `DEC:RES?` status of
-`ac_coupled` means an RS-485 or DMX512 source channel was AC coupled and nothing
-was decoded.
+[DECODER_RS485_DMX512.md](DECODER_RS485_DMX512.md).
+
+1-Wire reports `ONEWIRE`, the CSV
+protocol name `onewire` and the event kinds `onewire_transaction` and
+`onewire_fragment`: the ROM command is in `id_hex`, a ROM code's CRC in the
+`crc_*` columns and the presence pulse in `ack`. After Search ROM (`F0`) or
+Alarm Search (`EC`), the data bytes pack the raw search triplets, LSB first.
+
+Modbus RTU reports `MODBUS`, the
+CSV protocol name `modbus` and the event kinds `modbus_frame` and
+`modbus_fragment`: the address is in `id_hex`, the function code and its data
+in `data_hex` and the CRC-16 in the `crc_*` columns.
+
+WS2812 reports `WS2812`, the CSV
+protocol name `ws2812` and the event kinds `ws2812_led` and `ws2812_fragment`:
+the LED number is in `id_hex` (hexadecimal) and green, red and blue in `data_hex`.
+The decoder uses the original WS2812B timings and starts a new cycle at a
+50 µs low pulse. On WS2812B-V5 strips, a low pulse between 50 and 280 µs
+can restart the decoder's LED count while the strip is still shifting data.
+Use at least 20 MS/s to distinguish valid high pulses at any sampling phase.
+
+The IR remote decoder reports `IR`,
+the CSV protocol name `ir` and the event kinds `ir_nec_frame`, `ir_nec_repeat` and
+`ir_fragment`. The full NEC address is in `id_hex`, its width is in `id_bits`,
+and the four bytes as sent are in `data_hex`.
+Capture the idle-high output of an IR receiver module at 10 kS/s or more.
+
+MDIO reports `MDIO`, the CSV
+protocol name `mdio` and the event kinds `mdio_frame` and `mdio_fragment`: the PHY
+address is in `id_hex`, read or write in `rw`, the data word in `data_hex`, and for a
+read `ack` or `no_response` in `ack`. `DEC:UART:SOUR` chooses MDC's channel.
+MDIO uses the other channel. Frames carry `?` until the decoder sees a full
+32-bit preamble. Clause 45 fields are displayed by position.
+
+A `DEC:RES?` status of `ac_coupled` means a required DC-coupled input for RS-485,
+DMX512 or Modbus RTU is AC coupled.
 
 ## Protocol decoder setup
 
@@ -268,7 +302,7 @@ was being edited on the instrument at that moment, the edit is discarded.
 
 | Command | Result |
 | --- | --- |
-| `DEC:PROT <name>` | Select a protocol and switch the decoder on. The names are `UART`, `I2C`, `SPI`, `LIN`, `CAN`, `CANFD`, `RS232`, `RS485` and `DMX512`. |
+| `DEC:PROT <name>` | Select a protocol and switch the decoder on. The names are `UART`, `I2C`, `SPI`, `LIN`, `CAN`, `CANFD`, `RS232`, `RS485`, `DMX512`, `ONEWIRE`, `MODBUS`, `WS2812`, `IR`, `MDIO`. |
 | `DEC:PROT OFF` | Switch the decoder off. The protocol and all of its settings are kept. |
 | `DEC:STAT ON\|OFF` | Switch the decoder on with the protocol it last used, or off. `1` and `0` also work. |
 | `DEC:STAT?` | `1` while the decoder is on, `0` while it is off. |
@@ -289,17 +323,17 @@ and keywords are case-insensitive, in their short or long form.
 
 | Command | Range | Default | Used by |
 | --- | --- | --- | --- |
-| `DEC:UART:BAUD <n>` | 50 to 20000000 baud | 115200 | UART, RS-232, RS-485 |
+| `DEC:UART:BAUD <n>` | 50 to 20000000 baud | 115200 | UART, RS-232, RS-485, Modbus RTU |
 | `DEC:UART:BITS <n>` | 5 to 9 data bits | 8 | UART, RS-232, RS-485 |
-| `DEC:UART:PAR NONE\|EVEN\|ODD\|MARK\|SPAC` | | `NONE` | UART, RS-232, RS-485 |
-| `DEC:UART:STOP 1\|1.5\|2` | stop bits | `1` | UART, RS-232, RS-485 |
+| `DEC:UART:PAR NONE\|EVEN\|ODD\|MARK\|SPAC` | | `NONE` | UART, RS-232, RS-485, Modbus RTU |
+| `DEC:UART:STOP 1\|1.5\|2` | stop bits | `1` | UART, RS-232, RS-485, Modbus RTU |
 | `DEC:UART:BITO LSBF\|MSBF` | bit order | `LSBF` | UART, RS-232, RS-485 |
 | `DEC:UART:POL NORM\|INV` | idle high, idle low | `NORM` | UART |
-| `DEC:UART:SOUR CHAN1\|CHAN2` | shared single-ended input channel | `CHAN1` | UART, RS-232, LIN, RS-485 and DMX512 receiver mode |
+| `DEC:UART:SOUR CHAN1\|CHAN2` | shared single-ended input channel | `CHAN1` | UART, RS-232, LIN, 1-Wire, WS2812, IR remote (NEC), RS-485, DMX512 and Modbus RTU receiver mode; MDIO (MDC channel) |
 | `DEC:RS232:THR <V>` | −25 to 25 V | 0 V | RS-232 |
-| `DEC:RS485:SOUR DIFF\|CHAN1\|CHAN2` | CH1 − CH2, or a receiver's RO output on one channel | `DIFF` | RS-485, DMX512 |
-| `DEC:RS485:POL NORM\|INV` | idle high, idle low | `NORM` | RS-485, DMX512 |
-| `DEC:RS485:THR <V>` | −400 to 400 V on CH1 − CH2 | 0 V | RS-485, DMX512 |
+| `DEC:RS485:SOUR DIFF\|CHAN1\|CHAN2` | CH1 − CH2, or a receiver's RO output on one channel | `DIFF` | RS-485, DMX512, Modbus RTU |
+| `DEC:RS485:POL NORM\|INV` | idle high, idle low | `NORM` | RS-485, DMX512, Modbus RTU |
+| `DEC:RS485:THR <V>` | −400 to 400 V on CH1 − CH2 | 0 V | RS-485, DMX512, Modbus RTU |
 | `DEC:I2C:SDA CHAN1\|CHAN2` | SDA channel, with SCL on the other channel | `CHAN1` | I2C |
 | `DEC:SPI:SCLK CHAN1\|CHAN2` | clock channel, with data on the other channel | `CHAN2` | SPI |
 | `DEC:SPI:MODE <n>` | 0 to 3 | 0 | SPI |

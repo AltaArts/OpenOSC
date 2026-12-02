@@ -339,6 +339,14 @@ bool CaptureDma::stop(bool stopClock) {
     lease_.release();
     return true;
 }
+bool CaptureDma::pauseTriggerWait() {
+    {
+        CriticalSection guard;
+        if (!awaitingTrigger()) return false;
+        gate_.stop(); // Claim the still-armed capture before an edge can advance it to Post.
+    }
+    return stop(false);
+}
 void CaptureDma::service(uint32_t now) {
     // A stop that failed: the capture still owns its memory; give it up once a stop succeeds.
     if (stopFailed_) {

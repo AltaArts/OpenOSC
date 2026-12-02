@@ -50,6 +50,9 @@ bool Model::configure(const Options &options) {
         for (auto &trace : storage_.peaks)
             trace.enabled = false;
     if (options_.persistenceMs != options.persistenceMs) clearHistory();
+    for (unsigned c = 0; c < 2; ++c)
+        if (options_.densityHistoryMs(c) != options.densityHistoryMs(c))
+            storage_.persistence.restartDensityClock(c); // The new rate starts with the next fade or record.
     spectrumDirty_ = spectrumDirty_ || options_.spectrum.channel != options.spectrum.channel ||
         options_.spectrum.window != options.spectrum.window || options_.spectrum.removeDc != options.spectrum.removeDc ||
         options_.spectrum.fullRate != options.spectrum.fullRate;
@@ -134,7 +137,7 @@ bool Model::project(const scope::FrameView &frame, unsigned width, unsigned heig
     if (options_.mode == Mode::Spectrum || options_.mode == Mode::SpectrumOverlay)
         success = success && projectSpectrum(frame,spectrumDirty_);
     storage_.persistence.resize(width,height);
-    agePersistence(now);
+    storage_.persistence.advance(now, options_.persistenceMs);
     if (!success) {
         clear();
         return false;
@@ -147,6 +150,16 @@ bool Model::project(const scope::FrameView &frame, unsigned width, unsigned heig
     ++statistics_.projections;
     valid_ = true;
     return true;
+}
+bool Model::agePersistence(uint32_t now) {
+    auto &p = storage_.persistence;
+    bool changed = p.advance(now, options_.persistenceMs);
+    if (!held_) {
+        for (unsigned c = 0; c < 2; ++c)
+            if (options_.channels[c].hasDensityDuration() && p.graded(c) && p.hasPixels(c))
+                changed |= p.advanceDensity(c, now, options_.densityHistoryMs(c));
+    }
+    return changed;
 }
 void Model::hold(bool held, uint32_t now) {
     if (held && !held_) heldAt_ = now;

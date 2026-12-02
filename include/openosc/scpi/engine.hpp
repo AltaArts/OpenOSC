@@ -16,7 +16,7 @@ public:
     // The transport of the engine's session. Only a USB session (USBTMC, or the CDC port while the USB host
     // has it) may stage and install firmware (MMEM:UPLoad, SYST:RECovery:INSTall): those answer -203 in any
     // other, such as the Wi-Fi/BLE module's (companion::Link), whose clients are not authenticated.
-    enum class Transport : uint8_t { Other, Usb };
+    enum class Transport : uint8_t { Other, Usb, Companion };
     explicit Engine(Backend &backend, Transport transport = Transport::Other) : backend_(backend), transport_(transport) {
         parser_.sink(this);
     }

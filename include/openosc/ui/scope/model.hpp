@@ -93,7 +93,7 @@ public:
     bool hasReference() const { return reference_; }
     int referenceOffset() const { return referenceOffset_; }
     unsigned xyCount() const { return xyCount_; }
-    bool agePersistence(uint32_t now) { return storage_.persistence.advance(now, options_.persistenceMs); }
+    bool agePersistence(uint32_t now);
     // HOLD (GitHub #85): no record steps or ages a density plane, and the time held ages nothing after.
     void hold(bool held, uint32_t now);
     // Reduction::Adaptive decides the next projection from its record alone (a record taken while held,

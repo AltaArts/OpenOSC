@@ -59,6 +59,7 @@ bool PlotJson::parse(JsonObjectConst object, plot::Options &output) {
     o.spectrum.fullRate = false; // An older plot without fft.full_rate uses whole-record decimation.
     o.squareGrid = false;        // GitHub #223: written only when on; a plot without it has the 10 x 8 grid.
     o.counter.decimals = plot::CounterOptions::AutoDecimals; // GitHub #229: written only when not Auto.
+    for (auto &c : o.channels) c.densityDuration = 0; // Older plots use Auto.
     static constexpr const char *modes[] = {"yt", "xy","fft","yt_fft"}, *styles[] = {"vectors", "points", "envelope"};
     static constexpr const char *grids[] = {"full", "major", "axes", "none"},
                                 *math[] = {"off", "add", "subtract"};
@@ -119,6 +120,9 @@ bool PlotJson::parse(JsonObjectConst object, plot::Options &output) {
             // GitHub #85: absent in older themes (Off, the channel's colour).
             static constexpr const char *grades[] = {"off", "colors", "mono"};
             if (!choice(input, "grade", c.grade, grades)) return false;
+            uint16_t densityMs = 0;
+            if (!integer(input, "density_duration_ms", densityMs)) return false;
+            c.densityDuration = uint8_t(plot::DensityDuration::choice(densityMs));
             if (input.containsKey("grade_color")) {
                 if (!input["grade_color"].is<const char *>()) return false;
                 const uint8_t swatch = ColorCatalog::byKey(input["grade_color"].as<const char *>());

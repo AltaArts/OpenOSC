@@ -162,7 +162,11 @@ void Engine::idle(uint32_t now) {
 void Engine::poll(uint32_t now) {
     now_ = now;
     followParallel();
-    if (profileKnown_ && profile_ != meterProfile()) { reset(); closeFile(); return; }
+    // USB re-enumerates for the new identity. The wireless stream stays open and must still
+    // complete any reply already started and dispatch commands queued behind the mode change.
+    if (transport_ != Transport::Companion && profileKnown_ && profile_ != meterProfile()) {
+        reset(); closeFile(); return;
+    }
     profile_ = meterProfile(); profileKnown_ = true;
     // A stop the generator made by itself (DAC underrun, a setting above the clock's limit): -240 once
     // when the count moved (at most one a poll, never repeated for a stop already reported).

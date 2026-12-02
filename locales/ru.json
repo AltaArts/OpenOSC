@@ -860,6 +860,7 @@
         "density": "Плотность",
         "density_color": "Цвет плотности",
         "density_colors": "Цветная",
+        "density_duration": "Послесвечение",
         "density_mono": "Моно",
         "channel_on_points": "Вкл, {points} точ.",
         "channel_off_other_points": "Выкл, CH{channel} {points} точ.",
