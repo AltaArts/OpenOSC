@@ -6,6 +6,7 @@
 #include <unity.h>
 #include <cstdio>
 #include <cstring>
+#include <vector>
 
 using namespace openosc;
 using namespace openosc::decoding;
@@ -14,6 +15,35 @@ using namespace openosc::decoding::protocols;
 namespace {
 ResultSet result;
 Settings settings;
+
+// A line decoded by DmxDecoder at 5 MS/s (20 points a bit), MARK = 1: what the instrument stores, with
+// the packet's end flags on its last row only.
+struct Line {
+    static constexpr uint32_t Bit = 20;
+    std::vector<uint8_t> levels;
+    void hold(int level, uint32_t points) { levels.insert(levels.end(), points, uint8_t(level)); }
+    void slot(uint8_t value, int stop = 1) { // 8N2, LSB first; `stop` the first stop bit's level.
+        hold(0, Bit);
+        for (unsigned i = 0; i < 8; ++i) hold((value >> i) & 1, Bit);
+        hold(stop, Bit);
+        hold(1, Bit);
+    }
+    void header() { hold(0, 25 * Bit); hold(1, 3 * Bit); slot(0x00); } // 100 us BREAK, 12 us MAB, NULL START code.
+    uint32_t points() const { return uint32_t(levels.size()); }
+};
+void decode(const Line &line) {
+    DmxDecoder decoder;
+    TEST_ASSERT_TRUE(decoder.configure(false, Rational{5000000, 1}));
+    result.reset(RecordKey{}, 0, Protocol::Dmx512);
+    result.samplesPerSecond = Rational{5000000, 1};
+    settings.protocol = Protocol::Dmx512;
+    decoder.start(result, line.levels.front());
+    std::vector<Transition> t;
+    for (uint32_t i = 1; i < line.points(); ++i)
+        if (line.levels[i] != line.levels[i - 1]) t.push_back({i, line.levels[i], 0});
+    decoder.feed(t.data(), unsigned(t.size()), result);
+    decoder.finish(line.points(), result);
+}
 
 // One packet of `slots` data slots, slot n holding (n * 7 + n / 256) & 0xFF (no
 // two slots 256 apart alike), in rows of 255. The expected Detail
@@ -123,11 +153,64 @@ void test_short_packet_and_empty_packet() {
     TEST_ASSERT_EQUAL_STRING("no data", detail(1, firstData(1)));
 }
 
+// 513 slots and the record's end inside a slot after them: LEN and CUT on the last row only. The first
+// row's Detail describes the whole packet: its flags, its end and its length.
+void test_first_row_carries_the_packet_end_flags() {
+    Line line;
+    line.hold(1, 100);
+    line.header();
+    for (unsigned i = 1; i <= 513; ++i) line.slot(uint8_t(i));
+    line.hold(0, 4 * Line::Bit); // The START and three data bits of another slot.
+    decode(line);
+    TEST_ASSERT_EQUAL_UINT(3, result.count());
+    TEST_ASSERT_EQUAL_STRING("ok", TableText::code(result, 0)); // The table is per row, unchanged.
+    TEST_ASSERT_EQUAL_STRING("LEN", TableText::code(result, 2));
+    TEST_ASSERT_EQUAL_STRING("flags: CUT CHECK", detail(0, 4));
+    TEST_ASSERT_EQUAL_STRING("flags: CONT", detail(1, 4));
+    TEST_ASSERT_EQUAL_STRING("flags: CUT CONT CHECK", detail(2, 4));
+    char points[48];
+    std::snprintf(points, sizeof points, "points 100..%lu Fs 5.00MS/s", static_cast<unsigned long>(result.event(2).last));
+    TEST_ASSERT_EQUAL_STRING(points, detail(0, 2)); // To the packet's end, the last row's.
+    TEST_ASSERT_EQUAL_UINT32(line.points(), result.event(2).last);
+    TEST_ASSERT_NOT_NULL(std::strstr(detail(0, 1), "len 22.")); // 22.6 ms: BREAK, MAB and 514 slots.
+    TEST_ASSERT_NOT_NULL(std::strstr(detail(1, 1), "len 11.")); // A CONT row: its own 255 slots.
+    TEST_ASSERT_NOT_NULL(std::strstr(detail(0, 5), "SC 00 slots 1-512 of 512"));
+    TEST_ASSERT_EQUAL_UINT(64, dataLines(0));
+    TEST_ASSERT_EQUAL_STRING("505 F9 FA FB FC FD FE FF 00  ........", slotLine(0, 505));
+}
+
+// A stop bit at space in slot 300 ends a packet with FE on its second row; the next packet's rows are
+// not part of it.
+void test_first_row_carries_a_framing_error_of_a_later_row() {
+    Line line;
+    line.hold(1, 100);
+    line.header();
+    for (unsigned i = 1; i <= 299; ++i) line.slot(uint8_t(i));
+    line.slot(0x2C, 0);
+    line.hold(1, 300 * Line::Bit);
+    line.header();
+    line.slot(0x42);
+    line.hold(1, 100);
+    decode(line);
+    TEST_ASSERT_EQUAL_UINT(3, result.count());
+    TEST_ASSERT_EQUAL_STRING("ok", TableText::code(result, 0));
+    TEST_ASSERT_EQUAL_STRING("FE", TableText::code(result, 1));
+    TEST_ASSERT_EQUAL_STRING("flags: FRAMING", detail(0, 4));
+    TEST_ASSERT_NOT_NULL(std::strstr(detail(0, 5), "SC 00 slots 1-299 of 299"));
+    TEST_ASSERT_EQUAL_STRING("flags: OPEN", detail(2, 4)); // The next packet: idle at the record's end.
+    char points[48];
+    std::snprintf(points, sizeof points, "points 100..%lu Fs 5.00MS/s", static_cast<unsigned long>(result.event(1).last));
+    TEST_ASSERT_EQUAL_STRING(points, detail(0, 2));
+    TEST_ASSERT_EQUAL_STRING("297 29 2A 2B  )*+", slotLine(0, 297)); // Slot 300 and the rest are discarded.
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_first_row_lists_every_slot_of_the_packet);
     RUN_TEST(test_cont_row_lists_its_own_slots);
     RUN_TEST(test_packets_do_not_run_into_each_other);
     RUN_TEST(test_short_packet_and_empty_packet);
+    RUN_TEST(test_first_row_carries_the_packet_end_flags);
+    RUN_TEST(test_first_row_carries_a_framing_error_of_a_later_row);
     return UNITY_END();
 }
