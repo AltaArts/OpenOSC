@@ -105,6 +105,32 @@ void test_charging_not_full() {
     TEST_ASSERT_EQUAL_UINT8(100, gauge.state().percent);
 }
 
+// PC9 high with no cell on PC4: never low; a sag under NoCellMv keeps a verdict already made.
+void test_no_cell_reading_skipped() {
+    BatteryGauge gauge;
+    for (int i = 0; i < 11; ++i) gauge.digital(true, true);
+    feed(gauge, BatteryGauge::NoCellMv - 200, 4 * BatteryGauge::LowWindows);
+    TEST_ASSERT_FALSE(gauge.state().low);
+    feed(gauge, 3600, 2);
+    feed(gauge, 3380, BatteryGauge::LowWindows);
+    TEST_ASSERT_TRUE(gauge.state().low);
+    feed(gauge, BatteryGauge::NoCellMv - 200, 1);
+    TEST_ASSERT_TRUE(gauge.state().low);
+}
+
+// PC9 stuck high: a charger shows only on the charge status pin, and still ends a countdown at once.
+void test_charger_with_pc9_stuck_clears_at_once() {
+    BatteryGauge gauge;
+    for (int i = 0; i < 11; ++i) gauge.digital(true, true);
+    feed(gauge, 3600, 2);
+    feed(gauge, 3380, BatteryGauge::LowWindows);
+    TEST_ASSERT_TRUE(gauge.state().low);
+    for (int i = 0; i < 11; ++i) gauge.digital(true, false);
+    TEST_ASSERT_FALSE(gauge.state().low);
+    LowBatteryPolicy policy;
+    TEST_ASSERT_FALSE(policy.poll(gauge.state(), 61000).powerOff);
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_percent_zero_at_cutoff);
@@ -114,5 +140,7 @@ int main() {
     RUN_TEST(test_pc9_edge_restarts_verdict);
     RUN_TEST(test_charging_never_low);
     RUN_TEST(test_charging_not_full);
+    RUN_TEST(test_no_cell_reading_skipped);
+    RUN_TEST(test_charger_with_pc9_stuck_clears_at_once);
     return UNITY_END();
 }

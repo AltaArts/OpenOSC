@@ -14,8 +14,10 @@ struct BatteryState {
 // PC4 through the factory's divider scale: an estimate, not a calibrated reading. Levels are for a
 // 1S Li-ion cell under the instrument's own load. Two separate paths from each 2 s window average:
 // - bars, volts and percent follow a slow filter (about 8 s), the bars with HysteresisMv;
-// - the low verdict (LowBatteryPolicy's input, also with PC9 high) takes LowWindows consecutive raw windows under LowMv,
-//   and clears after LowWindows consecutive ones at LowMv + HysteresisMv or more. A start-up sag of one
+// - the low verdict (LowBatteryPolicy's input) takes LowWindows consecutive raw windows under LowMv, also
+//   with PC9 high (it can stick high on battery, GitHub #23), and clears after LowWindows consecutive ones at
+//   LowMv + HysteresisMv or more. With PC9 high, charging clears it at once and a window under NoCellMv (no
+//   cell on PC4) is skipped. A start-up sag of one
 //   window, or the filter still settling from it, never makes the battery low.
 // The instrument's display trim (Settings > Device > Power, GitHub #107) corrects the filtered value
 // for bars, volts and percent: shown = factory * (1000 + gain) / 1000 + offset. Set it against an
@@ -28,6 +30,7 @@ public:
     static constexpr uint16_t FullMv = 4200;
     static constexpr uint16_t TopMv = 4120; // 100 %: a full cell a few minutes off the charger, under load.
     static constexpr uint16_t HysteresisMv = 40;
+    static constexpr uint16_t NoCellMv = 3000; // A running cell browns the meter out before this.
     static constexpr uint16_t ShownStepMv = 20; // Display deadband, except at the full-charge boundary.
     static constexpr unsigned Window = 20;      // Samples per average: 2 s at the 100 ms poll.
     static constexpr uint8_t LowWindows = 3;   // 6 s of consecutive raw windows for a low verdict (and to clear it).
@@ -53,7 +56,9 @@ public:
         else if (stable_<11) ++stable_;
         if (stable_==11) {
             known_=true;
-            if (state_.external!=external) { sum_=0; averaged_=0; lowRun_=clearRun_=0; if (external) low_=false; } // A new power path: a fresh verdict; a plug-in ends a countdown.
+            if (state_.external!=external) { sum_=0; averaged_=0; lowRun_=clearRun_=0; } // A new power path: a fresh verdict.
+            // A plug-in ends a countdown at once; with PC9 stuck high it shows only as charging.
+            if (external && (!state_.external || !chargeStatusHigh)) { lowRun_=clearRun_=0; low_=state_.low=false; }
             state_.external=external; state_.full=external && chargeStatusHigh;
             if (!state_.measured) { lowRun_=clearRun_=0; low_=false; }
         }
@@ -66,8 +71,8 @@ public:
         sum_=0; averaged_=0;
         filtered_=state_.measured ? filtered_+(mv*16-filtered_)/4 : mv*16; // 1/16 mV; about 8 s to settle.
         if (!state_.measured) { lowRun_=clearRun_=0; low_=false; }
-        if (!state_.external || state_.full) qualify(mv); // Also with PC9 high (it can stick high on battery, GitHub #23), unless PC11 says charging.
-        else { lowRun_=clearRun_=0; low_=false; } // A flat cell on precharge reads under LowMv for minutes.
+        if (state_.external && !state_.full) { lowRun_=clearRun_=0; low_=false; } // Charging: a flat cell on precharge reads under LowMv for minutes.
+        else if (!state_.external || mv>=NoCellMv) qualify(mv);
         show(uint16_t((filtered_+8)/16), !state_.valid || !state_.measured);
     }
     static uint8_t percent(uint32_t millivolts) {
