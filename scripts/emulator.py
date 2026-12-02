@@ -18,6 +18,7 @@ from concurrent.futures import ThreadPoolExecutor
 import fcntl
 from functools import cache
 import hashlib
+import os
 from pathlib import Path
 import re
 import subprocess
@@ -42,15 +43,16 @@ THEME = ["src/settings/theme_parser.cpp", "src/settings/theme_json.cpp", "src/se
 
 
 @cache
-def modified(path):
+def dependency_time(name):
+    path = re.sub(r"\\(.)", r"\1", name).replace("$$", "$")
     try:
-        return path.stat().st_mtime_ns
+        return os.stat(os.path.join(ROOT, path)).st_mtime_ns
     except FileNotFoundError:
         return None
 
 
-def compile_one(command, source):
-    """One object, rebuilt when the source, a header it includes (its -MMD file) or the command changed."""
+def plan_object(command, source):
+    """Locate an object and decide if its source, headers or compile flags changed."""
     source = Path(source) if Path(source).is_absolute() else ROOT / source
     output = BUILD / "objects" / source.relative_to(ROOT).with_suffix(".o")
     depends, stamp = output.with_suffix(".d"), output.with_suffix(".cmd")
@@ -59,13 +61,17 @@ def compile_one(command, source):
         built = output.stat().st_mtime_ns
         dependencies = depends.read_text().replace("\\\n", " ").split(":", 1)[1]
         inputs = re.findall(r"(?:\\.|[^\s\\])+", dependencies)
-        paths = (ROOT / re.sub(r"\\(.)", r"\1", name).replace("$$", "$") for name in inputs)
-        if all((changed := modified(path)) is not None and changed <= built for path in paths):
-            return output
+        if all((changed := dependency_time(name)) is not None and changed <= built for name in inputs):
+            return output, None
+    return output, (command, source, output, depends, stamp, digest)
+
+
+def compile_object(job):
+    command, source, output, depends, stamp, digest = job
     output.parent.mkdir(parents=True, exist_ok=True)
+    stamp.unlink(missing_ok=True)
     subprocess.run([*command, "-MMD", "-MF", str(depends), "-c", str(source), "-o", str(output)], cwd=ROOT, check=True)
     stamp.write_text(digest)
-    return output
 
 
 def main(argv=None):
@@ -87,10 +93,12 @@ def main(argv=None):
     binary = BUILD / "emulator"
     with (BUILD / "build.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
-        modified.cache_clear()
+        dependency_time.cache_clear()
+        plans = [plan_object(command, source) for command, sources in ((CC, c_sources), (CXX, cpp_sources))
+                 for source in sources]
         with ThreadPoolExecutor() as pool:
-            objects = list(pool.map(lambda s: compile_one(CC, s), c_sources))
-            objects += list(pool.map(lambda s: compile_one(CXX, s), cpp_sources))
+            list(pool.map(compile_object, (job for _, job in plans if job)))
+        objects = [output for output, _ in plans]
         linked = binary.with_suffix(".tmp")
         subprocess.run([*CXX, *map(str, objects), "-lX11", "-lm", "-o", str(linked)], cwd=ROOT, check=True)
         linked.replace(binary)

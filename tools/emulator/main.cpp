@@ -36,6 +36,7 @@ namespace {
 constexpr int Width = 320, Height = 240, Scale = 3;
 uint16_t screens[2][Width * Height];
 const uint16_t *front = screens[0];
+mode_t outputMode;
 
 void flush(lv_display_t *display, const lv_area_t *, uint8_t *data) {
     front = reinterpret_cast<const uint16_t *>(data);
@@ -82,8 +83,10 @@ bool writeFile(FILE *file, const void *data, size_t bytes) {
 // A named output only replaces the destination after the complete file has been written.
 template <class Writer> bool replaceFile(const char *path, Writer write) {
     struct stat existing{};
+    mode_t permissions = outputMode;
     if (lstat(path, &existing) == 0) {
         if (!S_ISREG(existing.st_mode)) { errno = EINVAL; return false; }
+        permissions = existing.st_mode & 0777;
     } else if (errno != ENOENT) return false;
     const std::string destination(path);
     const size_t slash = destination.rfind('/');
@@ -91,7 +94,7 @@ template <class Writer> bool replaceFile(const char *path, Writer write) {
     temporary += ".openosc-output-XXXXXX";
     const int fd = mkstemp(temporary.data());
     if (fd < 0) return false;
-    FILE *file = fdopen(fd, "wb");
+    FILE *file = fchmod(fd, permissions) == 0 ? fdopen(fd, "wb") : nullptr;
     if (file && write(file) && std::rename(temporary.c_str(), path) == 0) return true;
     const int error = errno;
     if (!file) close(fd);
@@ -527,6 +530,9 @@ int dumpTheme(const char *path) {
 
 int main(int argc, char **argv) {
     std::setvbuf(stdout, nullptr, _IOLBF, 0); // Status lines appear at once, also through a pipe.
+    const mode_t mask = umask(0);
+    umask(mask);
+    outputMode = 0666 & ~mask;
     std::string script;
     const char *shot = nullptr, *dump = nullptr, *themePath = nullptr, *shotDirectory = nullptr;
     for (int i = 1; i + 1 < argc; i += 2) {
