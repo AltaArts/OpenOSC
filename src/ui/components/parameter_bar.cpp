@@ -123,6 +123,10 @@ void ParameterBar::fit(unsigned i) {
         const auto choice = TextFit::choose(candidates, policy, width, height); // The label as arranged: a shorter one takes a smaller face.
         TextDiagnostics::report(part ? "ParameterBar.value" : "ParameterBar.title", candidates, policy, choice, width, height);
         TextFit::apply(label, choice);
+        // A smaller face sits on the nominal one's baseline, level with the other cards' texts.
+        const auto *face = choice.font ? choice.font : nominal;
+        const int drop = (nominal->line_height - nominal->base_line) - (face->line_height - face->base_line);
+        if (lv_obj_get_style_translate_y(label, LV_PART_MAIN) != drop) lv_obj_set_style_translate_y(label, drop, 0);
     }
 }
 void ParameterBar::resized(lv_event_t *event) {
