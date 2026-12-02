@@ -128,7 +128,7 @@ void test_frames_without_preamble() {
     TEST_ASSERT_BITS_HIGH(Framing, result.event(2).flags);
 }
 
-// Before 32 ones or a whole frame, where a frame starts is not known: Ambiguous, as an SPI word without CS.
+// Without a full preamble, even consecutive whole frames can be misaligned.
 void test_first_frame_without_preamble_is_ambiguous() {
     Bus bus;
     bus.ones(3);
@@ -140,20 +140,23 @@ void test_first_frame_without_preamble_is_ambiguous() {
     TEST_ASSERT_EQUAL_UINT(2, result.count());
     TEST_ASSERT_BITS_HIGH(Ambiguous, result.event(0).flags);
     TEST_ASSERT_EQUAL_HEX16(0x3100, word(result.event(0)));
-    TEST_ASSERT_BITS_LOW(Problems, result.event(1).flags); // After a whole frame: aligned.
-
-    Bus malformed;
-    malformed.ones(1);
-    malformed.bits("01" "00" "01100" "00000" "10" "0000000000000000"); // Invalid clause 22 opcode.
-    malformed.ones(1);
-    malformed.bits(WriteFrame);
-    malformed.ones(1);
-    malformed.bits(ReadFrame);
-    decode(malformed);
-    TEST_ASSERT_EQUAL_UINT(3, result.count());
-    TEST_ASSERT_BITS_HIGH(Ambiguous | Framing, result.event(0).flags);
     TEST_ASSERT_BITS_HIGH(Ambiguous, result.event(1).flags);
-    TEST_ASSERT_BITS_LOW(Problems, result.event(2).flags);
+    TEST_ASSERT_EQUAL_HEX16(0x0000, word(result.event(1)));
+}
+
+void test_misaligned_whole_frame_keeps_alignment_unknown() {
+    Bus bus;
+    bus.bits("10" "0011000100000000"); // Tail of the read at the start of the capture.
+    bus.ones(1);
+    bus.bits("01" "01" "00001" "00100" "10" "1010101111001101");
+    bus.ones(1);
+    bus.bits(ReadFrame);
+    bus.ones(1);
+    bus.bits("01" "01" "00011" "00010" "10" "0000000011111111");
+    bus.ones(2);
+    decode(bus);
+    TEST_ASSERT_GREATER_OR_EQUAL_UINT(2, result.count());
+    for (unsigned i = 0; i < result.count(); ++i) TEST_ASSERT_BITS_HIGH(Ambiguous, result.event(i).flags);
 }
 
 void test_frame_checks() {
@@ -411,6 +414,7 @@ int main() {
     RUN_TEST(test_ti_write_frame);
     RUN_TEST(test_frames_without_preamble);
     RUN_TEST(test_first_frame_without_preamble_is_ambiguous);
+    RUN_TEST(test_misaligned_whole_frame_keeps_alignment_unknown);
     RUN_TEST(test_frame_checks);
     RUN_TEST(test_clock_pauses_end_nothing);
     RUN_TEST(test_record_edges);
