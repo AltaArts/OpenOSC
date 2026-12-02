@@ -53,9 +53,15 @@ bool Model::configure(const Options &options) {
     for (unsigned c = 0; c < 2; ++c)
         if (options_.densityHistoryMs(c) != options.densityHistoryMs(c))
             storage_.persistence.restartDensityClock(c); // The new rate starts with the next fade or record.
-    spectrumDirty_ = spectrumDirty_ || options_.spectrum.channel != options.spectrum.channel ||
+    const bool spectrumChanged = options_.spectrum.channel != options.spectrum.channel ||
         options_.spectrum.window != options.spectrum.window || options_.spectrum.removeDc != options.spectrum.removeDc ||
         options_.spectrum.fullRate != options.spectrum.fullRate;
+    // FFT averages (GitHub #335): another count, or another view showing the FFT (FFT, Y-T+FFT, or
+    // either after a view without it), shows its own mean from the current frame.
+    const bool restart = spectrumChanged || options_.spectrum.averages != options.spectrum.averages ||
+        (options.showsSpectrum() && options_.mode != options.mode);
+    spectrumDirty_ = spectrumDirty_ || restart;
+    spectrumRestart_ = spectrumRestart_ || restart;
     options_ = options;
     // Graded channels in a time view only (X-Y and the FFT keep their own drawing): a change clears.
     const bool time = options.mode == Mode::Time || options.mode == Mode::SpectrumOverlay;
@@ -80,7 +86,8 @@ bool Model::project(const scope::FrameView &frame, unsigned width, unsigned heig
     }
     const auto &m = frame.metadata();
     const bool fresh = !valid_ || m.sequence != metadata_.sequence || m.timestampUs != metadata_.timestampUs;
-    bool reset = width != viewport_.width || height != viewport_.height || m.samples != metadata_.samples || m.ring != metadata_.ring ||
+    // The record's context (what its samples mean); reset adds the plot geometry, which the FFT does not use.
+    bool context = m.samples != metadata_.samples || m.ring != metadata_.ring ||
                  m.timebaseNs != metadata_.timebaseNs || m.rolling!=metadata_.rolling ||
                  m.interleaveOffset != metadata_.interleaveOffset || m.interleaveMatch != metadata_.interleaveMatch ||
                  m.samplesPerSecond.numerator != metadata_.samplesPerSecond.numerator ||
@@ -88,11 +95,12 @@ bool Model::project(const scope::FrameView &frame, unsigned width, unsigned heig
     for (unsigned c = 0; c < 2; ++c) {
         const auto &a = m.channels[c];
         const auto &b = metadata_.channels[c];
-        reset = reset || a.enabled != b.enabled || a.calibrated != b.calibrated ||
+        context = context || a.enabled != b.enabled || a.calibrated != b.calibrated ||
                 a.millivoltsPerDivision != b.millivoltsPerDivision || a.probeNumerator != b.probeNumerator ||
                 a.probeDenominator != b.probeDenominator || a.voltsPerCode != b.voltsPerCode ||
                 a.zeroCode != b.zeroCode || a.analogPosition != b.analogPosition || a.coupling != b.coupling;
     }
+    bool reset = context || width != viewport_.width || height != viewport_.height;
     const auto &edge = m.triggerEdge, &before = metadata_.triggerEdge; // What the crossing is found for (#34).
     const bool alignment = m.origin != metadata_.origin || m.layout != metadata_.layout ||
                            m.triggered != metadata_.triggered || m.triggerIndex != metadata_.triggerIndex ||
@@ -100,6 +108,10 @@ bool Model::project(const scope::FrameView &frame, unsigned width, unsigned heig
                            edge.channel != before.channel;
     const bool fftMarkerChanged = options_.spectrum.fullRate && !m.triggered && !m.rolling &&
         (m.pretriggerKnown != metadata_.pretriggerKnown || (m.pretriggerKnown && m.pretrigger != metadata_.pretrigger));
+    // The same frame re-read (origin, layout) or a full-rate window placed anew (its trigger) changes
+    // the FFT's input: one calculation replaces the shown result. A plot geometry change does not.
+    const bool spectrumInput = fresh || context || fftMarkerChanged || m.origin != metadata_.origin || m.layout != metadata_.layout ||
+        (options_.spectrum.fullRate && (m.triggered != metadata_.triggered || m.triggerIndex != metadata_.triggerIndex));
     if (!fresh && !dirty_ && !reset && !alignment && !fftMarkerChanged && readoutWidth_ == readoutWidth)
         return true;
     if (!fresh && alignment)
@@ -130,13 +142,13 @@ bool Model::project(const scope::FrameView &frame, unsigned width, unsigned heig
             clear();
             return false;
         }
-    spectrumDirty_ = spectrumDirty_ || fresh || reset || alignment || fftMarkerChanged;
+    spectrumDirty_ = spectrumDirty_ || spectrumInput;
     if (fresh && held_) resetAdaptive(); // A record taken while held (Single) has no stream behind it.
     bool success = true;
     if (options_.mode == Mode::XY) success = projectXY(frame);
     else if (options_.mode != Mode::Spectrum) success = projectTime(frame, fresh, now, cache);
     if (options_.mode == Mode::Spectrum || options_.mode == Mode::SpectrumOverlay)
-        success = success && projectSpectrum(frame,spectrumDirty_);
+        success = success && projectSpectrum(frame, spectrumDirty_, fresh && !context); // A repaint never counts twice.
     storage_.persistence.resize(width,height);
     storage_.persistence.advance(now, options_.persistenceMs);
     if (!success) {

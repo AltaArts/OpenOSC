@@ -512,6 +512,20 @@ bool InstrumentBackend::calibrationStatus(CalibrationStatus &s) {
     return true;
 }
 const char *InstrumentBackend::version() const { return OPENOSC_VERSION; }
+scpi::InstrumentFeatures InstrumentBackend::instrumentFeatures() const { return {board::Current::Name, board::Current::Features}; }
+scpi::SpectrumReading InstrumentBackend::spectrumReading() const {
+    const auto &a = application_;
+    if (!a.uiReady_ || a.state_.mode != MeasurementMode::Oscilloscope || a.state_.settingsOpen ||
+        a.panel_ == ApplicationController::Panel::Bode) return {};
+    const auto &model = a.view_.waveform().model();
+    if (!model.spectrumCurrent()) return {};
+    const auto &result = model.spectrum();
+    const auto &options = model.options().spectrum;
+    const auto &channel = model.metadata().channels[options.channel];
+    const double scale = channel.calibrated ? channel.voltsPerCode * channel.probeNumerator / channel.probeDenominator : 0;
+    return {model.spectrumMagnitudes(), model.spectrumRevision(), unsigned(options.channel) + 1,
+            result.bins, result.averaged, unsigned(options.window), result.binHz, result.peakHz, scale, result.hasPeak};
+}
 bool InstrumentBackend::frameKey(char *out, size_t capacity) const {
     if (!lease_.valid()) return false;
     const auto &k = leaseKey_;

@@ -1580,6 +1580,7 @@
         "controls_fft_scale": "FFT scale",
         "controls_fft_remove_dc": "FFT remove DC",
         "controls_fft_full_rate": "FFT full rate",
+        "controls_fft_averages": "FFT averages",
         "controls_counter_source": "Counter",
         "controls_counter_average": "Readings averaged",
         "controls_counter_decimals": "Decimals",

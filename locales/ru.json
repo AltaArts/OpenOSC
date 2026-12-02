@@ -1443,6 +1443,7 @@
             "full": "FFT на полной частоте",
             "short": "FFT полная частота"
         },
+        "controls_fft_averages": "Усреднение FFT",
         "controls_counter_source": "Счётчик",
         "controls_counter_average": "Усреднение показаний",
         "controls_counter_decimals": "Десятичные знаки",

@@ -1,4 +1,5 @@
 #include "openosc/application/controller.hpp"
+#include "openosc/application/menu_rows.hpp"
 #include "openosc/i18n/text.hpp"
 #include "openosc/platform/input.hpp"
 #include "openosc/ui/editors/scope_actions.hpp"
@@ -118,7 +119,7 @@ void ApplicationController::resetPan(uint32_t now) {
     view_.waveform().configure(options);
     if (!held) queuePlotSave(now);
 }
-bool ApplicationController::centerTrigger(uint32_t now) {
+bool ApplicationController::centerTrigger(uint32_t now, const MenuRequest *remote) {
     auto options = view_.waveform().options();
     if (options.mode != plot::Mode::Time && options.mode != plot::Mode::SpectrumOverlay) {
         view_.notify(Tooltip::Unavailable, tr(TextId::MsgCenterTriggerNeedsYT), now);
@@ -127,7 +128,9 @@ bool ApplicationController::centerTrigger(uint32_t now) {
     auto request = data_.scopeRequest();
     const bool held = data_.scopeHeld();
     request.trigger.position = 500;
-    if (!request.same(data_.scopeRequest()) && !applyScope(request, now, ScopeApply::StageIfHeld)) {
+    const bool changed = !request.same(data_.scopeRequest());
+    if (remote && changed && !held) remote->releaseCapture();
+    if (changed && !applyScope(request, now, ScopeApply::StageIfHeld)) {
         view_.notify(Tooltip::Unavailable, tr(TextId::MsgFinishDataTransferFirst), now);
         return false;
     }

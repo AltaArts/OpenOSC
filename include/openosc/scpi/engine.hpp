@@ -51,6 +51,8 @@ private:
     bool common(const Command &command);
     bool scopeStateCommand(const Command &command);
     bool scopeCommand(const Command &command);
+    bool analysisDataCommand(const Command &command);
+    void openAnalysisBlock(const char *metadata, unsigned bytes);
     bool channelCommand(const Command &command);
     bool waveformCommand(const Command &command);
     bool meterCommand(const Command &command) { return meterSystemCommand(command) || meterProfileCommand(command); }
@@ -84,6 +86,14 @@ private:
     void decodeSwitch(const Command &command, bool state);
     void decodeApply(const decoding::Settings &settings); // Valid as a whole (else -221), then the backend's.
     bool systemCommand(const Command &command); // Idle settings and MMEMory: (system.cpp), either profile.
+    bool settingsCommand(const Command &command); // SYSTem:SET, SYSTem:SET?, SYSTem:SET:KEYS? (settings.cpp), either profile.
+    // Menus (GitHub #333, menu.cpp): <menu>:CONTrol[:OPTions], the layouts and colours, ANAL:ACT and
+    // BODE:ACT, each in the profile whose menus they are. menuQuery: a header whose query takes the row
+    // as its argument (dispatch's queryArgument).
+    bool menuCommand(const Command &command);
+    static bool menuQuery(const char *header);
+    void menuRows(const Command &command, Menu menu, bool options);
+    void menuOptions(Menu menu, const char *name, const char *start);
     void endFile();
     // MMEM:DATA?: FatFs read in the foreground only (USB's background pass runs inside FAT writes).
     void fillStage();

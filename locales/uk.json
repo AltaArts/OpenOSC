@@ -395,7 +395,7 @@
         "storage_full": "Накопичувач заповнено",
         "storage_free": "Вільно: {size} KiB",
         "gain_probe_ratio": "{numerator}:{denominator} (вхід CH{channel})",
-        "gain_no_factory_scale": "Немає заводського масштабу",
+        "gain_no_factory_scale": "Без заводського масштабу",
         "gain_none": "немає",
         "factory": "Заводське",
         "uptime": {
@@ -1136,7 +1136,10 @@
         "zero_failed_factory": "помилка: заводське калібрування недоступне",
         "zero_restore_failed": "готово; запис не відновлено: RUN або перезапуск",
         "calibration_outcome": "{name}: {outcome}",
-        "calibration_key": "Калібрування",
+        "calibration_key": {
+            "full": "Калібрування",
+            "short": "Калібрув."
+        },
         "match_check_tones": "Перевірка тонами",
         "match_median_improvement": "Медіанне покращення",
         "match_reference": "Опорне",
@@ -1470,6 +1473,7 @@
             "full": "FFT на повній частоті",
             "short": "FFT повна частота"
         },
+        "controls_fft_averages": "Усереднення FFT",
         "controls_counter_source": "Лічильник",
         "controls_counter_average": "Усереднення показів",
         "controls_counter_decimals": "Десяткові знаки",

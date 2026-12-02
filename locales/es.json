@@ -2060,6 +2060,7 @@
             "full": "FFT a velocidad completa",
             "short": "FFT vel. completa"
         },
+        "controls_fft_averages": "Promedios FFT",
         "controls_counter_source": "Contador",
         "controls_counter_average": {
             "full": "Lecturas promediadas",

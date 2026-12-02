@@ -3,6 +3,85 @@
 These commands work over USBTMC and the virtual COM port. The existing
 `WAV:PRE?` and `WAV:DATA?` commands retain their per-channel interface.
 
+## Capabilities
+
+`SYST:CAP?` returns a CSV line of `KEY=value` fields. The fields identify the board
+(`MODEL`), firmware version (`FW`), number of scope inputs (`CHAN`), maximum record
+depth (`REC`), generator driver (`GEN`), DMM count class (`DMM`), and interleave
+mode (`INTL`, `SEL` for selectable CH1 interleave or `AUTO` for timebase-driven
+interleave). `PAR=1` indicates parallel measurements. `UPL=1` and `INST=1`
+indicate firmware upload and installation over USB. Those commands require a USB
+session even when the capability query is sent over Wi-Fi.
+
+`DATA` and `CAL` are semicolon-separated lists. Data kinds include `WAVE`,
+`ENV`, `VIEW`, `MEAS`, `SPEC`, `BODE`, and `DEC`. `CONT`, `MENU`, `LOOKS`,
+and `BODECTL` advertise the menu, action, appearance, and Bode control commands.
+Zero and gain calibration are listed on both models. `INT` is listed on the ZT703S.
+Clients should ignore keys and kinds they do not recognize.
+
+## Menu controls
+
+| Command | Result |
+| --- | --- |
+| `<menu>:CONT? <row>` | A choice replies with `index,"name"`. A number replies with its current integer value. |
+| `<menu>:CONT:OPT? <row>[,<start>]` | One page of choice names as `total,count,"name",...`. The index starts at zero. For another page, add `count` to the previous `start`. |
+| `<menu>:CONT <row>,<value>` | Commits an index or a number using the menu's limits and apply path. |
+| `ANAL:ACT <action>` | Runs `CENTERCHANNELS`, `RESETPAN`, `TRIGGERMIDPOINT`, `ARMSINGLE`, `SAVECSV`, or `SAVERAW`. |
+| `BODE:ACT <action>` | Runs `OPEN`, `RUN`, `STOP`, `SETUP`, `PLOT`, `RESULTS`, `SAVECSV`, or `EXIT`. |
+
+Use `DISP` for the Display menu, `CHAN1` and `CHAN2` for the Channel menu,
+`ACQ` for Acquisition, `MEAS` for Measurements, and `SYST:DMM` for the DMM.
+Bode Setup uses `BODE:CONT`. Layouts and colors use `ANAL:LAY`, `SOUR:LAY`,
+`SYST:DMM:LAY` and `ANAL:COL` in place of `<menu>:CONT` in the commands above.
+
+Unavailable rows and writes blocked by an active instrument operation queue `-221`.
+A capture-changing write gives back the issuing session's waveform lease before
+applying the change. Other sessions retain their own leases.
+
+Before a Bode sweep captures its first point, USBTMC and the current CDC or
+Wireless Module session give back their waveform record leases. An interrupted
+waveform block keeps its announced length and queues `-230`.
+
+### Settings paths
+
+| Command | Result |
+| --- | --- |
+| `SYST:SET? "path"` | The current setting as a JSON number, Boolean, or string. |
+| `SYST:SET "path",value` | Applies one setting using the menu and `settings.json` validation. |
+| `SYST:SET:KEYS? "path"[,start]` | `total,count` followed by the paths under a group or the choices for a setting. Start at zero and advance by `count`. Pass `""` to list all supported paths. |
+
+For example, `SYST:SET "display.brightness",65` adjusts the backlight and
+`SYST:SET:KEYS? "display.language"` lists languages supported by this build.
+
+## FFT and Bode data
+
+| Command | Result |
+| --- | --- |
+| `WAV:SPEC?` | The spectrum shown by the scope's FFT or FFT overlay view. The payload begins with `revision,CHANn,bins,binHz,peakHz,voltsPerCode,window,averaged` and LF, followed by `bins` float32 magnitudes in ADC codes, starting at DC. |
+| `BODE:STAT?` | `state,points,measured,sweep`. States are `IDLE`, `RUN`, `DONE`, `STOPPED`, and `FAILED`. The sweep ID starts at zero and changes when a sweep starts, including sweeps started at the instrument. |
+| `BODE:DATA?` | The same status fields and LF, followed by `measured` rows. Each row contains frequency in Hz, gain in dB, and phase in degrees as float32, then the point flags as uint32. |
+
+Both data queries return IEEE 488.2 definite-length blocks. All numbers after the
+ASCII header are little-endian. The trailing LF is outside the declared block.
+The data queries share the waveform preview and measurement workspace. A busy
+workspace returns `NAN` and queues `-200`. The snapshots remain stable while the
+next acquisition or Bode point is processed and require no waveform record lease.
+
+`WAV:SPEC?` returns `NAN` and queues `-221` until a usable FFT is displayed.
+`CHANn` identifies the physical input. `binHz` is the frequency spacing,
+`peakHz` is `NAN` when no peak was found, and `voltsPerCode` is zero when the
+input has no calibration. The window is `RECT`, `HANN`, `HAMMING`, or
+`BLACKMAN`. `averaged` counts the frames contributing to the displayed power mean,
+up to the selected averaging count. Choose Off, 4, 16 or 64 in **Analyze → Display →
+FFT → FFT averages**, or use `DISP:CONT FFTAVERAGE`. The selected count is stored
+as `plot.fft.averages` in the theme when averaging is on. Changes to the FFT input
+or view restart the mean. Repainting a held frame leaves the count unchanged.
+
+The Bode flags use the same bits as the CSV.
+The gain is valid when `flags & 0x3F7` is zero. Phase additionally requires
+`flags & 0x08` to be zero. Bit `0x400` marks an average with fewer valid records
+than requested.
+
 ## Scope calibration
 
 These commands run the procedures from Settings > Device > Scope calibration. The client asks the

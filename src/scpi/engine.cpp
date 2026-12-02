@@ -247,13 +247,15 @@ void Engine::dispatch(const Command &c) {
     usbtrace::mark(usbtrace::Tag::Command, head);
     if (c.error) { error(c.error, c.query); return; }
     if (c.block) { if (!uploadCommand(c)) arbitraryCommand(c); return; } // Only MMEM:UPL:DATA and SOUR:ARB:DATA take a block (blockBegin).
+    if (settingsCommand(c)) return; // The path is an argument to both the query and the write.
     const bool queryArgument = Header::matches(c.header, "WAVeform:MEASure") || Header::matches(c.header, "WAVeform:ENVelope") ||
                                Header::matches(c.header, "WAVeform:VIEW") ||
                                Header::matches(c.header, "MMEMory:CATalog") ||
                                Header::matches(c.header, "MMEMory:DATA") ||
                                Header::matches(c.header, "DECode:LIN:LENGth");
-    if (c.query && *c.argument && !queryArgument) { error(-108,true); return; }
-    if (common(c) || systemCommand(c) || uploadCommand(c) || generatorCommand(c) || decodeCommand(c)) return;
+    if (c.query && *c.argument && !queryArgument && !menuQuery(c.header)) { error(-108,true); return; }
+    if (common(c) || systemCommand(c) || uploadCommand(c) || generatorCommand(c) || decodeCommand(c) ||
+        analysisDataCommand(c) || menuCommand(c)) return;
     if (meterPrefixed(c)) return;
     if (!parallelLatched_) {
         if (backend_.multimeter() ? meterCommand(c) : scopeStateCommand(c) || scopeCommand(c)) return;

@@ -19,7 +19,7 @@ template<class Block> bool ApplicationController::layoutKeys(uint32_t keys, ui::
     using Outcome = ui::PropertyNavigator::Outcome;
     const auto outcome = navigator_.keys(keys, editor);
     if (outcome == Outcome::Back) return true;
-    if (outcome == Outcome::Changed && editor.order() != field) { field = editor.order(); changed(now); applyLooks(); }
+    if (outcome == Outcome::Changed) keepLayout(editor.order(), field, now);
     view_.properties(editor, navigator_);
     return false;
 }
@@ -76,10 +76,13 @@ void ApplicationController::scopeColorsKeys(uint32_t keys, uint32_t now) {
         colorsEditor_.reset(action);
         navigator_.reset(colorsEditor_.index(action));
     }
-    if ((outcome == Outcome::Changed || outcome == Outcome::Activate) && colorsEditor_.appearance() != prefs_.scope.appearance) {
-        prefs_.scope.appearance = colorsEditor_.appearance();
-        changed(now); applyLooks();
-    }
+    if (outcome == Outcome::Changed || outcome == Outcome::Activate) applyScopeColors(colorsEditor_.appearance(), now);
     view_.properties(colorsEditor_, navigator_);
+}
+// The Scope colours (COLORS' keys, ANAL:COL): a different appearance saved and repainted (view only).
+void ApplicationController::applyScopeColors(const ScopeAppearance &appearance, uint32_t now) {
+    if (appearance == prefs_.scope.appearance) return;
+    prefs_.scope.appearance = appearance;
+    changed(now); applyLooks();
 }
 } // namespace openosc

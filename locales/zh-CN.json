@@ -1248,6 +1248,7 @@
         "controls_fft_scale": "FFT 刻度",
         "controls_fft_remove_dc": "FFT 去直流",
         "controls_fft_full_rate": "FFT 全速率",
+        "controls_fft_averages": "FFT 平均",
         "controls_counter_source": "计数器",
         "controls_counter_average": "读数平均",
         "controls_counter_decimals": "小数位数",
