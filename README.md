@@ -352,6 +352,13 @@ on the storage drive are not needed by the stock firmware and can be deleted.
 The [factory block backup](#optional-back-up-the-factory-block) is not needed for this. It is a
 safety copy for the unlikely case that the block itself is ever damaged.
 
+## Copying screenshots
+
+In OpenOSC, open **Settings → Files & USB → Recovery USB files** and connect the USB cable.
+Copy the images from `openosc/SCREENSHOTS` on the Recovery drive, then safely eject the drive.
+The device records timestamps after **Wireless Module → Sync time**. Otherwise new screenshots
+have no timestamp on the drive. Some systems display January 1, 1980 for an unset FAT timestamp.
+
 ## Building
 
 Requirements: [PlatformIO](https://platformio.org/). The ST platform and the ARM toolchain are
