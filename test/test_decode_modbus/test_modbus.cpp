@@ -285,6 +285,17 @@ void test_record_edges() {
     TEST_ASSERT_EQUAL_UINT8(7, result.event(0).count); // No byte is known to be the CRC: all are data.
     TEST_ASSERT_FALSE(ModbusDecoder::crcChecked(result.event(0)));
 
+    Line space; // Time held at space after a broken stop bit cannot establish a silent interval.
+    space.idle();
+    space.frame({0x11, 0x03, 0x00, 0x6B, 0x00, 0x03, 0x76});
+    space.character(0x87, 0, 0);
+    space.hold(0, 4 * Char);
+    space.hold(1, 2 * Bit);
+    decode(space);
+    TEST_ASSERT_EQUAL_UINT(1, result.count());
+    TEST_ASSERT_BITS_HIGH(Framing | NotChecked | uint16_t(DecodeEvent::Cut), result.event(0).flags);
+    TEST_ASSERT_FALSE(ModbusDecoder::crcChecked(result.event(0)));
+
     Line inside; // The record ends inside a character.
     inside.idle();
     inside.frame({0x11, 0x03, 0x00});

@@ -51,6 +51,7 @@ private:
     void release(ResultSet &result); // The oldest held byte is no CRC byte: into the CRC and the payload.
     void close(bool complete, uint32_t limit, ResultSet &result);
     void fragment(uint32_t end, ResultSet &result);
+    uint32_t silentPoints(uint32_t end) const;
     uint16_t base() const { return clock_.low() ? uint16_t(FsLow) : uint16_t(0); }
     BitClock clock_;
     CharacterFormat format_;

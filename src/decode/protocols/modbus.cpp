@@ -36,6 +36,10 @@ void ModbusDecoder::feed(const Transition *transitions, unsigned count, ResultSe
     if (!configured_) return;
     for (unsigned i = 0; i < count; ++i) edge(transitions[i].index, (transitions[i].level ? 1 : 0) ^ int(inverted_), result);
 }
+uint32_t ModbusDecoder::silentPoints(uint32_t end) const {
+    const uint32_t start = lastEnd_ > markSince_ ? lastEnd_ : markSince_;
+    return end > start ? end - start : 0;
+}
 void ModbusDecoder::edge(uint32_t index, int level, ResultSet &result) {
     if (level_ < 0) { // The level held since the record began.
         level_ = int8_t(level ^ 1);
@@ -57,7 +61,7 @@ void ModbusDecoder::edge(uint32_t index, int level, ResultSet &result) {
         state_ = State::Idle;
     }
     if (state_ == State::Frame) {
-        const uint32_t gap = index > lastEnd_ ? index - lastEnd_ : 0;
+        const uint32_t gap = silentPoints(index);
         if (atLeast(gap, t35_)) close(true, index, result);
         else if (gap > t15_ + 1) writer_.edit(result).flags |= SyncError;
     }
@@ -149,7 +153,7 @@ void ModbusDecoder::finish(uint32_t samples, ResultSet &result) {
     rx_.cancel();
     if (state_ == State::Frame) {
         if (inside) lastEnd_ = samples;
-        const bool silent = !inside && level_ == 1 && samples > lastEnd_ && atLeast(samples - lastEnd_, t35_);
+        const bool silent = !inside && level_ == 1 && atLeast(silentPoints(samples), t35_);
         close(silent, samples, result);
     } else if (state_ == State::Hunt) {
         fragment(samples, result);
