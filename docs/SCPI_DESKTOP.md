@@ -236,7 +236,9 @@ The CSV returned by `DEC:DATA?` uses the protocol names `uart`, `rs232`,
 [DECODER_RS485_DMX512.md](DECODER_RS485_DMX512.md). 1-Wire reports `ONEWIRE`, the CSV
 protocol name `onewire` and the event kinds `onewire_transaction` and
 `onewire_fragment`: the ROM command is in `id_hex`, a ROM code's CRC in the
-`crc_*` columns and the presence pulse in `ack`. A `DEC:RES?` status of
+`crc_*` columns and the presence pulse in `ack`. The bytes after the ROM command
+are the raw slots, LSB first: after Search ROM (`F0`) or Alarm Search (`EC`) they
+hold the search's bit triplets, and no ROM code is extracted. A `DEC:RES?` status of
 `ac_coupled` means an RS-485 or DMX512 source channel was AC coupled and nothing
 was decoded.
 

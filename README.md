@@ -244,7 +244,9 @@ Captured on a ZT703S running OpenOSC. The Bode screens replay a recorded twin-T 
   **1-Wire** decodes standard speed on one channel (DQ, DC coupled): each reset with its presence
   pulse, the ROM command and the bytes after it. After Read ROM (33h) or Match ROM (55h) it checks
   the CRC of the ROM code. A reset without a presence pulse shows NAK, a presence pulse or slot
-  outside the DS18B20 datasheet's limits shows TIM. Overdrive speed is not decoded.
+  outside the DS18B20 datasheet's limits shows TIM. The slots after the ROM command are shown as raw
+  bytes, LSB first: the three slots of each Search ROM (F0h) or Alarm Search (ECh) bit are not
+  resolved into a ROM code. Overdrive speed is not decoded.
 - Bode analyzer (**Analyze → Bode (FRA)**): gain and phase of a circuit against frequency with the
   built-in generator, cursors, −3 dB corner `fc` for low-pass and high-pass responses,
   cutoffs `f1` and `f2` with measured center `f0` for band-pass and notch responses,

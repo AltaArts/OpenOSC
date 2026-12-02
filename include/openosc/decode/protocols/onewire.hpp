@@ -17,7 +17,10 @@ namespace openosc::decoding::protocols {
 // FsLow says the record cannot tell a 1 from a 0 (15 us are fewer than MinPointsPerBit points). It does
 // not cover a master's shortest low: tLOW1 allows 1 us, and a low shorter than a point is not in the
 // record at all, so the bits after it shift unseen. No rate the decoder can ask for rules that out.
-// Bits are LSB first, eight a byte from the first slot after the presence window. One OneWireTransaction
+// Bits are LSB first, eight a byte from the first slot after the presence window. Every slot after the
+// ROM command is raw: Search ROM (F0h) and Alarm Search (ECh) send each ROM bit as three slots (the bit,
+// its complement, the master's choice), and those slots are packed into bytes like any others, with no
+// ROM code or CRC taken from them. One OneWireTransaction
 // event from a reset to the last slot before the next reset (that slot's start and 60 us, or its rising
 // edge when that is later):
 //   field  bits 0-7 the ROM command (the first byte), bit 8 it was received, bits 12-31 the reset low
