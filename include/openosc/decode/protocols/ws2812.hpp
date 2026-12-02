@@ -3,10 +3,13 @@
 
 namespace openosc::decoding::protocols {
 // WS2812 / WS2812B ("NeoPixel") on one line (DIN, idle low), from the lengths of its high and low
-// times. The limits are the WS2812B datasheet's ("Data transfer time", TH + TL = 1.25 us +-600 ns):
+// times. The limits are the original WS2812B datasheet's ("Data transfer time", TH + TL = 1.25 us
+// +-600 ns):
 //   0 code  high 0.4 us +-150 ns (T0H);
 //   1 code  high 0.8 us +-150 ns (T1H);
-//   reset   low for 50 us or more (RES): the next bit is the first of LED 1.
+//   reset   low for 50 us or more (RES): the next bit is the first of LED 1. The WS2812B-V5 latches only
+//           after 280 us of low: on such a strip a low of 50..280 us inside a refresh cycle starts a new
+//           count here while the LEDs go on shifting.
 // A bit is a 1 when its high time is 0.6 us or more, the middle of the gap between the two codes
 // (0.55..0.65 us); a high time inside that gap is Ambiguous. SyncError: a high time under 0.25 us or
 // over 0.95 us, or a bit (rise to rise) under 0.65 us or over 1.85 us that no reset ends. The limits
@@ -19,8 +22,8 @@ namespace openosc::decoding::protocols {
 //   aux    bits 0-4 the bits received of a LED that is not whole (1..23), bits 24-31 the segment group
 //   payload green, red, blue (the whole bytes of a LED that is not whole)
 // Flags: Ambiguous, SyncError, Framing (a reset before the LED's 24th bit), Cut (the record ends before
-// it), Open (the last LED of the record, no reset after it: more may follow), FsLow (0.4 us are fewer
-// than MinPointsPerBit points).
+// it), Open (the last LED of the record, no reset after it: more may follow), FsLow (separates() false:
+// a code within its limits can be measured on the wrong side of the decision).
 // The first refresh cycle needs its reset in the record: bits before the first 50 us of low are one Cut
 // Ws2812Fragment. The WS2812's own times (T0H 0.35 us, T1H 0.7 us) fall on the same sides of 0.6 us.
 // Four-byte LEDs (RGBW) are not decoded.
@@ -31,6 +34,11 @@ public:
     static constexpr unsigned BitsPerLed = 24;
     // False (nothing decoded) when 0.4 us are fewer than two points at this Fs.
     bool configure(const Rational &samplesPerSecond);
+    // An edge is known to a point, so a high time t is measured as floor(t Fs) or ceil(t Fs) points. True
+    // when every 0 code (up to 0.55 us) measures under the decision (0.6 us rounded up to points) and every
+    // 1 code (from 0.65 us) at or over it, whatever the edges' phase: ceil(0.55 us Fs) < ceil(0.6 us Fs)
+    // <= floor(0.65 us Fs). Always at 20 MS/s or more (0.05 us is a point); below that only at some rates.
+    static bool separates(const Rational &samplesPerSecond);
     void start(ResultSet &result, int initialLevel) override;
     void feed(const Transition *transitions, unsigned count, ResultSet &result) override;
     void finish(uint32_t samples, ResultSet &result) override;

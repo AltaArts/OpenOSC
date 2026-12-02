@@ -1,17 +1,31 @@
 #include "openosc/decode/protocols/ws2812.hpp"
 
 namespace openosc::decoding::protocols {
+namespace {
+uint64_t pointsAtLeast(const Rational &fs, uint32_t ns) { // ceil(ns * Fs / 1e9): fs valid, numerator not 0.
+    const uint64_t perSecond = uint64_t(1000000000u) * fs.denominator;
+    return (uint64_t(ns) * fs.numerator + perSecond - 1) / perSecond;
+}
+uint64_t pointsAtMost(const Rational &fs, uint32_t ns) { // floor(ns * Fs / 1e9).
+    return uint64_t(ns) * fs.numerator / (uint64_t(1000000000u) * fs.denominator);
+}
+} // namespace
+bool Ws2812Decoder::separates(const Rational &fs) {
+    if (!fs.valid() || !fs.numerator) return false;
+    const uint64_t decision = pointsAtLeast(fs, DecideNs);
+    return pointsAtLeast(fs, T0HNs + HighToleranceNs) < decision && decision <= pointsAtMost(fs, T1HNs - HighToleranceNs);
+}
 // Every limit in points, once: the fewest points p whose length floor(p * ns a point) is at least `ns`,
 // ceil(ns * Fs / 1e9). The comparisons in edge() and finish() are then counts of points.
 bool Ws2812Decoder::configure(const Rational &fs) {
     configured_ = false;
     if (!fs.valid() || !fs.numerator) return false;
     const uint64_t perSecond = uint64_t(1000000000u) * fs.denominator; // ns * Fs = ns * numerator / perSecond.
-    const auto atLeast = [&](uint32_t ns) { return uint32_t((uint64_t(ns) * fs.numerator + perSecond - 1) / perSecond); };
+    const auto atLeast = [&](uint32_t ns) { return uint32_t(pointsAtLeast(fs, ns)); };
     const uint64_t pointNs = (perSecond + fs.numerator - 1) / fs.numerator;
     if (pointNs * 2 > T0HNs) return false;
     const uint32_t point = uint32_t(pointNs);
-    low_ = point * MinPointsPerBit > T0HNs;
+    low_ = !separates(fs);
     // One point of tolerance: a length within a point of a limit is taken as meeting it.
     resetPoints_ = atLeast(ResetNs - point);
     bitShort_ = atLeast(BitNs - BitToleranceNs - point);

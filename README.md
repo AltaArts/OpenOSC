@@ -243,8 +243,11 @@ Captured on a ZT703S running OpenOSC. The Bode screens replay a recorded twin-T 
 
   **WS2812** (WS2812B, "NeoPixel") decodes the data line of an LED strip on one channel: one row a
   LED with its number and its green, red and blue bytes, as they are sent. The record must hold the
-  reset before the first LED, 50 us of low, and needs at least 12.5 MS/s (five points in 0.4 us).
-  A bit outside the WS2812B datasheet's times shows TIM. Four-byte RGBW LEDs are not decoded.
+  reset before the first LED, 50 us of low. At 20 MS/s or more every bit within the original WS2812B
+  datasheet's times is told apart whatever its edges' phase; at lower rates Fs LOW shows where a
+  0 or 1 at its limit can be read wrong. A bit outside those times shows TIM. The WS2812B-V5 latches
+  only after 280 us of low: a pause of 50 to 280 us on such a strip restarts the LED count here.
+  Four-byte RGBW LEDs are not decoded.
 - Bode analyzer (**Analyze → Bode (FRA)**): gain and phase of a circuit against frequency with the
   built-in generator, cursors, −3 dB corner `fc` for low-pass and high-pass responses,
   cutoffs `f1` and `f2` with measured center `f0` for band-pass and notch responses,

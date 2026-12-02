@@ -233,10 +233,77 @@ void test_sample_rate_limits() {
     assertLed(0, 1, 0x12, 0x34, 0xA5); // On clean edges it still reads.
     TEST_ASSERT_BITS_HIGH(FsLow, result.event(0).flags);
     Ws2812Decoder decoder;
-    TEST_ASSERT_TRUE(decoder.configure(Rational{12500000, 1}));  // Five points in 0.4 us.
+    TEST_ASSERT_TRUE(decoder.configure(Rational{12500000, 1}));
     TEST_ASSERT_FALSE(decoder.configure(Rational{4000000, 1}));  // Under two.
     TEST_ASSERT_FALSE(decoder.configure(Rational{0, 1}));
     TEST_ASSERT_FALSE(decoder.configure(Rational{1, 1u << 24}));
+}
+
+// Fs = m * 100 kHz; one point is 10000 ticks, so t ns are t * m ticks. An edge at T ticks is seen at the
+// first point at or after it: ceil(T / 10000).
+constexpr uint32_t TicksPerPoint = 10000;
+uint32_t pointOf(uint64_t ticks) { return uint32_t((ticks + TicksPerPoint - 1) / TicksPerPoint); }
+// Every phase of the edges against the points, without the closed form: is any 0 code (high up to
+// 550 ns) measured at or over the 0.6 us decision, or any 1 code (from 650 ns) under it?
+bool separatesAtEveryPhase(uint32_t m) {
+    const uint32_t decision = pointOf(uint64_t(600) * m); // The fewest points of 0.6 us or more.
+    for (uint32_t r = 0; r < TicksPerPoint; ++r) {
+        const auto measured = [&](uint32_t ns) { return pointOf(r + uint64_t(ns) * m) - pointOf(r); };
+        if (measured(550) >= decision || measured(650) < decision) return false;
+    }
+    return true;
+}
+// A reset, one LED whose 1s are 650 ns and 0s 550 ns high in 1.25 us bits, a reset; every edge `phase`
+// ticks late. Decoded at m * 100 kHz.
+void decodeLimits(uint32_t m, uint32_t phase, uint32_t value) {
+    std::vector<Transition> edges;
+    uint64_t at = phase + uint64_t(60000) * m;
+    for (unsigned i = 24; i-- > 0;) {
+        edges.push_back({pointOf(at), 1, 0});
+        edges.push_back({pointOf(at + uint64_t((value >> i) & 1 ? 650 : 550) * m), 0, 0});
+        at += uint64_t(1250) * m;
+    }
+    const uint32_t samples = pointOf(at + uint64_t(60000) * m);
+    Ws2812Decoder decoder;
+    const Rational fs{m * 100000u, 1};
+    TEST_ASSERT_TRUE(decoder.configure(fs));
+    result.reset(RecordKey{}, 0, Protocol::Ws2812);
+    result.samplesPerSecond = fs;
+    decoder.start(result, 0);
+    decoder.feed(edges.data(), unsigned(edges.size()), result);
+    decoder.finish(samples, result);
+    TEST_ASSERT_EQUAL_UINT(1, result.count());
+}
+bool decodedAs(uint32_t value) {
+    const auto &e = result.event(0);
+    const uint8_t *grb = result.pool(e.payload);
+    return e.count == 3 && (uint32_t(grb[0]) << 16 | uint32_t(grb[1]) << 8 | grb[2]) == value;
+}
+
+// FsLow is exactly the rates where some phase can misread a code at its limit (5 to 40 MS/s, 100 kHz
+// apart), and the codes at their limits decode at every phase where it is not set.
+void test_discrimination_quality() {
+    for (uint32_t m = 50; m <= 400; ++m)
+        TEST_ASSERT_EQUAL_MESSAGE(separatesAtEveryPhase(m), Ws2812Decoder::separates(Rational{m * 100000u, 1}), "Fs / 100 kHz");
+    TEST_ASSERT_TRUE(Ws2812Decoder::separates(Rational{12400000, 1}));  // Under five points in 0.4 us.
+    TEST_ASSERT_FALSE(Ws2812Decoder::separates(Rational{40000000, 3})); // 13.3 MS/s: over five.
+    TEST_ASSERT_FALSE(Ws2812Decoder::separates(Rational{0, 1}));
+    constexpr uint32_t Value = 0xA5C30F;
+    for (const uint32_t m : {124u, 125u, 160u, 200u, 250u})
+        for (uint32_t phase = 0; phase < TicksPerPoint; phase += 37) {
+            decodeLimits(m, phase, Value);
+            TEST_ASSERT_TRUE(decodedAs(Value));
+            TEST_ASSERT_BITS_LOW(FsLow, result.event(0).flags);
+        }
+    for (const uint32_t m : {100u, 150u}) { // 10 and 15 MS/s: FsLow, and some phase reads a bit wrong.
+        bool wrong = false;
+        for (uint32_t phase = 0; phase < TicksPerPoint && !wrong; ++phase) {
+            decodeLimits(m, phase, Value);
+            TEST_ASSERT_BITS_HIGH(FsLow, result.event(0).flags);
+            wrong = !decodedAs(Value);
+        }
+        TEST_ASSERT_TRUE(wrong);
+    }
 }
 
 // What the table, Detail, the annotation strip and Save CSV make of a LED.
@@ -310,6 +377,7 @@ int main() {
     RUN_TEST(test_led_cut_short_by_a_reset);
     RUN_TEST(test_record_edges);
     RUN_TEST(test_sample_rate_limits);
+    RUN_TEST(test_discrimination_quality);
     RUN_TEST(test_table_and_csv_texts);
     return UNITY_END();
 }
