@@ -345,7 +345,11 @@ bool CaptureDma::pauseTriggerWait() {
         if (!awaitingTrigger()) return false;
         gate_.stop(); // Claim the still-armed capture before an edge can advance it to Post.
     }
-    return stop(false);
+    // Preserve the Auto wait when the link takes a turn between captures.
+    const bool waiting = autoWaiting_;
+    if (!stop(false)) return false;
+    autoWaiting_ = waiting;
+    return true;
 }
 void CaptureDma::service(uint32_t now) {
     // A stop that failed: the capture still owns its memory; give it up once a stop succeeds.

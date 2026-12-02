@@ -200,9 +200,8 @@ class DataAccess : private calibration::ZeroInstrument, private generator::BusCl
     const DmmSessionRecorder &meterSession() const { return session_; }
     DmmSessionRecorder &meterSession() { return session_; }
     uint32_t scopeCaptures() const { return capture_.completed(); }
-#if defined(__arm__)
+    // The Wireless Module's turn on the bus (Link::poll): true when no fast capture runs now.
     bool companionWindow(bool stopping, bool starved);
-#endif
     // The newest frame a reader is given (acquireScope's rule): finite records and Roll snapshots
     // alike, once serviceScopeFrames accepted them (Auto, an edge, forced). Takes no lease.
     uint32_t scopeFrameSequence() const { return acceptedSequence_; }

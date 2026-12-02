@@ -452,20 +452,20 @@ bool DataAccess::stopCapture(bool stopClock) {
     releaseCaptureRegion();
     return true;
 }
-#if defined(__arm__)
 bool DataAccess::companionWindow(bool stopping, bool starved) {
     if (capture_.state() != scope::FrameMailbox::State::Capturing) return true;
     if (stopping) return stopCapture(false);
     if (holdPending_ || internalCapture()) return false;
     const auto &metadata = capture_.metadata();
     if (!fastTransfers(metadata.samplesPerSecond.value(), scope::pointsPerWord(metadata.layout))) return true;
-    // Normal and Single can remain armed indefinitely. Re-arm after giving the module a turn.
-    // Let the ordinary trigger status reach WAIT before interrupting the armed record.
-    if (!starved || !triggerWaiting_ || !capture_.pauseTriggerWait()) return false;
+    // A starved module gets a turn from a capture whose gate is armed, waiting for an edge: Normal and
+    // Single indefinitely, Auto until its timeout (GitHub #301, #321). The capture re-arms afterwards.
+    // Auto keeps its wait. A pre-trigger fill, a triggered record and a force in flight complete first.
+    const bool waits = triggerWaiting_ || request_.trigger.mode == scope::TriggerMode::Auto;
+    if (!starved || !waits || forcePending_ || forcedSequence_ || !capture_.pauseTriggerWait()) return false;
     releaseCaptureRegion();
     return true;
 }
-#endif
 // The memory of a capture that ended without a published record (stopped, failed, timed out) goes
 // back to the arena. A region is held only while the capture mailbox is Capturing or Ready.
 void DataAccess::releaseCaptureRegion() {
