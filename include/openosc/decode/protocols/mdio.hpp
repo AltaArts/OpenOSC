@@ -64,7 +64,7 @@ private:
     EventWriter writer_;
     uint32_t lastEdge_ = 0, frameLast_ = 0, fragmentFirst_ = 0, fragmentLast_ = 0, shift_ = 0;
     uint16_t flags_ = 0;
-    uint8_t bits_ = 0, ones_ = 0;
+    uint8_t bits_ = 0, ones_ = 0, consecutiveOnes_ = 0;
     int8_t clock_ = -1, data_ = -1;
     State state_ = State::Hunt;
     bool configured_ = false, seenEdge_ = false, aligned_ = false, idleAfter_ = true, fragment_ = false, low_ = false;

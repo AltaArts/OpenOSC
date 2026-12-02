@@ -13,7 +13,7 @@ void MdioDecoder::start(ResultSet &result, int level) {
     writer_.reset();
     queue_.reset(options_.windowPoints, options_.clockChannel);
     lastEdge_ = frameLast_ = fragmentFirst_ = fragmentLast_ = shift_ = 0;
-    flags_ = 0; bits_ = ones_ = 0;
+    flags_ = 0; bits_ = ones_ = consecutiveOnes_ = 0;
     clock_ = data_ = -1;
     state_ = State::Hunt;
     seenEdge_ = aligned_ = fragment_ = low_ = false;
@@ -53,11 +53,13 @@ void MdioDecoder::clock(const Transition &t, bool ambiguous, ResultSet &result) 
 }
 // One bit latched at `index`. Outside a frame a 0 after at least one 1 starts one.
 void MdioDecoder::bit(unsigned value, uint32_t index, bool ambiguous, ResultSet &result) {
+    if (!value || ambiguous) consecutiveOnes_ = 0;
+    else if (consecutiveOnes_ < PreambleBits) ++consecutiveOnes_;
+    if (consecutiveOnes_ == PreambleBits) aligned_ = true;
     if (state_ != State::Frame) {
         if (value) {
             idleAfter_ = true;
             if (ones_ < 255) ++ones_;
-            if (ones_ >= PreambleBits) aligned_ = true; // 32 ones: no frame can be in progress.
             if (state_ == State::Hunt) { stray(index); fragment(result); state_ = State::Idle; } // The first idle bit.
             return;
         }
