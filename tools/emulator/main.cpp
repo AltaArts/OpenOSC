@@ -16,6 +16,9 @@
 #include <X11/Xutil.h>
 #include <X11/keysym.h>
 #include <sys/stat.h>
+#include <unistd.h>
+#include <algorithm>
+#include <cerrno>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
@@ -68,7 +71,36 @@ void chunk(std::vector<uint8_t> &out, const char *type, const std::vector<uint8_
     out.insert(out.end(), data.begin(), data.end());
     put32(out, crc32(0, out.data() + start, out.size() - start));
 }
-bool writePng(const char *path) {
+bool writeFile(FILE *file, const void *data, size_t bytes) {
+    if (!file) return false;
+    if (std::fwrite(data, 1, bytes, file) == bytes) return std::fclose(file) == 0;
+    const int error = errno;
+    std::fclose(file);
+    errno = error;
+    return false;
+}
+// A named output only replaces the destination after the complete file has been written.
+template <class Writer> bool replaceFile(const char *path, Writer write) {
+    struct stat existing{};
+    if (lstat(path, &existing) == 0) {
+        if (!S_ISREG(existing.st_mode)) { errno = EINVAL; return false; }
+    } else if (errno != ENOENT) return false;
+    const std::string destination(path);
+    const size_t slash = destination.rfind('/');
+    std::string temporary = slash == std::string::npos ? "" : destination.substr(0, slash + 1);
+    temporary += ".openosc-output-XXXXXX";
+    const int fd = mkstemp(temporary.data());
+    if (fd < 0) return false;
+    FILE *file = fdopen(fd, "wb");
+    if (file && write(file) && std::rename(temporary.c_str(), path) == 0) return true;
+    const int error = errno;
+    if (!file) close(fd);
+    std::remove(temporary.c_str());
+    errno = error;
+    return false;
+}
+bool writePng(FILE *file) {
+    if (!file) return false;
     std::vector<uint8_t> raw; // Filter byte 0, then RGB per row.
     raw.reserve(Height * (1 + Width * 3));
     for (int y = 0; y < Height; ++y) {
@@ -98,10 +130,7 @@ bool writePng(const char *path) {
     chunk(png, "IHDR", header);
     chunk(png, "IDAT", z);
     chunk(png, "IEND", {});
-    auto *file = std::fopen(path, "wb");
-    if (!file) return false;
-    const bool ok = std::fwrite(png.data(), 1, png.size(), file) == png.size();
-    return std::fclose(file) == 0 && ok;
+    return writeFile(file, png.data(), png.size());
 }
 
 // ---- The multimeter: one function as the DMM controller would report it. ----
@@ -125,6 +154,7 @@ constexpr Mode Modes[] = {
 };
 constexpr unsigned ModeCount = sizeof Modes / sizeof *Modes;
 enum ModeIndex { VDc, VAc, Ohm, Continuity, Diode, Capacitance, ADc, MvDc };
+enum class KeyResult { Applied, Unrecognized, Quit };
 
 // ---- The scope: a CH1 sine and a CH2 square, CH1 drifting so the trace moves. ----
 constexpr unsigned Samples = 4096;
@@ -169,17 +199,30 @@ struct Emulator {
     // theme.json: parsed by the firmware's ThemeParser; a rejected file keeps the theme on screen.
     bool loadTheme(bool announce) {
         auto *file = std::fopen(themePath.c_str(), "rb");
-        if (!file) { std::fprintf(stderr, "theme: cannot open %s\n", themePath.c_str()); return false; }
+        if (!file) {
+            std::fprintf(stderr, "theme: cannot open %s: %s\n", themePath.c_str(), std::strerror(errno));
+            if (announce) view.notify(Tooltip::Unavailable, "Cannot open theme.json", lv_tick_get());
+            return false;
+        }
         static char text[ThemeParser::MaxBytes + 2];
         const size_t bytes = std::fread(text, 1, sizeof text, file);
+        const bool readError = std::ferror(file) != 0;
         std::fclose(file);
         const char *problem = nullptr;
         static char reason[96];
-        if (bytes > ThemeParser::MaxBytes) problem = "theme.json is larger than 10240 bytes";
+        if (readError) problem = "Cannot read theme.json";
+        else if (bytes > ThemeParser::MaxBytes) problem = "theme.json is larger than 10240 bytes";
         else {
             static auto parsed = std::make_unique<Theme>();
             if (ThemeParser::parse(text, bytes, *parsed)) {
                 theme = *parsed;
+                bool icons = false;
+                for (auto &screen : theme.elements) {
+                    auto &icon = screen[unsigned(ElementId::Icon)];
+                    icons |= icon.visible;
+                    icon.visible = false;
+                }
+                if (icons) std::fputs("theme: external BMP icons are omitted from the preview and require validation on the device\n", stderr);
                 rebuild();
                 std::printf("theme: loaded %s\n", themePath.c_str());
                 return true;
@@ -187,7 +230,7 @@ struct Emulator {
             static DynamicJsonDocument document(32768);
             const auto error = deserializeJson(document, text, bytes);
             if (error) std::snprintf(reason, sizeof reason, "theme.json syntax error: %s", error.c_str());
-            else std::snprintf(reason, sizeof reason, "theme.json rejected: a key or value out of range");
+            else std::snprintf(reason, sizeof reason, "theme.json rejected by the firmware parser");
             problem = reason;
         }
         std::fprintf(stderr, "theme: %s (previous theme kept)\n", problem);
@@ -226,16 +269,17 @@ struct Emulator {
         const double magnitude = std::fabs(shown);
         // The ZT703S ranges end at 2.5, 25, 250 and 2500 counts of the unit: the digit layout follows them.
         const int decimals = magnitude >= 250 ? 1 : magnitude >= 25 ? 2 : magnitude >= 2.5 ? 3 : 4;
+        const double counts = std::round(magnitude * std::pow(10, decimals));
         std::snprintf(r.unit, sizeof r.unit, "%s%s", chosen.text, m.baseUnit);
         std::strcpy(r.rawUnit, r.unit);
-        if (overload) {
+        if (overload || !std::isfinite(counts) || counts > 99999) {
             std::strcpy(r.mainText, "OL");
             r.primary = {0, m.quantity, DataStatus::Overload};
             return r;
         }
         std::snprintf(r.mainText, sizeof r.mainText, "%.*f", decimals, shown);
         r.decimals = uint8_t(decimals);
-        r.rawMagnitude = uint32_t(std::lround(magnitude * std::pow(10, decimals)));
+        r.rawMagnitude = uint32_t(counts);
         r.primary = {si, m.quantity, DataStatus::Ok};
         return r;
     }
@@ -248,11 +292,10 @@ struct Emulator {
         dirty = false;
         double si = value[mode];
         if (jitter && !held) si *= 1 + std::uniform_real_distribution<double>(-2e-4, 2e-4)(random);
-        const auto r = reading(si);
-        shown = r;
+        if (!held || !shown.sequence) shown = reading(si);
         if (!held) {
-            if (overload) history.overload(now);
-            else { statistics.push(r.primary); history.push(si, now); }
+            if (shown.primary.status == DataStatus::Overload) history.overload(now);
+            else { statistics.push(shown.primary); history.push(si, now); }
         }
         ui::MeterContext context;
         context.statistics = &statistics;
@@ -262,8 +305,8 @@ struct Emulator {
         context.showBar = bar;
         context.showStatistics = stats;
         context.nowUs = now;
-        view.multimeter(r, held, DataStatus::Ok, context);
-        view.multimeterStatus(r, held, DataStatus::Ok);
+        view.multimeter(shown, held, DataStatus::Ok, context);
+        view.multimeterStatus(shown, held, DataStatus::Ok);
     }
 
     void scopeTick() {
@@ -272,18 +315,21 @@ struct Emulator {
         if (!dirty && (held || now - lastFrame < 50000)) return;
         lastFrame = now;
         dirty = false;
-        if (!held) phase += 0.15;
-        for (unsigned i = 0; i < Samples; ++i) {
-            const double noise = jitter ? std::uniform_real_distribution<double>(-1.5, 1.5)(random) : 0;
-            const auto ch1 = int8_t(std::lround(40 * std::sin(i * cycles * 2 * M_PI / Samples + phase) + noise));
-            const auto ch2 = int8_t(i % 256 < 128 ? -35 : -75);
-            samples[i] = uint8_t(ch1) | uint16_t(uint8_t(ch2)) << 8;
+        if (!held || !sequence) {
+            phase += 0.15;
+            for (unsigned i = 0; i < Samples; ++i) {
+                const double noise = jitter ? std::uniform_real_distribution<double>(-1.5, 1.5)(random) : 0;
+                const auto ch1 = int8_t(std::lround(40 * std::sin(i * cycles * 2 * M_PI / Samples + phase) + noise));
+                const auto ch2 = int8_t(i % 256 < 128 ? -35 : -75);
+                samples[i] = uint8_t(ch1) | uint16_t(uint8_t(ch2)) << 8;
+            }
+            ++sequence;
         }
         scope::FrameMetadata metadata;
         metadata.samples = metadata.ring = Samples;
         metadata.samplesPerSecond = {2048000, 1};
         metadata.timebaseNs = 200000;
-        metadata.sequence = ++sequence;
+        metadata.sequence = sequence;
         metadata.triggered = true;
         metadata.layout = scope::Layout::Linear;
         for (auto &channel : metadata.channels) {
@@ -308,18 +354,28 @@ struct Emulator {
         restart();
     }
     bool screenshot() {
-        char path[512];
-        struct stat existing{};
-        do std::snprintf(path, sizeof path, "%s/shot-%03u.png", shotDirectory.c_str(), shots++);
-        while (!stat(path, &existing)); // Never overwrite a shot from an earlier session.
+        std::string path;
+        FILE *file;
+        do {
+            char name[32];
+            std::snprintf(name, sizeof name, "shot-%03u.png", shots++);
+            path = shotDirectory + "/" + name;
+            file = std::fopen(path.c_str(), "wbx");
+        } while (!file && errno == EEXIST);
+        if (!file) { std::fprintf(stderr, "screenshot: cannot open %s: %s\n", path.c_str(), std::strerror(errno)); return false; }
+        tick();
         lv_obj_invalidate(lv_screen_active());
         lv_refr_now(nullptr);
-        if (!writePng(path)) { std::fprintf(stderr, "screenshot: cannot write %s\n", path); return false; }
-        std::printf("screenshot: %s\n", path);
+        if (!writePng(file)) {
+            std::fprintf(stderr, "screenshot: cannot write %s: %s\n", path.c_str(), std::strerror(errno));
+            std::remove(path.c_str());
+            return false;
+        }
+        std::printf("screenshot: %s\n", path.c_str());
         return true;
     }
-    bool key(const std::string &k) {
-        if (k == "q" || k == "Escape") return false;
+    KeyResult key(const std::string &k) {
+        if (k == "q" || k == "Escape") return KeyResult::Quit;
         if (k == "m") { state.mode = meter() ? MeasurementMode::Oscilloscope : MeasurementMode::Multimeter; held = false; rebuild(); }
         else if (k == "s") screenshot();
         else if (k == "l") { language = (language + 1) % i18n::languageCount(); rebuild(); }
@@ -329,6 +385,7 @@ struct Emulator {
         else if (!meter()) {
             if (k == "Up") cycles = std::min(512.0, cycles * 1.25);
             else if (k == "Down") cycles = std::max(2.0, cycles / 1.25);
+            else return KeyResult::Unrecognized;
             dirty = true;
         }
         else if (k == "F1" || k == "1") select(mode == VDc ? VAc : VDc);
@@ -343,7 +400,8 @@ struct Emulator {
         else if (k == "b") { bar = !bar; dirty = true; }
         else if (k == "a") { stats = !stats; dirty = true; }
         else if (k == "r") restart();
-        return true;
+        else return KeyResult::Unrecognized;
+        return KeyResult::Applied;
     }
 };
 
@@ -367,7 +425,12 @@ int window(Emulator &emulator, lv_display_t *display) {
     if (!x) { std::fputs("No X display: set DISPLAY, or use --script/--shot\n", stderr); return 2; }
     const int screen = DefaultScreen(x);
     Visual *visual = DefaultVisual(x, screen);
-    if (DefaultDepth(x, screen) < 24) { std::fputs("Needs a 24-bit TrueColor display\n", stderr); return 2; }
+    if (DefaultDepth(x, screen) != 24 || visual->c_class != TrueColor ||
+        visual->red_mask != 0xFF0000 || visual->green_mask != 0x00FF00 || visual->blue_mask != 0x0000FF) {
+        std::fputs("Needs an X11 display with 24-bit RGB TrueColor\n", stderr);
+        XCloseDisplay(x);
+        return 2;
+    }
     const Window w = XCreateSimpleWindow(x, RootWindow(x, screen), 0, 0, Width * Scale, Height * Scale, 0, 0, 0);
     XStoreName(x, w, "OpenOSC emulator - m scope/meter, F1-F4 or 1-4 function, Up/Down, o OL, h HOLD, d display, f digits, b bar, a stats, l language, s screenshot, q quit");
     XSizeHints hints{};
@@ -382,13 +445,19 @@ int window(Emulator &emulator, lv_display_t *display) {
     const GC gc = DefaultGC(x, screen);
     static uint32_t pixels[Width * Scale * Height * Scale];
     XImage *image = XCreateImage(x, visual, 24, ZPixmap, 0, reinterpret_cast<char *>(pixels), Width * Scale, Height * Scale, 32, 0);
+    if (!image || image->bits_per_pixel != 32) {
+        std::fputs("Cannot create the X11 image buffer\n", stderr);
+        if (image) { image->data = nullptr; XDestroyImage(image); }
+        XCloseDisplay(x);
+        return 2;
+    }
 
     uint64_t lastTick = nowUs();
     for (bool running = true; running;) {
-        while (XPending(x)) {
+        while (running && XPending(x)) {
             XEvent event;
             XNextEvent(x, &event);
-            if (event.type == KeyPress) running = emulator.key(keyName(XLookupKeysym(&event.xkey, 0)));
+            if (event.type == KeyPress) running = emulator.key(keyName(XLookupKeysym(&event.xkey, 0))) != KeyResult::Quit;
             else if (event.type == ClientMessage && Atom(event.xclient.data.l[0]) == close) running = false;
         }
         const uint64_t now = nowUs();
@@ -419,7 +488,14 @@ int headless(Emulator &emulator, lv_display_t *display, const std::string &scrip
     while (start <= script.size()) {
         const size_t end = script.find(',', start);
         const std::string k = script.substr(start, end == std::string::npos ? std::string::npos : end - start);
-        if (!k.empty() && !emulator.key(k)) break;
+        if (!k.empty()) {
+            const auto result = emulator.key(k);
+            if (result == KeyResult::Quit) break;
+            if (result == KeyResult::Unrecognized) {
+                std::fprintf(stderr, "Unknown key for the current screen: %s\n", k.c_str());
+                return 2;
+            }
+        }
         emulator.tick();
         if (end == std::string::npos) break;
         start = end + 1;
@@ -428,7 +504,10 @@ int headless(Emulator &emulator, lv_display_t *display, const std::string &scrip
     for (int i = 0; i < 100; ++i) { lv_tick_inc(20); emulator.tick(); } // 2 s: the needle settles.
     lv_obj_invalidate(lv_screen_active());
     lv_refr_now(display);
-    if (!writePng(shot)) { std::fprintf(stderr, "Cannot write %s\n", shot); return 2; }
+    if (!replaceFile(shot, writePng)) {
+        std::fprintf(stderr, "Cannot write %s: %s\n", shot, std::strerror(errno));
+        return 2;
+    }
     std::printf("%s: %s\n", shot, emulator.meter() ? Modes[emulator.mode].name : "Scope");
     return 0;
 }
@@ -437,9 +516,8 @@ int dumpTheme(const char *path) {
     static char text[ThemeParser::MaxBytes + 1];
     const size_t bytes = ThemeJson::encode(Theme::defaults(), text, sizeof text);
     if (!bytes) { std::fputs("theme: encode failed\n", stderr); return 2; }
-    auto *file = std::fopen(path, "wb");
-    if (!file || std::fwrite(text, 1, bytes, file) != bytes || std::fclose(file)) {
-        std::fprintf(stderr, "theme: cannot write %s\n", path);
+    if (!replaceFile(path, [bytes](FILE *file) { return writeFile(file, text, bytes); })) {
+        std::fprintf(stderr, "theme: cannot write %s: %s\n", path, std::strerror(errno));
         return 2;
     }
     std::printf("theme: stock theme written to %s (%zu bytes)\n", path, bytes);
@@ -472,7 +550,7 @@ int main(int argc, char **argv) {
         emulator.themePath = themePath;
         struct stat info{};
         if (!stat(themePath, &info)) emulator.themeTime = int64_t(info.st_mtim.tv_sec) * 1000000000 + info.st_mtim.tv_nsec;
-        if (!emulator.loadTheme(false) && shot) return 2;
+        if (!emulator.loadTheme(!shot) && shot) return 2;
     }
     return shot ? headless(emulator, display, script, shot) : window(emulator, display);
 }

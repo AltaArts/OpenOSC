@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Desktop emulator: the multimeter and scope screens through the firmware's real views in an X11
-window (tools/emulator/main.cpp). Needs gcc, g++ and libX11, nothing else; LVGL, the fonts, ArduinoJson
-and CMSIS-DSP come from vendor/ and src/ as in scripts/test_ui_screens.py.
+"""Desktop emulator for the multimeter and scope screens on Linux with X11.
+Builds with gcc, g++ and the libX11 development headers, including for headless use.
+It uses the firmware's views and the same source lists as scripts/test_ui_screens.py.
+The preview does not display or validate the device's external BMP icons.
 
   python3 scripts/emulator.py                           # build and open the window
   python3 scripts/emulator.py --dump-theme my.json      # write the stock theme.json to start from
@@ -14,8 +15,11 @@ l language, t reload theme, s screenshot (build/emulator/shots), q quit.
 """
 import argparse
 from concurrent.futures import ThreadPoolExecutor
+import fcntl
+from functools import cache
 import hashlib
 from pathlib import Path
+import re
 import subprocess
 import sys
 
@@ -37,6 +41,14 @@ THEME = ["src/settings/theme_parser.cpp", "src/settings/theme_json.cpp", "src/se
          "src/settings/plot_parser.cpp"]
 
 
+@cache
+def modified(path):
+    try:
+        return path.stat().st_mtime_ns
+    except FileNotFoundError:
+        return None
+
+
 def compile_one(command, source):
     """One object, rebuilt when the source, a header it includes (its -MMD file) or the command changed."""
     source = Path(source) if Path(source).is_absolute() else ROOT / source
@@ -44,9 +56,11 @@ def compile_one(command, source):
     depends, stamp = output.with_suffix(".d"), output.with_suffix(".cmd")
     digest = hashlib.sha256("\0".join(command).encode()).hexdigest()
     if output.exists() and depends.exists() and stamp.exists() and stamp.read_text() == digest:
-        built = output.stat().st_mtime
-        inputs = depends.read_text().replace("\\\n", " ").split(":", 1)[1].split()
-        if all((ROOT / i).exists() and (ROOT / i).stat().st_mtime <= built for i in inputs):
+        built = output.stat().st_mtime_ns
+        dependencies = depends.read_text().replace("\\\n", " ").split(":", 1)[1]
+        inputs = re.findall(r"(?:\\.|[^\s\\])+", dependencies)
+        paths = (ROOT / re.sub(r"\\(.)", r"\1", name).replace("$$", "$") for name in inputs)
+        if all((changed := modified(path)) is not None and changed <= built for path in paths):
             return output
     output.parent.mkdir(parents=True, exist_ok=True)
     subprocess.run([*command, "-MMD", "-MF", str(depends), "-c", str(source), "-o", str(output)], cwd=ROOT, check=True)
@@ -57,18 +71,29 @@ def compile_one(command, source):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--theme", help="theme.json to use; reloaded whenever the file is saved")
-    parser.add_argument("--dump-theme", help="write the stock theme.json to this path and exit")
+    output = parser.add_mutually_exclusive_group()
+    output.add_argument("--dump-theme", help="write the stock theme.json to this path and exit")
     parser.add_argument("--script", help="comma-separated keys to apply headless")
-    parser.add_argument("--shot", help="write the screen to this PNG after --script, without a window")
+    output.add_argument("--shot", help="write the screen to this PNG after --script, without a window")
     args = parser.parse_args(argv)
+    if args.script is not None and not args.shot:
+        parser.error("--script requires --shot")
+    if args.dump_theme and args.theme:
+        parser.error("--dump-theme writes the stock theme and cannot be combined with --theme")
     c_sources = ui_sources.lvgl(ROOT) + list(cmsis_dsp.SOURCES)
     cpp_sources = ([ROOT / "tools/emulator/main.cpp"] + ui_sources.ui(ROOT) + ui_sources.COMMON + ui_sources.RESULTS
                    + [s for s in THEME if s not in ui_sources.COMMON])
-    with ThreadPoolExecutor() as pool:
-        objects = list(pool.map(lambda s: compile_one(CC, s), c_sources))
-        objects += list(pool.map(lambda s: compile_one(CXX, s), cpp_sources))
+    BUILD.mkdir(parents=True, exist_ok=True)
     binary = BUILD / "emulator"
-    subprocess.run([*CXX, *map(str, objects), "-lX11", "-lm", "-o", str(binary)], cwd=ROOT, check=True)
+    with (BUILD / "build.lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        modified.cache_clear()
+        with ThreadPoolExecutor() as pool:
+            objects = list(pool.map(lambda s: compile_one(CC, s), c_sources))
+            objects += list(pool.map(lambda s: compile_one(CXX, s), cpp_sources))
+        linked = binary.with_suffix(".tmp")
+        subprocess.run([*CXX, *map(str, objects), "-lX11", "-lm", "-o", str(linked)], cwd=ROOT, check=True)
+        linked.replace(binary)
     shots = BUILD / "shots"
     shots.mkdir(parents=True, exist_ok=True)
     command = [str(binary), "--shots", str(shots)]
