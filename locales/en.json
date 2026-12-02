@@ -835,6 +835,7 @@
         "density": "Density",
         "density_color": "Density color",
         "density_colors": "Colors",
+        "density_duration": "Density duration",
         "density_mono": "Mono",
         "channel_on_points": "On, {points} pts",
         "channel_off_other_points": {

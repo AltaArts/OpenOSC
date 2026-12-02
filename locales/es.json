@@ -1093,6 +1093,10 @@
             "short": "Brillo traza"
         },
         "density": "Densidad",
+        "density_duration": {
+            "full": "Duración de densidad",
+            "short": "Duración"
+        },
         "density_color": {
             "full": "Color de densidad",
             "short": "Color densidad"

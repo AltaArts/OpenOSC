@@ -722,6 +722,7 @@
         "density": "密度",
         "density_color": "密度颜色",
         "density_colors": "彩色",
+        "density_duration": "密度时间",
         "density_mono": "单色",
         "channel_on_points": "开，{points} 点",
         "channel_off_other_points": "关，CH{channel} {points} 点",
