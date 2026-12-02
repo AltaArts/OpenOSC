@@ -288,22 +288,23 @@ Writing a backup back requires an SWD programmer.
    Release assets include the version in the name, for example `OpenOSC-Firmware-ZT703S-vX.Y.Z.OSC`.
 4. Finish copying and safely eject the drive on the computer.
 5. On the device, select **UPDATE FIRMWARE**, choose the file and confirm it with **F3**.
-6. When the update completes, Recovery offers to start the application with **CONFIRM** selected:
-   press **MENU** or **F3**.
+6. After Recovery verifies the installation, press **F3** to delete the update file or **F2** to keep it.
+   **MENU** keeps the file by default.
+7. At the separate start prompt, press **MENU** or **F3** to start the application.
 
 Recovery controls: **MENU** = OK, **F4** = back/cancel, arrow keys = navigation.
-In a confirmation, **F3** confirms and **F2** cancels at once. It starts on **CANCEL** (except the
-offer to start after an update): left/right select **CONFIRM**, **MENU** presses the selected one.
+In a confirmation, **F3** takes the right-hand choice and **F2** takes the left-hand choice.
+Left/right change the selection, and **MENU** takes the highlighted choice.
 If the computer still has the USB drive mounted, Recovery first asks **DISCONNECT USB DISK?**.
 Confirm it and Recovery detaches the drive itself; the cable can stay connected. The drive
 reconnects when you return to the Recovery menu.
 
 Use `python3 scripts/scpi_flash.py <CDC port> <file.OSC>` with pyserial to update a running OpenOSC
 device over USB. The script checks for compatible firmware and Recovery before transferring the package,
-then verifies the uploaded size and CRC-32. Recovery installs the package and starts the firmware
-without a key press. The script verifies that the same device returns and reports the version in the
-package. Recovery shows an error on the instrument if installation fails. Follow step 1 once to update
-Recovery if the script requests it.
+then verifies the uploaded size and CRC-32. Recovery installs the package, keeps the update file and
+starts the firmware without a key press. The script verifies that the same device returns and reports
+the version in the package. Recovery shows an error on the instrument if installation fails.
+Follow step 1 once to update Recovery if the script requests it.
 
 Recovery checks the board model, CRC and vector table of the image before erasing anything.
 An image for another model is rejected. Later updates of the main firmware use step 2 only.

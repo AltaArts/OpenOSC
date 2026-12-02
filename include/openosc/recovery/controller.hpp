@@ -25,11 +25,14 @@ public:
     // pressed, instead of showing the menu; a failure stays on the message screen.
     void installOnStart(const char *name) { std::snprintf(installName_, sizeof installName_, "%s", name); }
 private:
-    enum class State { Main, Disconnect, Files, Calibration, Confirm, Message, FatReport, Formatting };
+    enum class State { Main, Disconnect, Files, Calibration, Confirm, Message, FatReport, Formatting, DeleteUpdate };
     using Action = RecoveryAction;
     void onKey(uint32_t key);
     void begin(Action action);
     void perform();
+    bool installImage();
+    void deleteUpdate();
+    void offerLaunch(FRESULT deleteResult = FR_OK);
     void filesKey(uint32_t key);
     void confirmKey(uint32_t key);
     void disconnectKey(uint32_t key);
@@ -63,6 +66,7 @@ private:
     unsigned selected_ = 0, file_ = 0, channel_ = 0;
     bool yes_ = false, hex_ = true, overwrite_ = false;
     bool updated_ = false; // The start offer follows the update just installed.
+    FRESULT deleteResult_ = FR_OK;
     bool mirrorRestore_ = false; // The FAT confirmation is the mirror restore's (Checker::restoreMirror).
     char detail_[64]{};       // A composed message line (views_.message keeps no copy).
     char imagePath_[FF_MAX_LFN + 10]{};
