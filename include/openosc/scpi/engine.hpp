@@ -40,6 +40,9 @@ public:
     uint32_t outputGeneration() const { return generation_; } // Moves when pending output is dropped (reset, discard).
     bool expire(uint32_t now); // Output left unread 10 s is dropped (-410); true: output pending.
     void idle(uint32_t now); // Instead of poll() (no host, failed recovery): expire(); 10 s idle frees the lease and jobs.
+    // Frees a kept record lease now so a Bode sweep can capture. A block still being sent ends as on any
+    // read during the sweep (zero padding, -230).
+    void yieldFrame();
     void closeFile(); // Foreground cleanup after a transfer, abort, or USB stop.
     void refill() { fillStage(); } // Foreground file refill after output, so the background pass can send it.
     size_t unstaged() const; // Reply bytes owed by a foreground producer, including its final LF.

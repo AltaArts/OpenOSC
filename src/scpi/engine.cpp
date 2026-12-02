@@ -159,6 +159,11 @@ void Engine::idle(uint32_t now) {
     else backend_.releaseFrame();
     preambleChannels_ = 0;
 }
+void Engine::yieldFrame() {
+    if (!backend_.leased()) return;
+    backend_.releaseFrame();
+    preambleChannels_ = 0;
+}
 void Engine::poll(uint32_t now) {
     now_ = now;
     followParallel();

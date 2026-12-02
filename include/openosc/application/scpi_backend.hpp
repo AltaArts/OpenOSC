@@ -27,6 +27,7 @@ public:
     bool triggered() const override;
     const scope::FrameView *frame(bool refresh) override;
     void releaseFrame() override;
+    bool leased() const override { return lease_.valid(); }
     void endSession() override;
     bool frameKey(char *output, size_t capacity) const override;
     bool decodeReport(scpi::DecodeReport &) const override;
