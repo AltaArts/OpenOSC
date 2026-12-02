@@ -84,8 +84,9 @@ The profile is the one in force when parallel mode turns on. `*IDN?` keeps that 
 (`DS1052` or `XDM1041`), and the unprefixed commands keep following it. A new session on
 the same device gets the same profile. While parallel mode is on, `SYST:MODE` changes only
 the screen and keeps the session. After `SYST:PAR OFF` the profile follows the selected
-measurement again. If that measurement differs from the profile, the session restarts as
-after `SYST:MODE`. On the ZT703S, activating parallel mode from the DMM profile can also
+measurement again. If that measurement differs from the profile, USB reconnects as it does
+after `SYST:MODE`. Wi-Fi and Bluetooth LE SCPI keep their sessions through both commands.
+On the ZT703S, activating parallel mode from the DMM profile can also
 cause USB to re-enumerate as the scope powers up. After reconnecting, check `SYST:PAR?`
 before sending the command again.
 

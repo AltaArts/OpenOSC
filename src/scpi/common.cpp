@@ -120,7 +120,7 @@ bool Engine::common(const Command &c) {
             }
         }
     } else if (match("SYSTem:MODE")) {
-        // The MODE screen; a different measurement reconnects USB (the reply of this session is lost).
+        // The MODE screen; a different measurement reconnects USB and keeps wireless SCPI open.
         static constexpr const char *names[] = {"SCOP","DMM","GEN"}, *words[] = {"SCOPe","DMM","GENerator"};
         static_assert(sizeof names / sizeof *names == InstrumentModeCount);
         if (c.query) reply("%s", names[unsigned(backend_.screen())]);
@@ -133,7 +133,7 @@ bool Engine::common(const Command &c) {
     } else if (match("SYSTem:PARallel")) {
         // Scope, DMM and generator together (off by default). On: this profile stays (*IDN?, the unprefixed
         // commands) until it is off; off: the profile follows the measurement again, a different one ends
-        // the session as SYST:MODE does.
+        // the USB session as SYST:MODE does.
         if (c.query) reply("%u", unsigned(backend_.parallel()));
         else {
             bool value;
