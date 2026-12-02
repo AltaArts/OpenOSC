@@ -385,7 +385,7 @@ void ApplicationController::onKeys(const KeyEvents& events, uint32_t now) {
     // screenshot of the trend), which act as anywhere; leaving drops the browser (serviceMeterLog).
     if (panel_ == Panel::Sessions && !((events.shortPress | events.longPress) & Keypad::Mode) &&
         !(events.longPress & (Keypad::Menu | Keypad::HoldSave))) { sessionKeys(events, keys, now); return; }
-    if ((events.shortPress | events.longPress) & Keypad::Mode) { // A tap: the next of three screens; held: heldMode.
+    if ((events.shortPress | events.longPress) & Keypad::Mode) {
         const auto target = events.shortPress & Keypad::Mode ? nextMode(state_.mode) : heldMode(state_.mode);
         if (selectMode(target, now) == ModeChange::Refused) view_.notify(Tooltip::Critical, tr(TextId::MsgCannotSwitchMeasurementHardware),now);
         return;
