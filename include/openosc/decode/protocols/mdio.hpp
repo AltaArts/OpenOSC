@@ -23,7 +23,7 @@ struct MdioOptions {
 // Flags: NoAck (a read whose turnaround's second bit is not the PHY's 0: no PHY answered), Framing (an op
 // code of 00 or 11, a write turnaround other than 10, or no idle bit after the frame before), Note (start
 // bits 00: a clause 45 frame, its fields shown by position only), Ambiguous (a frame found before the
-// record shows 32 ones or a whole frame: where it starts is not known; or an MDIO edge within the window of
+// record shows 32 ones or a structurally valid clause 22 frame; or an MDIO edge within the window of
 // a sampling edge), Cut (the record ends inside the frame), FsLow (a whole MDC half period under
 // ceil(MinPointsPerBit / 2) = 3 points). MDC may stop between frames (and inside one): pauses end nothing.
 // Bits before the first idle bit of the record: one Cut MdioFragment.

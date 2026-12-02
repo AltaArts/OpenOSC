@@ -141,6 +141,19 @@ void test_first_frame_without_preamble_is_ambiguous() {
     TEST_ASSERT_BITS_HIGH(Ambiguous, result.event(0).flags);
     TEST_ASSERT_EQUAL_HEX16(0x3100, word(result.event(0)));
     TEST_ASSERT_BITS_LOW(Problems, result.event(1).flags); // After a whole frame: aligned.
+
+    Bus malformed;
+    malformed.ones(1);
+    malformed.bits("01" "00" "01100" "00000" "10" "0000000000000000"); // Invalid clause 22 opcode.
+    malformed.ones(1);
+    malformed.bits(WriteFrame);
+    malformed.ones(1);
+    malformed.bits(ReadFrame);
+    decode(malformed);
+    TEST_ASSERT_EQUAL_UINT(3, result.count());
+    TEST_ASSERT_BITS_HIGH(Ambiguous | Framing, result.event(0).flags);
+    TEST_ASSERT_BITS_HIGH(Ambiguous, result.event(1).flags);
+    TEST_ASSERT_BITS_LOW(Problems, result.event(2).flags);
 }
 
 void test_frame_checks() {

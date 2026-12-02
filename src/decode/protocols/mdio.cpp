@@ -81,7 +81,6 @@ void MdioDecoder::bit(unsigned value, uint32_t index, bool ambiguous, ResultSet 
         writer_.push(result, uint16_t(shift_), index, index);
         close(index, 0, result);
         state_ = State::Idle;
-        aligned_ = true; // A whole frame: the next start is known.
         idleAfter_ = false;
     }
 }
@@ -99,6 +98,7 @@ void MdioDecoder::close(uint32_t last, uint16_t flags, ResultSet &result) {
         else if (opcode != Read && opcode != Write) flags |= Framing;
         else if (opcode == Read && (ta & 1u)) flags |= NoAck; // The PHY drives the second turnaround bit to 0.
         else if (opcode == Write && ta != 2u) flags |= Framing;
+        if (!((e.flags | flags) & (Framing | Note))) aligned_ = true;
     }
     writer_.end(result, last, flags);
 }
