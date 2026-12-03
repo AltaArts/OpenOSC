@@ -5,7 +5,7 @@
 [![ZT706S firmware downloads](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fbve%2FOpenOSC%2Fdownload-badges%2Fdownloads.json&query=%24.ZT706S&label=ZT706S%20downloads&color=brightgreen&style=plastic)](https://github.com/bve/OpenOSC/releases)
 [![Latest release](https://img.shields.io/github/v/release/bve/OpenOSC?style=plastic)](https://github.com/bve/OpenOSC/releases/latest)
 [![GitHub stars](https://img.shields.io/github/stars/bve/OpenOSC?style=plastic)](https://github.com/bve/OpenOSC/stargazers)
-[![Trending on Trendoday](https://trendoday.com/badge/github/repo/bve/openosc.svg)](https://trendoday.com/github/repo/bve/openosc)
+[![Trending on Trendoday](https://trendoday.com/badge/github/repo/bve/openosc.svg?theme=dark)](https://trendoday.com/github/repo/bve/openosc)
 <a href="https://upstar.dev/r/bve/OpenOSC"><picture><source media="(prefers-color-scheme: dark)" srcset="https://upstar.dev/badge/bve/OpenOSC/rank-card-dark.svg"><img alt="Upstar" src="https://upstar.dev/badge/bve/OpenOSC/rank-card.svg" width="250" height="55"></picture></a>
 <a href="https://upstar.dev/t/embedded/week/2026-11-23"><picture><source media="(prefers-color-scheme: dark)" srcset="https://upstar.dev/badge/bve/OpenOSC/award/embedded-dark.svg"><img alt="Upstar: #3 Riser Of The Week in Embedded, November 23–29, 2026" src="https://upstar.dev/badge/bve/OpenOSC/award/embedded.svg" width="250" height="55"></picture></a>
 
