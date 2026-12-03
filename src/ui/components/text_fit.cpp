@@ -74,10 +74,11 @@ TextChoice TextFit::choose(const TextCandidates &candidates, const TextPolicy &p
               policy.ellipsis && !policy.critical ? TextChoice::Outcome::Ellipsis : TextChoice::Outcome::Overflow};
     return choice;
 }
-void TextFit::apply(lv_obj_t *label, const TextChoice &choice) {
+void TextFit::apply(lv_obj_t *label, const TextChoice &choice, lv_label_long_mode_t fittingMode) {
     if (std::strcmp(lv_label_get_text(label), choice.text)) lv_label_set_text(label, choice.text);
     if (choice.font && lv_obj_get_style_text_font(label, LV_PART_MAIN) != choice.font) lv_obj_set_style_text_font(label, choice.font, 0);
-    const auto mode = choice.outcome == TextChoice::Outcome::Wrapped    ? LV_LABEL_LONG_MODE_WRAP
+    const auto mode = choice.outcome == TextChoice::Outcome::Fits      ? fittingMode
+                      : choice.outcome == TextChoice::Outcome::Wrapped ? LV_LABEL_LONG_MODE_WRAP
                       : choice.outcome == TextChoice::Outcome::Ellipsis ? LV_LABEL_LONG_MODE_DOTS
                                                                         : LV_LABEL_LONG_MODE_CLIP;
     if (lv_label_get_long_mode(label) != mode) lv_label_set_long_mode(label, mode);

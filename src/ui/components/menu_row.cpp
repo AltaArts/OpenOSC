@@ -39,8 +39,9 @@ void MenuRow::update(lv_obj_t *parent, int y, int height, const TextCandidates &
     lv_obj_set_style_pad_ver(root_, 0, 0);
     const auto *face = Elements::font(14), *smaller = Elements::font(12);
     const int content = width - 2 * Border - 2 * Padding, inner = height - 2 * Border;
-    // A text's capitals in the middle of the row, whichever face it took; its label is its one line.
+    // DOTS lets tall glyphs draw above the line box. A fitting label remains whole.
     const auto line = [&](lv_obj_t *label, const TextChoice &fit, int x, int w) {
+        TextFit::apply(label, fit, LV_LABEL_LONG_MODE_DOTS);
         lv_obj_set_pos(label, x, TextFit::capitalsTop(fit.font, inner));
         lv_obj_set_size(label, std::max(1, w), std::min<int>(TextHeight, lv_font_get_line_height(fit.font)));
     };
@@ -64,7 +65,6 @@ void MenuRow::update(lv_obj_t *parent, int y, int height, const TextCandidates &
         TextDiagnostics::report("MenuRow.name", name, TextPolicy::faces(face, smaller, true), choice, room(column), TextHeight);
     }
     column_ = column;
-    TextFit::apply(name_, choice); // An ellipsis only where the choice ended in one.
     lv_obj_set_style_text_color(name_, lv_color_hex(palette.text), 0);
     line(name_, choice, 0, room(column) + sample);
     lv_obj_set_hidden(value_,!shown);
@@ -72,7 +72,6 @@ void MenuRow::update(lv_obj_t *parent, int y, int height, const TextCandidates &
     const auto valuePolicy = [&] { auto p = TextPolicy::faces(face, smaller); p.critical = true; return p; }();
     const auto valueFit = shown ? TextFit::choose(TextCandidates::of(value), valuePolicy, column, TextHeight) : TextChoice{"", face};
     if (shown) TextDiagnostics::report("MenuRow.value", TextCandidates::of(value), valuePolicy, valueFit, column, TextHeight);
-    TextFit::apply(value_, valueFit);
     lv_obj_set_style_text_align(value_, LV_TEXT_ALIGN_RIGHT, 0);
     lv_obj_set_style_text_color(value_, lv_color_hex(selected ? palette.accent : palette.text), 0);
     line(value_, valueFit, content - std::max(1, column), column);
