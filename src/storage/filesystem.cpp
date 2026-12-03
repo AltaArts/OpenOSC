@@ -22,8 +22,8 @@ bool Filesystem::unmount() {
     if (result_ == FR_OK) mounted_ = false;
     return result_ == FR_OK;
 }
-bool Filesystem::prepareDirectories() {
-    layoutResult_ = storage::prepareLayout();
+bool Filesystem::prepareDirectories(storage::DirectorySet directories) {
+    layoutResult_ = storage::prepareLayout(directories);
     const bool counted = refreshFree();
     if (layoutResult_ != FR_OK) result_ = layoutResult_;
     return layoutResult_ == FR_OK && counted;

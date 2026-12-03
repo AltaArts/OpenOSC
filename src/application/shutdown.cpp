@@ -104,7 +104,7 @@ public:
         // An unmounted NOR may have accepted the exit command despite an I/O error. Probe its mode
         // again before mountPrepared reads or writes sectors beyond the three-byte address range.
         if (!a_.fs_.mounted() && !a_.nor_.initialize()) return false;
-        const bool mounted = a_.fs_.mountPrepared();
+        const bool mounted = a_.fs_.mountPrepared(storage::DirectorySet::Application);
         if (mounted && fonts::ExternalFonts::needs(i18n::language())) fonts::ExternalFonts::activate(a_.fs_);
         return mounted;
     }
