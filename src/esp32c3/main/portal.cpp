@@ -97,8 +97,9 @@ esp_err_t Portal::serve(httpd_req_t *req) {
             return httpd_resp_send(req, nullptr, 0);
         }
 #endif
+        if (!std::strcmp(req->uri, "/signal")) return web::signalLevels(req, signal_.load());
         return std::strcmp(req->uri, "/") ? ota::updateStatus(req, "application") :
-            web::settings(req, network_.wifiPower(), network_.developmentAllowed(), network_.developmentEnabled(),
+            web::settings(req, network_.wifiPower(), signal_.load(), network_.developmentAllowed(), network_.developmentEnabled(),
                           swdReady_.load(), swdFailed_.load(), remote_.enabled(), remote_.connected());
     }
     if (!httpSameOrigin(req)) return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Invalid origin");
@@ -233,6 +234,7 @@ void Portal::poll(bool up, bool swdReady) {
     if (server_) return;
     static constexpr const char *Paths[] = {
         "/", "/mode", "/join", "/services", "/remote", "/development", "/swd", "/time", "/tx-power", "/ap-password", "/files", "/update", "/update/recovery", "/update/status",
+        "/signal",
 #if OPENOSC_PANEL_BUNDLE
         "/panel", "/panel/", "/panel/download",
 #endif
@@ -253,7 +255,8 @@ void Portal::poll(bool up, bool swdReady) {
     if (httpd_start(&server_, &config) != ESP_OK) return;
     for (const char *path : Paths) {
         httpd_uri_t route{};
-        const bool read = !std::strcmp(path, "/") || !std::strcmp(path, "/update/status") || !std::strncmp(path, "/panel", 6);
+        const bool read = !std::strcmp(path, "/") || !std::strcmp(path, "/update/status") || !std::strcmp(path, "/signal") ||
+                          !std::strncmp(path, "/panel", 6);
         route.uri = path; route.method = read ? HTTP_GET : HTTP_POST;
         route.handler = request; route.user_ctx = this;
         if (httpd_register_uri_handler(server_, &route) != ESP_OK) { stop(); return; }

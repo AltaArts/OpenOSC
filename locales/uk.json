@@ -225,6 +225,7 @@
             "full": "Генератор при ввімкненні",
             "short": "Генератор при старті"
         },
+        "settings_generator_reference": "Опорний сигнал 1 kHz",
         "settings_battery_gain": {
             "full": "Коефіцієнт батареї",
             "short": "Коеф. батареї"
@@ -1246,6 +1247,13 @@
         "companion_connect": "Підʼєднати",
         "companion_secured": "Захищена",
         "companion_open": "Відкрита",
+        "companion_wifi_signal": "RSSI Wi-Fi",
+        "companion_ap_signal": "Мін. RSSI клієнта",
+        "companion_ble_signal": "RSSI BLE",
+        "companion_signal_good": "Добрий",
+        "companion_signal_fair": "Середній",
+        "companion_signal_weak": "Слабкий",
+        "companion_signal_value": "{signal} dBm ({quality})",
         "companion_network_signal": "{security} {signal} dBm",
         "companion_characters": "{count} симв.",
         "companion_starting": "Запуск",

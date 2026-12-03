@@ -276,6 +276,43 @@ void test_scope_invert_scale_keys_setting_round_trip() {
     TEST_ASSERT_FALSE(decoded.scope.keys.keepZoom);
 }
 
+// Issue #362: Settings > Device > Power > 1 kHz reference, after Generator at startup. On by default; the
+// toggle changes only the automatic reference square, never the manual generator settings, and is saved.
+void test_power_generator_reference_setting_round_trip() {
+    using Page = ui::SettingsPage;
+    using Action = ui::SettingsAction;
+    ui::SettingsMenu settings;
+    settings.open(Page::Power, Action::GeneratorReference);
+    const auto row = settings.selected();
+    TEST_ASSERT_EQUAL(int(Action::GeneratorReference), int(settings.entry(row).action));
+    TEST_ASSERT_TRUE(row > 0);
+    TEST_ASSERT_EQUAL(int(Action::GeneratorStartup), int(settings.entry(row - 1).action));
+    TEST_ASSERT_EQUAL(int(TextId::SettingsGeneratorReference), int(settings.entry(row).name));
+
+    Preferences initial, decoded;
+    TEST_ASSERT_TRUE(initial.generatorReference != 0);
+    initial.generatorStartup = 1;
+    initial.generatorLastOutput = 1;
+    ui::SettingsProperties rows(settings, initial, initial.scope.runMode);
+    TEST_ASSERT_EQUAL(int(ui::PropertyKind::Toggle), int(rows.kind(row)));
+    TEST_ASSERT_EQUAL_UINT(2, rows.options(row));
+    TEST_ASSERT_EQUAL_UINT(1, rows.option(row));
+    static char json[PreferencesJson::MaxBytes + 1];
+    for (unsigned option : {0u, 1u}) {
+        TEST_ASSERT_TRUE(rows.choose(row, option));
+        TEST_ASSERT_EQUAL(option != 0, rows.preferences().generatorReference != 0);
+        TEST_ASSERT_EQUAL_UINT(option, rows.option(row));
+        TEST_ASSERT_EQUAL_UINT(1, rows.preferences().generatorStartup); // The manual generator's settings stay.
+        TEST_ASSERT_EQUAL_UINT(1, rows.preferences().generatorLastOutput);
+        const size_t bytes = PreferencesJson::encode(rows.preferences(), json, sizeof json);
+        TEST_ASSERT_GREATER_THAN_UINT(0, bytes);
+        TEST_ASSERT_TRUE(PreferencesJson::parse(json, bytes, decoded));
+        TEST_ASSERT_EQUAL(option != 0, decoded.generatorReference != 0);
+        TEST_ASSERT_EQUAL_UINT(1, decoded.generatorStartup);
+    }
+    TEST_ASSERT_FALSE(rows.choose(row, 2));
+}
+
 void test_thermocouple_settings_keep_the_selected_curve() {
     using dmm::ThermocoupleType;
     Preferences settings, decoded;
@@ -328,6 +365,7 @@ int main() {
     RUN_TEST(test_dmm_function_memory_setting_round_trip);
     RUN_TEST(test_scope_keep_zoom_setting_round_trip);
     RUN_TEST(test_scope_invert_scale_keys_setting_round_trip);
+    RUN_TEST(test_power_generator_reference_setting_round_trip);
     RUN_TEST(test_thermocouple_settings_keep_the_selected_curve);
     return UNITY_END();
 }

@@ -2,6 +2,7 @@
 #include "network.hpp"
 #include "network_identity.hpp"
 #include "portal.hpp"
+#include "signal_snapshot.hpp"
 #include "openosc/companion/protocol.hpp"
 #include "driver/gpio.h"
 #include "driver/uart.h"
@@ -234,6 +235,7 @@ public:
             const auto ip = network_.ipv4();
             remote_.poll(linked && remote_.enabled() && network_.mode() == Mode::Station &&
                          ip && !portal_.updating() && Network::utc());
+            sampleSignal(now);
             portal_.poll(ip != 0, swdReady());
             bluetooth_.poll(now);
         }
@@ -287,6 +289,20 @@ private:
         return true;
     }
 
+    // About once a second, and at once when a link the reading belongs to comes or goes.
+    SignalSnapshot::Reading sampleSignal(uint32_t now) {
+        const auto mode = network_.mode();
+        const bool ble = bluetooth_.enabled();
+        const auto context = SignalSnapshot::context(mode, network_.ipv4(), network_.apHasClients(), ble, bluetooth_.connected());
+        const bool sampleWifi = signal_.takeSample(now, context);
+        auto reading = signal_.load();
+        const auto rssi = bluetooth_.rssi();
+        if (sampleWifi) reading = {network_.signalLevels(), mode, ble};
+        else if (rssi == reading.levels.ble) return reading;
+        reading.levels.ble = rssi;
+        signal_.store(reading);
+        return reading;
+    }
     void status(uint8_t requestFlags) {
         reply_.data[1] = uint8_t(network_.mode());
         reply_.data[2] = network_.flags() | Flag::WifiSettings | (files_.active() ? Flag::FileRequest : 0) |
@@ -314,6 +330,7 @@ private:
                 offset += size;
             }
         }
+        if (requestFlags & IncludeSignalLevels) writeStatusSignals(reply_, offset, sampleSignal(milliseconds()).levels);
         const auto size = std::strlen(network);
         std::memcpy(reply_.data + offset, network, size);
         reply_.size = offset + size;
@@ -454,7 +471,8 @@ private:
     Network network_{bridge_};
     RemoteScpi remote_{bridge_};
     FileMailbox files_;
-    Portal portal_{network_, files_, remote_};
+    SignalSnapshot signal_;
+    Portal portal_{network_, files_, remote_, signal_};
     Bluetooth bluetooth_{bridge_};
     Receiver wire_;
     LongFrame long_{};

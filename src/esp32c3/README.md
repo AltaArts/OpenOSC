@@ -19,6 +19,8 @@ PA13 and PA14 have no USART alternate function on the STM32H7B0. The instrument 
 
 The default Wi-Fi transmit-power limit is 8.5 dBm. The **Wi-Fi TX power** row and web settings offer limits from 2 to 20 dBm. The same saved limit applies in Access point and Station modes. Recovery uses it during a browser update. A Recovery started by the physical pin uses the default limit.
 
+The **Signal** row under the transmit power in web settings shows live RSSI, refreshed about once a second. In Station mode it shows the joined access point. In Access point mode it shows the weakest connected client and the client count. Bluetooth LE shows the connected central. Levels from −60 dBm are good, from −75 dBm fair, and lower levels weak. `GET /signal` returns the same reading as JSON, with `null` for a level without a current reading.
+
 Only the instrument opens a reply window. Roll and other low-rate captures can continue during wireless exchanges. At higher capture rates the instrument schedules exchanges between records to protect acquisition timing. If a fast capture stays armed while wireless work is pending, the instrument briefly pauses it for the exchange and then re-arms. **HOLD** frees the bus. With **Power** set to **Off**, the link uses no acquisition time. Ordinary companion functions use GPIO and support RDP1. The **Wireless SWD** menu item appears only on RDP0 development units.
 
 ## Build and install
@@ -90,10 +92,15 @@ in a browser with Web Bluetooth support. Pair with the PIN shown on the instrume
 panel can connect over Bluetooth with Wi-Fi off.
 
 The ESP32-C3 USB installer and application update include the bundle starting with v0.22.8.
-For a local build, place a compatible [OpenOSC Panel](https://github.com/Fyfar/openosc-panel) checkout
-with the `build:bundle` script in `private/openosc-panel`. Run
-`python3 scripts/build_firmware.py --esp32-only --panel` with Node.js 22.18 or later. The
-ESP32-C3 images are written under `build/esp32c3/panel/`. Omit `--esp32-only` to stage a full release.
+For a local build, run `python3 scripts/build_firmware.py --esp32-only --panel` from the repository
+root. The script uses the standard Python library to download the official
+[OpenOSC Panel](https://github.com/Fyfar/openosc-panel) release asset from
+<https://github.com/Fyfar/openosc-panel/releases/latest/download/openosc-panel.html.gz> and stages it as
+`build/esp32c3/panel/openosc-panel.html.gz`. Panel releases have included this asset since v0.31.0.
+Add `--panel-tag v0.31.0` to embed a specific release.
+The build needs no Node.js, npm or local Panel checkout. The ESP32-C3 images are written under
+`build/esp32c3/panel/`. Omit `--esp32-only` to stage a full release. The `esp32c3-supermini-panel`
+PlatformIO environment embeds the staged file and stops with instructions when it is missing.
 
 ## Internet access through a relay
 
@@ -111,6 +118,8 @@ Remote access keeps Wi-Fi awake while the instrument is on in Station mode. It s
 - Enable **Wi-Fi SCPI**, then connect to the displayed IPv4 address on TCP port **5025**. Use a raw socket (VISA resource `TCPIP0::<address>::5025::SOCKET`) and newline-terminated commands such as `*IDN?\n`. The AP and STA modes both support this socket. Use it on a trusted network. The raw SCPI socket itself uses plain TCP.
 - Enable **Bluetooth LE** and use the **BLE PIN** on the instrument to pair. The service uses the Nordic UART Service UUIDs. The PC bridge below exposes it to the same raw SCPI clients on the local PC. ESP32-C3 provides Bluetooth LE. [Espressif BLE guide](https://docs.espressif.com/projects/esp-idf/en/v5.5/esp32c3/api-guides/ble/overview.html)
 
+If the BLE stack fails to queue notifications for five seconds, the module closes the BLE connection and releases the SCPI session. Reconnect to start a new session.
+
 ```sh
 python -m pip install 'bleak>=1.0'
 python src/esp32c3/ble_scpi.py OpenOSC-xxxxxx
@@ -119,6 +128,8 @@ python src/esp32c3/ble_scpi.py OpenOSC-xxxxxx
 Connect the SCPI client to `127.0.0.1:5025` while the bridge is running. Use `--port` if that local port is occupied. The first connection can prompt for the six-digit PIN. TCP, WebSocket and BLE share one wireless SCPI session. USB CDC has priority over the shared serial SCPI parser. USBTMC has its own parser.
 
 Commands and replies use the same OpenOSC SCPI handling as USB, including definite binary blocks. The UART sends zero-delimited COBS frames with a CRC, retries a lost reply without repeating its command, and applies backpressure to SCPI. Large waveform transfers take longer over the companion than over USB. In RUN, use `WAV:FRAM?` for successive records, or send `WAV:SNAP` before each `WAV:SEQ?` and `WAV:DATA?` pair. A leased record can temporarily limit local refresh until the next snapshot.
+
+If routine status polling or a SCPI exchange times out on the GPIO link, the instrument makes up to three attempts to reconnect to the module. Reopen the SCPI connection after the link recovers. Check the instrument state before retrying a command whose reply was lost.
 
 ### WebSocket transport for browser clients
 

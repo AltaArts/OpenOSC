@@ -1,6 +1,7 @@
 #pragma once
 #include "bridge.hpp"
 #include "scpi_websocket.hpp"
+#include "openosc/companion/signal_levels.hpp"
 #include "openosc/companion/wifi_power.hpp"
 #include "esp_event.h"
 #include "esp_netif.h"
@@ -46,6 +47,8 @@ public:
     bool tcp() const { return tcp_; }
     uint8_t idle() const { return idle_; }
     bool apHasClients() const { return mode_ == Mode::AccessPoint && apClients_.load(); }
+    // Station: the joined access point. Access point: the weakest client and the client count.
+    SignalLevels signalLevels() const;
     void useDebugPort(bool enabled);
     bool setTcp(bool value);
     bool setIdle(uint8_t value);

@@ -22,6 +22,7 @@ enum class SettingsAction : uint8_t {
     Companion,
     MeterReadingSize,
     MeterRememberFunction, KeepScopeZoom, InvertScaleKeys,
+    GeneratorReference, // Settings > Device > Power > 1 kHz reference (GitHub #362): the automatic probe-compensation square.
     Language // Settings > Language: the user interface's language (i18n), in each language's own name.
 };
 struct SettingsEntry {

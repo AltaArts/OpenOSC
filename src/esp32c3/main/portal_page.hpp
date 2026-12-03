@@ -3,6 +3,7 @@
 #include "esp_wifi.h"
 #include "file_page.hpp"
 #include "ota/web_page.hpp"
+#include "signal_page.hpp"
 #include "web_layout.hpp"
 
 namespace openosc::companion::web {
@@ -48,10 +49,12 @@ inline constexpr char PowerStart[] = R"html(
 <h3>Transmit power</h3>
 <div class="fields"><label>Wi-Fi TX power limit <select name="power">
 )html";
-inline constexpr char SettingsRest[] = R"html(
+inline constexpr char PowerEnd[] = R"html(
 </select></label></div>
 <button>Apply TX power</button>
 </form>
+)html";
+inline constexpr char SettingsRest[] = R"html(
 </div>
 </section>
 <section id="services" aria-labelledby="services-heading">
@@ -133,8 +136,8 @@ inline esp_err_t relayAccess(httpd_req_t *req, bool enabled, bool connected) {
     return enabled ? httpd_resp_sendstr_chunk(req, "<form class=\"row\" method=\"post\" action=\"/remote\"><button name=\"enabled\" value=\"0\">Disable internet access</button></form>") : ESP_OK;
 }
 
-inline esp_err_t settings(httpd_req_t *req, uint8_t power, bool development, bool developmentEnabled, bool swdReady, bool swdFailed,
-                          bool relayEnabled, bool relayConnected) {
+inline esp_err_t settings(httpd_req_t *req, uint8_t power, const SignalSnapshot::Reading &signal, bool development,
+                          bool developmentEnabled, bool swdReady, bool swdFailed, bool relayEnabled, bool relayConnected) {
     wifi_mode_t mode = WIFI_MODE_NULL;
     esp_wifi_get_mode(&mode);
     if (begin(req) != ESP_OK || httpd_resp_sendstr_chunk(req, SettingsStart) != ESP_OK ||
@@ -145,7 +148,8 @@ inline esp_err_t settings(httpd_req_t *req, uint8_t power, bool development, boo
     for (const auto &level : WifiPowerLevels) {
         if (option(req, level.quarters, level.quarters == power, level.dbm, " dBm") != ESP_OK) return ESP_FAIL;
     }
-    if (httpd_resp_sendstr_chunk(req, SettingsRest) != ESP_OK ||
+    if (httpd_resp_sendstr_chunk(req, PowerEnd) != ESP_OK || httpd_resp_sendstr_chunk(req, SignalRow) != ESP_OK ||
+        httpd_resp_sendstr_chunk(req, SettingsRest) != ESP_OK ||
         relayAccess(req, relayEnabled, relayConnected) != ESP_OK ||
         (development && developmentMode(req, developmentEnabled) != ESP_OK)) return ESP_FAIL;
     if (developmentEnabled &&
@@ -157,7 +161,7 @@ inline esp_err_t settings(httpd_req_t *req, uint8_t power, bool development, boo
         httpd_resp_sendstr_chunk(req, "</section>") != ESP_OK ||
         httpd_resp_sendstr_chunk(req, FilesPage) != ESP_OK ||
         httpd_resp_sendstr_chunk(req, "</main></div>") != ESP_OK ||
-        httpd_resp_sendstr_chunk(req, FilesScript) != ESP_OK ||
+        httpd_resp_sendstr_chunk(req, FilesScript) != ESP_OK || signalScript(req, signal) != ESP_OK ||
         httpd_resp_sendstr_chunk(req, NavigationScript) != ESP_OK) return ESP_FAIL;
     return end(req);
 }

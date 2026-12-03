@@ -2,12 +2,14 @@
 #include "network.hpp"
 #include "file_mailbox.hpp"
 #include "remote_scpi.hpp"
+#include "signal_snapshot.hpp"
 #include "esp_http_server.h"
 
 namespace openosc::companion {
 class Portal {
 public:
-    Portal(Network &network, FileMailbox &files, RemoteScpi &remote) : network_(network), files_(files), remote_(remote) {}
+    Portal(Network &network, FileMailbox &files, RemoteScpi &remote, const SignalSnapshot &signal)
+        : network_(network), files_(files), remote_(remote), signal_(signal) {}
     void poll(bool up, bool swdReady);
     void stop();
     bool updating() const { return updating_.load(); }
@@ -24,6 +26,7 @@ private:
     Network &network_;
     FileMailbox &files_;
     RemoteScpi &remote_;
+    const SignalSnapshot &signal_;
     httpd_handle_t server_ = nullptr;
     std::atomic<bool> updating_{false};
     std::atomic<bool> swdReady_{false}, swdFailed_{false};

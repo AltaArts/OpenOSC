@@ -99,6 +99,10 @@ struct TriggerSettings {
 class TriggerSearch {
 public:
     static bool find(const FrameView &frame, const TriggerSettings &settings, uint32_t &index);
+    // First edge at indices first..last, including noise arming before the window.
+    // With confirmAfter, both the crossing sample and the next sample must pass the level.
+    static bool firstEdge(const FrameView &frame, const TriggerSettings &settings, uint32_t first, uint32_t last,
+                          uint32_t &index, bool confirmAfter = false);
     static bool nearest(const FrameView &frame,const TriggerSettings &settings,uint32_t target,uint32_t &index);
     // The same among the edges at indices first..last only (clamped to the record): ties to the lower index.
     static bool nearest(const FrameView &frame,const TriggerSettings &settings,uint32_t target,uint32_t first,uint32_t last,

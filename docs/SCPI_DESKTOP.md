@@ -58,6 +58,12 @@ waveform block keeps its announced length and queues `-230`.
 For example, `SYST:SET "display.brightness",65` adjusts the backlight and
 `SYST:SET:KEYS? "display.language"` lists languages supported by this build.
 
+**Settings → Device → Power → 1 kHz reference** controls the automatic probe compensation signal
+while the scope is active and the manual generator output is off. The default is enabled, including
+for settings saved before this option was added. The instrument saves the choice during a normal
+shutdown or restart. Set `SYST:SET "generator.reference_output",OFF` to disable it. `OUTP ON` still
+drives the waveform selected in the generator.
+
 Changing `display.language` is available from the measurement screen or
 Settings. It returns `-221` while an instrument panel such as Channel is open.
 Changes to capture settings also return `-221` while a field is being edited
@@ -160,6 +166,12 @@ bytes, legacy exchange output bytes, SCPI input bytes, speed fallbacks, full req
 retries, aborted SCPI sessions, requests missing from the module's reply cache,
 streams saved for retry after a rate change, and confirmations requested at 500 kbaud before replay.
 Counters accumulate since the instrument started.
+
+`SYST:WIRE:RSSI?` returns the latest Wi-Fi and BLE receive levels in dBm, then the number of
+clients associated with the module in Access Point mode. In Station mode the Wi-Fi level is
+from the joined access point. In Access Point mode it is the weakest measured client.
+An unavailable level reads `NAN`. With the Wireless Module link off or unavailable,
+the reply is `NAN,NAN,0`. The client count is `0` outside Access Point mode.
 
 ## Grouped scope queries
 
