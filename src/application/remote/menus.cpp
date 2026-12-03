@@ -87,7 +87,8 @@ void ApplicationController::cancelPanelEdit(Panel panel, ui::PropertyList &list)
 }
 int16_t ApplicationController::remoteMenu(scpi::Menu menu, const char *name, const MenuRequest &request, uint32_t now) {
     // The keys reach no other menu while the Bode panel is open, and none during a sweep or a calibration.
-    if (write(request) && (remoteBusy() || (panel_ == Panel::Bode && menu != scpi::Menu::Bode))) return -221;
+    // Headless (no display), a read still answers; a write has no panel or view to go through.
+    if (write(request) && (!uiReady_ || remoteBusy() || (panel_ == Panel::Bode && menu != scpi::Menu::Bode))) return -221;
     switch (menu) {
     case scpi::Menu::Display: return remoteDisplay(name, request, now);
     case scpi::Menu::Channel1: case scpi::Menu::Channel2: case scpi::Menu::Acquisition: return remoteScopeEditor(menu, name, request, now);
@@ -109,10 +110,10 @@ int16_t ApplicationController::remoteMenu(scpi::Menu menu, const char *name, con
     return -224;
 }
 int16_t ApplicationController::remoteAction(scpi::Menu menu, const char *name, const MenuRequest &request, uint32_t now) {
-    if (menu == scpi::Menu::Bode) return remoteBodeAction(name, request, now);
+    if (menu == scpi::Menu::Bode) return uiReady_ ? remoteBodeAction(name, request, now) : -221; // Its panel and plot: none headless.
     const Token *token = menu == scpi::Menu::Analyze ? MenuRows::find(name, AnalyzeTokens) : nullptr;
     if (!token) return -224;
-    if (remoteBusy() || panel_ == Panel::Bode || !data_.scopeEnabled()) return -221;
+    if (!uiReady_ || remoteBusy() || panel_ == Panel::Bode || !data_.scopeEnabled()) return -221;
     return analyzeAction(token->row, now, &request) ? 0 : -221;
 }
 // DISPLAY's rows by their own numbering (plot::Controls::Row), each through DisplayProperties on its

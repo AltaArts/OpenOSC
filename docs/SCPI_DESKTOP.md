@@ -34,7 +34,12 @@ Use `DISP` for the Display menu, `CHAN1` and `CHAN2` for the Channel menu,
 Bode Setup uses `BODE:CONT`. Layouts and colors use `ANAL:LAY`, `SOUR:LAY`,
 `SYST:DMM:LAY` and `ANAL:COL` in place of `<menu>:CONT` in the commands above.
 
-Unavailable rows and writes blocked by an active instrument operation queue `-221`.
+Unavailable rows in the active SCPI profile and writes blocked by an active
+instrument operation queue `-221`. A menu from an inactive profile queues
+`-113`. For example, `SYST:DMM:CONT? RANGE` requires DMM mode or parallel
+measurements.
+A device that started without a working display refuses menu writes,
+`ANAL:ACT` and `BODE:ACT` with `-221`. Menu queries remain available.
 A capture-changing write gives back the issuing session's waveform lease before
 applying the change. Other sessions retain their own leases.
 
@@ -52,6 +57,13 @@ waveform block keeps its announced length and queues `-230`.
 
 For example, `SYST:SET "display.brightness",65` adjusts the backlight and
 `SYST:SET:KEYS? "display.language"` lists languages supported by this build.
+
+Changing `display.language` is available from the measurement screen or
+Settings. It returns `-221` while an instrument panel such as Channel is open.
+Changes to capture settings also return `-221` while a field is being edited
+in Channel or Acquisition. In browse mode, the panel uses the new capture
+settings for subsequent edits. Settings queries remain available when a device
+started without a working display, and writes return `-221`.
 
 ## FFT and Bode data
 

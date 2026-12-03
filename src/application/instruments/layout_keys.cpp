@@ -20,9 +20,13 @@ void ApplicationController::buildView(const plot::Options *plot) {
     applyLooks();
     dataRefresh_ = counterStale_ = true;
 }
+// A rebuild while the view is up (a theme, a language, missing fonts). Open Settings is redrawn by its
+// caller (showSettings). From the measurement screen, activate it again after the rebuild restores
+// its shell (GitHub #333, #336).
 void ApplicationController::rebuildView() {
     const auto plot = view_.waveform().options();
     buildView(&plot);
+    if (!state_.settingsOpen && panel_ == Panel::None) view_.measurement(state_);
 }
 void ApplicationController::useBuiltinTheme(uint32_t now) {
     if (prefs_.useBuiltinTheme()) return;

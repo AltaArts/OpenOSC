@@ -483,6 +483,8 @@ private:
     friend class RemoteMenuProbe; // Native tests drive them directly.
     int16_t remoteMenu(scpi::Menu menu, const char *name, const MenuRequest &request, uint32_t now);
     int16_t remoteAction(scpi::Menu menu, const char *name, const MenuRequest &request, uint32_t now);
+    // SYST:SET (remote/settings.cpp): a Settings page's value by its settings.json path, as a committed row.
+    int16_t remoteSetting(const char *path, const char *value, const MenuRequest &request, uint32_t now);
     bool remoteBusy() const;
     int16_t remoteDisplay(const char *name, const MenuRequest &request, uint32_t now);
     int16_t remoteScopeEditor(scpi::Menu menu, const char *name, const MenuRequest &request, uint32_t now);
