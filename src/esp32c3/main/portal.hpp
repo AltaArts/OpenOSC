@@ -1,12 +1,13 @@
 #pragma once
 #include "network.hpp"
 #include "file_mailbox.hpp"
+#include "remote_scpi.hpp"
 #include "esp_http_server.h"
 
 namespace openosc::companion {
 class Portal {
 public:
-    Portal(Network &network, FileMailbox &files) : network_(network), files_(files) {}
+    Portal(Network &network, FileMailbox &files, RemoteScpi &remote) : network_(network), files_(files), remote_(remote) {}
     void poll(bool up, bool swdReady);
     void stop();
     bool updating() const { return updating_.load(); }
@@ -18,9 +19,11 @@ private:
     static esp_err_t request(httpd_req_t *request);
     static esp_err_t redirect(httpd_req_t *request, httpd_err_code_t);
     esp_err_t serve(httpd_req_t *request);
+    esp_err_t remoteSettings(httpd_req_t *request);
     esp_err_t update(httpd_req_t *request, bool recovery);
     Network &network_;
     FileMailbox &files_;
+    RemoteScpi &remote_;
     httpd_handle_t server_ = nullptr;
     std::atomic<bool> updating_{false};
     std::atomic<bool> swdReady_{false}, swdFailed_{false};

@@ -7,7 +7,10 @@
 
 namespace openosc::companion::web {
 inline constexpr char SettingsStart[] = R"html(
-<nav aria-label="Settings sections">
+<div class="settings-layout">
+<div class="settings-menu">
+<button class="quiet menu-toggle" type="button" aria-expanded="false" aria-controls="settings-nav" hidden>Menu</button>
+<nav class="settings-nav" id="settings-nav" aria-label="Settings sections">
 <a href="#network">Wi-Fi</a><a href="#services">Services</a><a href="#files">Files</a><a href="#firmware">ESP32-C3 Update</a>
 )html"
 #if OPENOSC_PANEL_BUNDLE
@@ -15,6 +18,7 @@ R"html(<a href="/panel/">OpenOSC Panel</a>)html"
 #endif
 R"html(
 </nav>
+</div>
 <main>
 <section id="network" aria-labelledby="network-heading">
 <h2 id="network-heading">Wi-Fi</h2>
@@ -79,6 +83,15 @@ inline constexpr char DevelopmentStart[] = R"html(
 <div><h3>Development Mode</h3><p class="hint">Keep Wi-Fi available while the instrument is powered, including during STM32 restarts.</p></div>
 <div class="fields"><label>Development Mode <select name="mode">
 )html";
+inline constexpr char RelayForm[] = R"html(
+<form class="row" method="post" action="/remote">
+<div class="fields">
+<label>Relay URL <input name="url" type="url" placeholder="wss://relay.example/device" maxlength="191" required></label>
+<label>Module token <input name="token" type="password" autocomplete="new-password" minlength="32" maxlength="127" required></label>
+</div>
+<button name="enabled" value="1">Save and enable</button>
+</form>
+)html";
 inline constexpr char DevelopmentEnd[] = R"html(
 </select></label></div>
 <button>Apply Development Mode</button>
@@ -111,7 +124,17 @@ inline esp_err_t developmentMode(httpd_req_t *req, bool enabled) {
     return httpd_resp_sendstr_chunk(req, DevelopmentEnd);
 }
 
-inline esp_err_t settings(httpd_req_t *req, uint8_t power, bool development, bool developmentEnabled, bool swdReady, bool swdFailed) {
+inline esp_err_t relayAccess(httpd_req_t *req, bool enabled, bool connected) {
+    if (httpd_resp_sendstr_chunk(req, "<div class=\"row\"><h3>Internet access</h3><p class=\"hint\">") != ESP_OK ||
+        httpd_resp_sendstr_chunk(req, connected ? "Relay connected." : enabled ? "Enabled, waiting for the relay in Station mode." : "Off.") != ESP_OK ||
+        httpd_resp_sendstr_chunk(req, "</p></div>") != ESP_OK)
+        return ESP_FAIL;
+    if (httpd_resp_sendstr_chunk(req, RelayForm) != ESP_OK) return ESP_FAIL;
+    return enabled ? httpd_resp_sendstr_chunk(req, "<form class=\"row\" method=\"post\" action=\"/remote\"><button name=\"enabled\" value=\"0\">Disable internet access</button></form>") : ESP_OK;
+}
+
+inline esp_err_t settings(httpd_req_t *req, uint8_t power, bool development, bool developmentEnabled, bool swdReady, bool swdFailed,
+                          bool relayEnabled, bool relayConnected) {
     wifi_mode_t mode = WIFI_MODE_NULL;
     esp_wifi_get_mode(&mode);
     if (begin(req) != ESP_OK || httpd_resp_sendstr_chunk(req, SettingsStart) != ESP_OK ||
@@ -123,6 +146,7 @@ inline esp_err_t settings(httpd_req_t *req, uint8_t power, bool development, boo
         if (option(req, level.quarters, level.quarters == power, level.dbm, " dBm") != ESP_OK) return ESP_FAIL;
     }
     if (httpd_resp_sendstr_chunk(req, SettingsRest) != ESP_OK ||
+        relayAccess(req, relayEnabled, relayConnected) != ESP_OK ||
         (development && developmentMode(req, developmentEnabled) != ESP_OK)) return ESP_FAIL;
     if (developmentEnabled &&
         (httpd_resp_sendstr_chunk(req, SwdStart) != ESP_OK ||
@@ -132,7 +156,7 @@ inline esp_err_t settings(httpd_req_t *req, uint8_t power, bool development, boo
     if (httpd_resp_sendstr_chunk(req, SettingsEnd) != ESP_OK || ota::updateControls(req, true) != ESP_OK ||
         httpd_resp_sendstr_chunk(req, "</section>") != ESP_OK ||
         httpd_resp_sendstr_chunk(req, FilesPage) != ESP_OK ||
-        httpd_resp_sendstr_chunk(req, "</main>") != ESP_OK ||
+        httpd_resp_sendstr_chunk(req, "</main></div>") != ESP_OK ||
         httpd_resp_sendstr_chunk(req, FilesScript) != ESP_OK ||
         httpd_resp_sendstr_chunk(req, NavigationScript) != ESP_OK) return ESP_FAIL;
     return end(req);

@@ -16,7 +16,7 @@ public:
     struct Status {
         Mode mode = Mode::Off;
         uint8_t flags = 0, idle = 0, networks = 0, wifiPower = 0;
-        bool developmentAvailable = false, developmentEnabled = false;
+        bool developmentAvailable = false, developmentEnabled = false, scpiSession = false;
         uint32_t ip = 0, pin = 0;
         char ssid[SsidBytes + 1]{}, apPassword[PasswordBytes + 1]{};
     };

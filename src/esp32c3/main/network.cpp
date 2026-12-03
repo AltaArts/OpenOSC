@@ -277,7 +277,8 @@ void Network::poll(uint32_t now) {
     else closeTcp();
     if (!debug_ && tcp_ && ip) webScpi_.poll(now, ip);
     else webScpi_.stop();
-    setScpiLowLatency(mode_ == Mode::Station && ip && bridge_.active(Bridge::Owner::WebSocket));
+    setScpiLowLatency(mode_ == Mode::Station && ip &&
+                      (bridge_.active(Bridge::Owner::WebSocket) || bridge_.active(Bridge::Owner::Relay)));
 }
 void Network::setScpiLowLatency(bool active) {
     if (active == scpiLowLatency_) return;

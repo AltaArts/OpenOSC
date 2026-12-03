@@ -10,7 +10,7 @@ namespace openosc::companion {
 // Wireless transports share one SCPI byte stream. Replacing the owner invalidates queued bytes.
 class Bridge {
 public:
-    enum class Owner { Tcp, Ble, WebSocket };
+    enum class Owner { Tcp, Ble, WebSocket, Relay };
     Bridge() : mutex_(xSemaphoreCreateMutexStatic(&storage_)) {}
     bool open(Owner owner, uint32_t now) {
         Lock lock(mutex_);
@@ -28,6 +28,10 @@ public:
     bool active(Owner owner) {
         Lock lock(mutex_);
         return session_ && owner == owner_;
+    }
+    bool accepted(Owner owner) {
+        Lock lock(mutex_);
+        return session_ && owner == owner_ && accepted_;
     }
     size_t input(Owner owner, const uint8_t *bytes, size_t size, uint32_t now) {
         Lock lock(mutex_);
@@ -89,6 +93,7 @@ private:
         if (seen && seen == session_) {
             if (data[2] || outbound_.append(data + 3, size - 3) != size - 3u)
                 reset();
+            else accepted_ = true;
         }
         response.data[1] = session_;
         const size_t credit = std::min<size_t>(creditBytes == 2 ? 0xffff : Stream, outbound_.free());
@@ -130,7 +135,7 @@ private:
         std::array<uint8_t, Capacity> bytes_{};
         size_t head_ = 0, count_ = 0;
     };
-    void reset() { session_ = 0; inbound_.clear(); outbound_.clear(); }
+    void reset() { session_ = 0; accepted_ = false; inbound_.clear(); outbound_.clear(); }
     StaticSemaphore_t storage_{};
     SemaphoreHandle_t mutex_;
     // Outbound: the instrument's output on its way to the computer, room for several Stream frames.
@@ -138,6 +143,7 @@ private:
     Queue<8192> outbound_;
     Owner owner_ = Owner::Tcp;
     uint8_t session_ = 0, generation_ = 0;
+    bool accepted_ = false;
     std::atomic<uint32_t> lastActivity_{0};
 };
 }

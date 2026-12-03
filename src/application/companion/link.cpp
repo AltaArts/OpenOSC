@@ -46,7 +46,7 @@ Link &link() {
 }
 
 bool Link::exchangeDue(uint32_t now) const {
-    const bool listening = (status_.ip && (status_.flags & Flag::Tcp)) || (status_.flags & Flag::Ble);
+    const bool listening = (status_.ip && (status_.flags & Flag::Tcp)) || (status_.flags & Flag::Ble) || status_.scpiSession;
     return (listening || session_) && int32_t(now - exchangeAt_) >= 0;
 }
 bool Link::fileDue(uint32_t now) const {
@@ -220,6 +220,7 @@ void Link::accept(const Frame &frame, uint32_t now, InstrumentUsb &usb) {
         Status next{};
         next.mode = Mode(frame.data[1]); next.flags = frame.data[2]; next.idle = frame.data[3];
         next.networks = frame.data[4] & NetworkCountMask;
+        next.scpiSession = frame.data[4] & ScpiSession;
         next.developmentAvailable = frame.data[4] & DevelopmentAvailable;
         next.developmentEnabled = next.developmentAvailable && (frame.data[4] & DevelopmentEnabled);
         next.ip = get32(frame.data + 5); next.pin = get32(frame.data + 9);
@@ -513,7 +514,7 @@ void Link::pollWire(uint32_t now, bool busWindow, InstrumentUsb &usb, scpi::Engi
         launch(queued_.command, queued_.data, queued_.size, now); queuedCommand_ = false;
         std::memset(queued_.data, 0, sizeof queued_.data);
     } else if (int32_t(now - statusAt_) >= 0) {
-        const uint8_t flags = (touched_ ? UserActivity : 0) | IncludeDevelopment |
+        const uint8_t flags = (touched_ ? UserActivity : 0) | IncludeDevelopment | IncludeScpiSession |
                               (Uart::debugAllowed() ? ReadoutUnprotected : 0) |
                               ((status_.flags & Flag::WifiSettings) ? IncludeWifiSettings : 0);
         launch(Command::Status, &flags, 1, now); statusAt_ = now + 550; touched_ = false;

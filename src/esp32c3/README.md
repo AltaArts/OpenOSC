@@ -41,6 +41,8 @@ Extract the desired `.bin` from `OpenOSC-ESP32-C3-vX.Y.Z.zip` in the release ass
 | `esp32c3-addon-app-vX.Y.Z.bin` | `OpenOSC-Companion-ESP32-C3.bin` | **Update module app** in the web admin page |
 | `esp32c3-addon-recovery-vX.Y.Z.bin` | `OpenOSC-Companion-ESP32-C3-Recovery.bin` | **Update Recovery** in the web admin page |
 
+An existing 4 MiB OpenOSC module with the original 1.5 MiB application slot can migrate over Wi-Fi. Install **Update Recovery** first, then **Update module app**. Recovery expands the original slot before receiving the application and keeps saved Wi-Fi and module settings. Use the full USB image for initial installation or for a module whose layout Recovery cannot migrate. The full USB image resets the module's settings.
+
 For initial USB installation, disconnect the SuperMini from the instrument before connecting its USB cable. Enter the ESP32-C3 ROM bootloader and flash the USB image at offset zero. This initializes the ESP flash layout and its settings area. With esptool 4.x installed:
 
 ```sh
@@ -52,7 +54,7 @@ Build the matching STM32 firmware with `pio run -e firmware` for the ZT703S or `
 ## Use from the instrument
 
 1. Open the main Settings menu by holding **MENU**. Open **Wireless Module** and select **Power** to wake the board.
-2. Select **Wi-Fi mode → Access point** to start the protected `OpenOSC-xxxxxx` network. Its suffix is the last six hexadecimal digits of the ESP32-C3 Wi-Fi MAC address. The **Network**, **IPv4 address** and **AP password** rows show the connection details. On a new installation, join with password `12345678`. Existing installations retain their AP password during the update. Open `http://openosc.local/` if the captive portal does not open automatically. The web admin opens without a login.
+2. Select **Wi-Fi mode → Access point** to start the protected `OpenOSC-xxxxxx` network. Its suffix is the last six hexadecimal digits of the ESP32-C3 Wi-Fi MAC address. The **Network**, **IPv4 address** and **AP password** rows show the connection details. After installing the full USB image, join with password `12345678`. Updates through the web admin retain the saved AP password. Open `http://openosc.local/` if the captive portal does not open automatically. The web admin opens without a login.
 3. To join an existing 2.4 GHz network, use **Find Wi-Fi networks**, select the network, enter the password and select **Connect**. In the password editor, select **Character**, step through ASCII characters and confirm. **Add character** appends it. **Delete last** removes it. The same STA setup is available in the web admin page. In **Station** mode the module automatically retries the saved network if the connection drops.
 4. Use **Sync time** once the companion has network time. In AP mode, the admin page can set the companion clock from a browser. The instrument displays UTC and uses it for new FAT file timestamps for the current boot.
 5. **Sleep when idle** offers Never, 1, 5, 15 or 30 minutes. The default is 15 minutes, and the module keeps any previously saved choice. The countdown restarts after the last client disconnects or after an action in the Wireless Module menu. Devices joined to the access point, Bluetooth LE links, and open SCPI and web administration connections keep the module awake. In Station mode, the router provides network access and the timer follows connections to the instrument. Select **Power** again to disconnect clients, turn off both radios and enter deep sleep. The instrument reports **No reply** if it cannot confirm the sleep request. With Development Mode off, the ESP waits in deep sleep for the instrument on power-up.
@@ -92,6 +94,17 @@ For a local build, place a compatible [OpenOSC Panel](https://github.com/Fyfar/o
 with the `build:bundle` script in `private/openosc-panel`. Run
 `python3 scripts/build_firmware.py --esp32-only --panel` with Node.js 22.18 or later. The
 ESP32-C3 images are written under `build/esp32c3/panel/`. Omit `--esp32-only` to stage a full release.
+
+## Internet access through a relay
+
+Use the [OpenOSC remote relay](../../tools/remote_relay/) on a server you control. The Wireless Module opens an outbound WSS connection in Station mode. The relay provides a browser interface for measurements, waveforms, screenshots and scope controls, plus an optional MCP endpoint. The instrument's network needs no incoming port or public IP address.
+
+1. Install the matching OpenOSC instrument and Wireless Module firmware. Follow the [Wi-Fi update procedure](#update-the-esp32-c3-over-wi-fi) for a module with the old application slot.
+2. Set up the relay with an HTTPS certificate trusted by the ESP32-C3 certificate bundle. Generate separate device and operator tokens.
+3. With the module in **Station**, open `http://openosc.local/#services` or the module's IPv4 address from your trusted local network. Under **Internet access**, enter the **Relay URL**, such as `wss://relay.example.com/device`, and the **Module token** generated for this device. Select **Save and enable** to store both values on the Wireless Module.
+4. The module connects after obtaining an IP address and setting its clock. Open the relay in a browser and sign in with the operator token.
+
+Remote access keeps Wi-Fi awake while the instrument is on in Station mode. It shares one SCPI session with local wireless clients and USB CDC. Close any active local SCPI session before using the relay. Use **Disable internet access** in the module's web admin page to remove the saved device token and endpoint.
 
 ## SCPI over Wi-Fi and Bluetooth LE
 
@@ -156,16 +169,16 @@ The two-wire connection supports software reset through SWD. For hardware reset 
 ## Update the ESP32-C3 over Wi-Fi
 
 1. Open the companion's web admin page on its access point or at its station address and select **ESP32-C3 Update**. To update the instrument, use OpenOSC Recovery on the instrument.
-2. For application updates, select the application image from the table above and press **Update module app**. Keep the tab open. The ESP restarts in Recovery and the page continues the upload on the same network. In AP mode, the SSID, password and address stay the same. In Station mode, Recovery rejoins the saved Wi-Fi and uses the current address for the upload. A brief Wi-Fi interruption is normal during the restart.
-3. For Recovery updates, select the Recovery image from the table above and press **Update Recovery**. The running companion verifies the new Recovery while leaving the application and settings in place. If the transfer is interrupted, retry from the same admin page before starting a firmware update.
+2. When upgrading from the original 1.5 MiB layout, select the new Recovery image and press **Update Recovery** first. The running companion verifies the new Recovery while leaving the application and settings in place. If the transfer is interrupted, retry from this page before updating the application.
+3. Select the application image and press **Update module app**. Keep the instrument powered and the browser tab open until the module returns. If the module has the original layout, Recovery expands the slot and restarts once more before it receives the application. In AP mode, the SSID, password and address stay the same. In Station mode, Recovery rejoins the saved Wi-Fi and uses the current address for the upload.
 
-Recovery runs from a 768 KiB factory partition and writes one 1.5 MiB application slot. If an application upload is interrupted, reconnect to the module's Wi-Fi network and upload the application `.bin` again from the Recovery web page. In AP mode the address is `http://192.168.4.1/`. Recovery can return to a valid installed application after two minutes without an active upload. To enter Recovery, hold **GPIO7 to GND** while resetting the SuperMini and release it after Recovery starts. It exposes the usual `OpenOSC-xxxxxx` access point. Use **Start module application** if the application is still valid.
+Recovery runs from a 768 KiB factory partition and writes one 3,264 KiB application slot. If an application upload is interrupted, reconnect to the module's Wi-Fi network and upload the application `.bin` again from the Recovery web page. In AP mode the address is `http://192.168.4.1/`. Recovery can return to a valid installed application after two minutes without an active upload. To enter Recovery, hold **GPIO7 to GND** while resetting the SuperMini and release it after Recovery starts. It exposes the usual `OpenOSC-xxxxxx` access point. Use **Start module application** if the application is still valid.
 
 The instrument can show **Companion link timed out** while ESP Recovery is writing. Once the ESP32-C3 admin page has returned, select **Power** in **Wireless Module** if the instrument link needs to reconnect.
 
 After an app update or Wireless SWD session, the web admin stays reachable for up to two minutes while the instrument reconnects. The module then sleeps if the link is still disconnected. An active web update can finish before the module sleeps.
 
-Older Recovery builds need to be updated before the browser can continue an application upload on the same network. On an older installation with a reachable Recovery, use its existing upload page once to install the current companion firmware, then update Recovery from the new admin page.
+If the installed module admin lacks **Update Recovery**, use the [v0.23.3 companion application](https://github.com/bve/OpenOSC/releases/tag/v0.23.3) as an intermediate update if the installed Recovery can accept an application image. The v0.23.3 application fits the original slot and provides both update controls.
 
 Use the IPv4 address when updating a module whose installed Recovery does not yet advertise `openosc.local`. After updating both images, the hostname works during the application-to-Recovery handoff as well.
 
